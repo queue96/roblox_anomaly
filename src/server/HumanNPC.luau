@@ -38,6 +38,7 @@ local ANIM_CHAR_OF: { [string]: string } = {
 }
 
 -- โทนสีผิวชาวบ้านไทย (ย้อมผ่าน SurfaceAppearance.Color โหมด TintMask เฉพาะส่วนผิว เสื้อผ้าไม่โดนย้อม)
+local CLOTH_FALLBACK = Color3.fromRGB(52, 46, 44) -- สีลำตัวตอนผ้ายังโหลดไม่เสร็จ (ดู Dress)
 local SKIN_TINTS = {
 	Color3.fromRGB(242, 227, 212),
 	Color3.fromRGB(214, 186, 163),
@@ -367,6 +368,15 @@ function HumanNPC.Dress(d: Model, opts: { [string]: any }): { [string]: any }
 		end
 		applyVillagerTex(d:FindFirstChild("BodyUpper") :: MeshPart?, outfit.upper, tint)
 		applyVillagerTex(d:FindFirstChild(lowerPart) :: MeshPart?, outfit.lower, tint)
+		-- ผ้ายังโหลดไม่เสร็จ (เครื่องผู้เล่นใหม่/เน็ตช้า) Roblox วาดชิ้นด้วยสี MeshPart เทาอ่อน = ตัวผู้หญิงดูเปลือยท่อนบน
+		--   (playtest 2026-11-28) -> พื้นสีผ้าเข้มแทน · โหมด TintMask ไม่ใช้สี MeshPart ตอนโหลดเสร็จแล้ว จึงไม่เปลี่ยนชุดที่เห็นปกติ
+		for _, n in ipairs({ "BodyUpper", lowerPart }) do
+			local p = d:FindFirstChild(n)
+			local sa = p and p:FindFirstChildOfClass("SurfaceAppearance")
+			if p and p:IsA("MeshPart") and sa and sa.AlphaMode == Enum.AlphaMode.TintMask then
+				p.Color = CLOTH_FALLBACK
+			end
+		end
 		local sash = d:FindFirstChild("Sash_pakama") :: MeshPart?
 		if sash then
 			applyVillagerTex(sash, "sash_pakama", Color3.new(1, 1, 1))
