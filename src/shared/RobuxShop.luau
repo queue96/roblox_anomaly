@@ -4,12 +4,12 @@
 --   Lobby:   lobby/server/PassShop.server (แผงขาย Game Pass หน้ารถเข็นขายของ)
 --   0 = ยังไม่ได้สร้างใน Creator Hub: ปุ่มซื้อยังขึ้น แต่กดแล้วเตือนใน Output แทนการเปิดหน้าซื้อ
 local M = {
-	-- Game Pass (ซื้อครั้งเดียว ได้ตลอดไป) 49 Robux ทุกอัน
+	-- Game Pass (ซื้อครั้งเดียว ได้ตลอดไป) 39 Robux (สมุดหมอผี 359, ห้องใหญ่ 75: ราคาจริงใน Creator Hub 2026-11-28)
 	ElephantPassId = 2092614961, -- ไฟฉายตราช้าง: ส่องไกล สว่าง ถ่านไม่หมด
 	FastPrayPassId = 2092410992, -- สวดมนต์ไว: พนมมือเปิดตาทิพย์ 1.5 -> 0.9 วิ
 	SandalsPassId = 2092603080, -- รองเท้าแตะติดปีก: เดินเร็วขึ้น 15%
-	BigRoomPassId = 2096527027, -- ห้องใหญ่ 99: คนสร้างห้องเลือกได้ถึง 6 คน (ฟรี FREE_ROOM_SIZE) เพื่อนที่เข้าไม่ต้องมี
-	GhostBookPassId = 2092681074, -- สมุดหมอผี 499: เรียกผีได้เอง (client/GhostBook + server/GhostBook)
+	BigRoomPassId = 2096527027, -- ห้องใหญ่ 75: คนสร้างห้องเลือกได้ถึง 6 คน (ฟรี FREE_ROOM_SIZE) เพื่อนที่เข้าไม่ต้องมี
+	GhostBookPassId = 2092681074, -- สมุดหมอผี 359: เรียกผีได้เอง (client/GhostBook + server/GhostBook)
 	-- Developer Product 19 Robux (แมพปั๊มเท่านั้น)
 	PrankProductId = 3735073122, -- ป้ายผีหลอกทุกคนในห้อง (ยกเว้นคนซื้อ)
 	IncenseProductId = 3735073225, -- ต่อธูป 1 ดอก (ไม่เกินจำนวนเริ่ม)
@@ -33,11 +33,11 @@ M.PASSES = {
 
 -- เมนู SHOP ซ้ายจอใน Lobby (lobby/client/ShopMenu): ลำดับ / ไอคอน / คำอธิบาย / ราคาสำรอง (ราคาจริงอ่านจาก Roblox)
 M.SHOP_PASSES = {
-	{ id = M.GhostBookPassId, attr = "GhostBook", name = "GhostBookName", desc = "GhostBookDesc", icon = "📖", price = 499 },
-	{ id = M.ElephantPassId, attr = "ElephantLight", name = "ElephantName", desc = "ElephantDesc", icon = "🔦", price = 49 },
-	{ id = M.BigRoomPassId, attr = "BigRoom", name = "BigRoomName", desc = "BigRoomDesc", icon = "👥", price = 99 },
-	{ id = M.FastPrayPassId, attr = "FastPrayer", name = "FastPrayName", desc = "FastPrayDesc", icon = "📿", price = 49 },
-	{ id = M.SandalsPassId, attr = "WingSandals", name = "SandalsName", desc = "SandalsDesc", icon = "👡", price = 49 }, -- 🩴 (Unicode 13) ไม่มีในฟอนต์ Roblox ขึ้นเป็นกล่อง
+	{ id = M.GhostBookPassId, attr = "GhostBook", name = "GhostBookName", desc = "GhostBookDesc", icon = "📖", price = 359 },
+	{ id = M.ElephantPassId, attr = "ElephantLight", name = "ElephantName", desc = "ElephantDesc", icon = "🔦", price = 39 },
+	{ id = M.BigRoomPassId, attr = "BigRoom", name = "BigRoomName", desc = "BigRoomDesc", icon = "👥", price = 75 },
+	{ id = M.FastPrayPassId, attr = "FastPrayer", name = "FastPrayName", desc = "FastPrayDesc", icon = "📿", price = 39 },
+	{ id = M.SandalsPassId, attr = "WingSandals", name = "SandalsName", desc = "SandalsDesc", icon = "👡", price = 39 }, -- 🩴 (Unicode 13) ไม่มีในฟอนต์ Roblox ขึ้นเป็นกล่อง
 }
 
 -- ร่วมทำบุญ (Developer Product ซื้อซ้ำได้) ที่ตู้ร่วมทำบุญ + แท็บทำบุญในเมนู SHOP · ยอดขึ้นป้ายผู้ร่วมทำบุญสูงสุด (หน่วย Robux)

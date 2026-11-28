@@ -1,6 +1,6 @@
 --!strict
 -- RobuxShop.server.luau — ร้านค้า Robux ในแมพปั๊ม (ผู้ใช้ 2026-11-23)
---   1) ไฟฉายตราช้าง (Game Pass 49): วางบนเคาน์เตอร์ / เจ้าของ = player attribute ElephantLight · กดหยิบมาใช้ = ElephantInUse
+--   1) ไฟฉายตราช้าง (Game Pass 39): วางบนเคาน์เตอร์ / เจ้าของ = player attribute ElephantLight · กดหยิบมาใช้ = ElephantInUse
 --      Flashlight.server: ถ่านไม่ลด + ไฟบนตัวไฟฉายแรงขึ้น · HUDController: ลำแสงของตัวเองไกลขึ้น สว่างขึ้น
 --   2) ป้ายผี (Product 19): แปะผนังซ้ายในร้าน ซื้อแล้วกระสือโผล่หลอกทุกคนในห้อง ยกเว้นคนซื้อ
 --   3) ต่อธูป (Product 19): ปุ่ม R ที่กระถางธูปศาลพระภูมิ ขึ้นเฉพาะตอนมีดอกดับ (CoreLoop.AddIncense)
