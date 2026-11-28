@@ -100,7 +100,7 @@ local vp = Instance.new("ViewportFrame")
 vp.Name = "Face"
 vp.Size = UDim2.fromScale(1, 1)
 vp.BackgroundTransparency = 1
-vp.ZIndex = 2
+vp.ZIndex = 3 -- ผีอยู่เหนือชั้นสีจอ (tintFrame): เดิมสีจอทับหน้าผี 40% จนเห็นแต่สีแดง (2026-11-28)
 vp.Ambient = Color3.fromRGB(120, 110, 110)
 vp.LightColor = Color3.fromRGB(255, 220, 200)
 vp.LightDirection = Vector3.new(0.3, -0.6, -1)
@@ -114,7 +114,7 @@ local tintFrame = Instance.new("Frame")
 tintFrame.Size = UDim2.fromScale(1, 1)
 tintFrame.BorderSizePixel = 0
 tintFrame.BackgroundTransparency = 1
-tintFrame.ZIndex = 3
+tintFrame.ZIndex = 2 -- สีจอเป็นพื้นหลังของผี (ใต้ vp) · ตัวผีได้โทนสีอ่อนๆ ผ่าน vp.ImageColor3 แทน
 tintFrame.Parent = gui
 
 -- เลือดหยดจากขอบบน
@@ -230,8 +230,10 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 	end
 	-- rigged ghost (GhostNPC): skinned mesh parts are placed at the origin, so focus on an invisible marker at a bone
 	local function boneFocus(c: Instance, boneName: string): BasePart?
+		-- ชื่อกระดูกไม่สนตัวพิมพ์: กระสือ (GhostModels.Krasue) ใช้ "Head" ตัวใหญ่ ไม่งั้นป้ายผีหลอกขึ้นจอแดงเปล่า (2026-11-28)
+		local want = string.lower(boneName)
 		for _, d in ipairs(c:GetDescendants()) do
-			if d:IsA("Bone") and d.Name == boneName then
+			if d:IsA("Bone") and string.lower(d.Name) == want then
 				local p = Instance.new("Part")
 				p.Name = "FocusMarker"
 				p.Size = Vector3.new(0.6, 0.6, 0.6)
@@ -307,15 +309,48 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 		-- (ผีฉาก: c คือตัวกุมาร / วิ่งวนรอบร้าน GhostLinger: c คือกลุ่ม ตัวกุมารอยู่ข้างใน)
 		local list = c:GetDescendants()
 		table.insert(list, c)
+		local kumanRig: Model? = nil
 		for _, k in ipairs(list) do
 			if k:IsA("Model") and (k:GetAttribute("GhostName") == "ghost_kuman_thong" or k.Name == "ghost_kuman_thong") then
 				k:SetAttribute("GhostName", "ghost_kuman_thong")
 				k:SetAttribute("GhostClip", "kuman_scream")
 				k:SetAttribute("GhostClipT0", Workspace:GetServerTimeNow())
+				kumanRig = k
 			end
 		end
 		local boneName = source:GetAttribute("FocusBone")
-		focusPart = boneFocus(c, if type(boneName) == "string" then boneName else "head")
+		focusPart = boneFocus(kumanRig or c, if type(boneName) == "string" then boneName else "head")
+		-- ท่ากรีดร้องย้ายหัวไปจากตอนโคลน: กล้องตามหัวจริงทุกเฟรม (เดิมเล็งที่เดิม = เห็นไหล่ / จอแดงเปล่า 2026-11-28)
+		if kumanRig and focusPart then
+			focusPart:SetAttribute("FollowHead", true)
+		end
+		-- ผีตัวใหญ่ (เปรตสูง 12 studs ขึ้นไป): กล้องถอยตามขนาดตัว ไม่งั้นระยะ 1.3 studs จากหัวอยู่ในหัวพอดี = เห็นแต่สีจอ (2026-11-28)
+		--   วัดจากกระดูก: หัวสูงจากกระดูกต่ำสุดเท่าไหร่ เทียบคนปกติ 5.3 (เล็กกว่าคนไม่ย่อ: ใช้ระยะเดิม)
+		if focusPart then
+			local headBone: Bone? = nil
+			local minY = math.huge
+			for _, d in ipairs(c:GetDescendants()) do
+				if d:IsA("Bone") then
+					minY = math.min(minY, d.WorldPosition.Y)
+					if string.lower(d.Name) == "head" then
+						headBone = d
+					end
+				end
+			end
+			if headBone and minY < math.huge then
+				if c:FindFirstChild("Windpipe", true) then
+					-- กระสือ: เห็นแค่หน้า (CLAUDE.md: ห้ามทำให้ส่วนใต้คอโจ่งแจ้งขึ้น) เล็งระดับตา 0.42 เหนือกระดูก Head
+					--   กล้องใกล้ขึ้น (FaceOnly: ระยะ 1.7 เท่า) ขอบล่างจอ = คาง · สีจอยังทับตัวผีเหมือนเดิม
+					local k = math.max(0.5, (headBone.WorldPosition.Y - minY) / 1.81)
+					focusPart.Size = Vector3.one * 0.6 * k
+					focusPart.CFrame += Vector3.new(0, 0.42 * k, 0)
+					focusPart:SetAttribute("FaceOnly", true)
+				else
+					local scale = math.max(1, (headBone.WorldPosition.Y - minY) / 5.3)
+					focusPart.Size = Vector3.one * 0.6 * scale
+				end
+			end
+		end
 	elseif source then
 		if focus == "rider" and source:FindFirstChild("GhostRiderModel") then
 			local c = addClone(source.GhostRiderModel)
@@ -513,6 +548,9 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 	playScareSound()
 
 	local model, focus = ghostModel(key, fx.focus, source)
+	-- กระสือ (FaceOnly): สีจอทับตัวผีเหมือนเดิม (ZIndex เหนือ vp) ผีอื่น: สีจอเป็นพื้นหลัง เห็นหน้าชัด
+	local faceOnly = focus ~= nil and focus:GetAttribute("FaceOnly") == true
+	tintFrame.ZIndex = if faceOnly then 4 else 2
 	if cling and model then
 		freezeCling(model)
 	end
@@ -537,6 +575,12 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 	tintFrame.BackgroundColor3 = fx.tint
 	tintFrame.BackgroundTransparency = 0.6
 	vp.ImageTransparency = 0
+	-- ตัวผีได้โทนสีจอแค่อ่อนๆ (สีแท้ของ tint ผสมขาว 30%) เห็นหน้าชัด · สีเทา/ขาวไม่เปลี่ยน
+	do
+		local m = math.max(fx.tint.R, fx.tint.G, fx.tint.B, 0.01)
+		local hue = Color3.new(fx.tint.R / m, fx.tint.G / m, fx.tint.B / m)
+		vp.ImageColor3 = Color3.new(1, 1, 1):Lerp(hue, 0.3)
+	end
 	drips:ClearAllChildren()
 	if fx.extra == "blood" then
 		bloodDrips()
@@ -620,6 +664,14 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 				liveHead = nil
 			end
 		end
+		if not liveHead and focus:GetAttribute("FollowHead") == true and rig then
+			for _, d in ipairs(rig:GetDescendants()) do
+				if d:IsA("Bone") and string.lower(d.Name) == "head" then
+					liveHead = d
+					break
+				end
+			end
+		end
 		local up = Vector3.new(0, 1, 0)
 		local right = front:Cross(up)
 		if right.Magnitude < 0.01 then
@@ -628,7 +680,9 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 			right = right.Unit
 		end
 		-- หยุดห่างพอเห็นหน้าทั้งหน้า + ไหล่ (เดิม 1.05 ใกล้จนเห็นแค่จมูก/ตา)
-		local far, near = size * 9, size * (if cling then CLING_NEAR else 2.1)
+		local far, near = size * 9, size * (if cling then CLING_NEAR elseif faceOnly then 1.7 else 2.1)
+		-- ไฟส่องจากฝั่งกล้องลงหน้าผี (เดิมทิศคงที่ในโลก ผีหันไปทางไหนก็ได้ หน้ามักย้อนแสงมืด) 2026-11-28
+		vp.LightDirection = (-front + Vector3.new(0, -0.55, 0)).Unit
 		local t0 = os.clock()
 		-- คอหมุน (ร่างผีที่สวมแทน): กระดูกคอ/หัว + ท่าเดิม
 		local swapNeck: { any }? = nil
