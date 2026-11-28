@@ -1699,8 +1699,25 @@ end
 
 -- ข้อความบรรยายสั้นๆ จาก Server (น้ำมันหมด / ศาลหิว ฯลฯ)
 local NoticeRemote = remotes:WaitForChild("Notice") :: RemoteEvent
+-- ผีใหญ่กำลังมา/อยู่ (ลางจิ้งหรีดเงียบ -> ผีไป): ข้อความเตือนผีใหญ่สำคัญกว่า ไม่ขึ้นข้อความเตือนถวายศาลทับ (ผู้ใช้ 2026-11-28)
+local SHRINE_NAG = { ShrineHungry = true, ShrineCursed = true, ShrineOffered = true }
+local function bigActive(): boolean
+	return remotes:GetAttribute("BigOmen") == true or remotes:GetAttribute("BigEvent") ~= nil
+end
 NoticeRemote.OnClientEvent:Connect(function(key: string, seconds: number?, vars: { [string]: any }?)
+	if SHRINE_NAG[key] and bigActive() then
+		return
+	end
 	showNarration(key, seconds or 4, if type(vars) == "table" then vars else nil)
+end)
+-- ลางผีใหญ่เริ่มตอนข้อความศาลค้างอยู่: ปิดข้อความศาลทันที
+remotes:GetAttributeChangedSignal("BigOmen"):Connect(function()
+	if bigActive() and narrationKey and SHRINE_NAG[narrationKey] then
+		narrationToken += 1
+		narrationKey = nil
+		dialog.Visible = false
+		setHeader(true)
+	end
 end)
 
 CustomerSpeech.OnClientEvent:Connect(function(key: string?, head: BasePart?, who: { [string]: any }?, vars: { [string]: any }?)

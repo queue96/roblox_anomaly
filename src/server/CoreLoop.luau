@@ -122,7 +122,8 @@ local CONFIG = {
 	AnomalyFinale = 0.45,
 	BigFromProgress = 0.4, -- ผีใหญ่มาได้หลังเงินถึงเท่านี้
 	BigOmenTime = 14, -- วินาที: ก่อนผีใหญ่มา จิ้งหรีดเงียบกริบ + หมาหอนแว่วจากหลังเขา (ร้านล็อกไม่ปล่อยลูกค้าระหว่างนี้)
-	BigHintLead = 8, -- วินาที: ข้อความ Big_Soon บอกวิธีรับมือ ขึ้นก่อนผีใหญ่โผล่เท่านี้ (ผู้ใช้ 2026-11-25: เตือนเร็วขึ้น)
+	BigHintLeadNew = 15, -- วินาที: เหมือน BigHintLead แต่ใช้เมื่อมีคนในห้องที่ยังไม่เคยรอดผีใหญ่ตัวนี้ (สมุด Big_<ชนิด>) ผู้ใช้ 2026-11-28
+	BigHintLead = 8, --วินาที: ข้อความ Big_Soon บอกวิธีรับมือ ขึ้นก่อนผีใหญ่โผล่เท่านี้ (ผู้ใช้ 2026-11-25: เตือนเร็วขึ้น)
 	CalmAfterScare = 75, -- วินาที: หลังผีใหญ่ / ไฟกลับมา เว้นเงียบ ไม่มีไฟดับ ผีใหญ่ ผีฉาก
 	BigCustomerPause = 20, -- วินาที: หลังผีใหญ่ไปแล้ว รอเท่านี้ก่อนปล่อยลูกค้าคันต่อไป (ผู้ใช้ 2026-11-22: ผีไปปุ๊บลูกค้ามาปั๊บ)
 	BigReward = 0, -- รอดได้ทั้งทีม (เงินมาจากลูกค้าอย่างเดียว เดิม 50)
@@ -3480,11 +3481,19 @@ function CoreLoop.Big.run(kind: string?)
 	if AnomalyManager.Omen then
 		AnomalyManager.Omen()
 	end
-	local omenEnd = os.clock() + CONFIG.BigOmenTime
+	-- มีคนยังไม่เคยรอดผีใหญ่ตัวนี้ = ข้อความบอกวิธีรับมือขึ้นเร็วขึ้น (ช่วงเงียบยืดตาม ให้เงียบก่อนข้อความ 2 วิ)
+	local hintLead = CONFIG.BigHintLead
+	for _, p in ipairs(Players:GetPlayers()) do
+		if AnomalyBook.Count(p, "Big_" .. k) == 0 then
+			hintLead = CONFIG.BigHintLeadNew
+			break
+		end
+	end
+	local omenEnd = os.clock() + math.max(CONFIG.BigOmenTime, hintLead + 2)
 	local hinted = false
 	while os.clock() < omenEnd and not gameOver and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true do
 		local left = omenEnd - os.clock()
-		if not hinted and left <= CONFIG.BigHintLead then
+		if not hinted and left <= hintLead then
 			hinted = true
 			Notice:FireAllClients("Big_Soon", left) -- บอกวิธีรับมือก่อนผีโผล่ แล้วข้อความของผีตัวนั้น (Big_*_Warn) ขึ้นต่อ
 		end

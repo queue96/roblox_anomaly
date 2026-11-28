@@ -154,6 +154,12 @@ function AnomalyBook.SurvivedBy(p: Player, key: string)
 	end
 end
 
+-- จำนวนครั้งที่คนนี้รอดจากผี key (0 = ยังไม่เคย) · สมุดยังโหลดไม่เสร็จ = 0
+function AnomalyBook.Count(p: Player, key: string): number
+	local b = books[p]
+	return if b then (b[key] or 0) else 0
+end
+
 -- ล้างสมุด (ทดสอบ)
 function AnomalyBook.Reset()
 	for _, p in ipairs(Players:GetPlayers()) do

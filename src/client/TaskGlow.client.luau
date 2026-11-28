@@ -108,6 +108,10 @@ local function pending(): { Want }
 	local left = remotes:GetAttribute("OfferingLeft")
 	local prepping = type(remotes:GetAttribute("PrepLeft")) == "number" and remotes:GetAttribute("PrepOffered") ~= true
 	local due = prepping or (type(left) == "number" and left >= 0 and left <= OFFER_SOON) or remotes:GetAttribute("Cursed") == true
+	-- ผีใหญ่กำลังมา/อยู่: ไม่ชวนไปหยิบขนม (ให้สนใจปิดแผง + ดับไฟก่อน ผู้ใช้ 2026-11-28)
+	if remotes:GetAttribute("BigOmen") == true or remotes:GetAttribute("BigEvent") ~= nil then
+		due = false
+	end
 	if holds(player, "ThaiDessert", true) then
 		-- ถือขนมอยู่ = ศาลเรืองเสมอ (ขนมมีไว้ถวายอย่างเดียว ผู้ใช้ 2026-11-23 "อย่าลืมไฮไลต์ศาลด้วย")
 		table.insert(out, { targets = list(Workspace:FindFirstChild("SpiritHouse")), step = 2, total = 2, key = "Task_Offer" })

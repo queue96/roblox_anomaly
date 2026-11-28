@@ -428,7 +428,7 @@ end
 do
 	local omenChant = radioSound("OmenChant", SOUNDS.MonkChant, 0, true)
 	local omenStatic = radioSound("OmenStatic", SOUNDS.RadioStatic, 0, true)
-	local CHANT_VOL = RADIO_VOLUME.chant * 1.1
+	local CHANT_VOL = RADIO_VOLUME.chant * 1.7 -- ผู้ใช้ 2026-11-28 "ดังขึ้นหน่อย" (เดิม 1.1 ≈ 0.25 -> 0.38)
 	local STATIC_VOL = RADIO_VOLUME.static * 1.2
 	if omenChant then
 		omenChant.PlaybackSpeed = 0.86 -- ช้าลง เสียงต่ำ หลอนกว่าเสียงสวดตอนพนมมือ
