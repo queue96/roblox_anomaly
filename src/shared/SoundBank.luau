@@ -285,6 +285,11 @@ SoundBank.DialogueUploadedIds = {
 	-- คัทซีนจบคืน (พี่ชาย)
 	Outro_Brother_1 = "rbxassetid://80629008908529",
 	Outro_Brother_2 = "rbxassetid://78129365473445",
+	-- ฉากจบแท้ / ฉากจบลับ (บทอีสาน อัดโดยผู้พัฒนา 2026-11-28)
+	Outro_True_1 = "rbxassetid://106468161562598",
+	Outro_True_2 = "rbxassetid://87542475964114",
+	Outro_Secret_1 = "rbxassetid://104149202092747",
+	Outro_Secret_2 = "rbxassetid://113388967969022",
 
 	-- ขาจร: รถเครื่องเสียง / รถแห่
 	Party_Line = "rbxassetid://115037195700895",
