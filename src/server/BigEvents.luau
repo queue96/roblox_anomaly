@@ -101,7 +101,6 @@ type Plan = {
 	glowShadows: boolean?, -- แสงมีเงา: ผนังบังแสง ลอดเข้าร้านได้แค่ตามช่อง/รอยต่อ (กระสือ 2026-11-28)
 	hush: number?, -- เพลงเงียบสนิทกี่วินาทีก่อนถึงหน้าร้าน (จบช่วง Warn) แล้วกลับมาตอนเริ่มวนรอบร้าน
 	lure: { { at: number, key: string } }?, -- เสียงล่อจากแผงหน้าร้านระหว่าง Danger (at = รอกี่วินาทีจากประโยคก่อน)
-	fakeLeave: number?, -- โอกาส (0-1) หลอกว่าไปแล้วแล้วกลับมาลอยหน้าแผง (เฉพาะรอบที่รอดช่วง Danger)
 	warn: number?, -- วินาทีช่วง Warn ของตัวนี้ (ไม่ใส่ = Config.Warn)
 	danger: number?, -- วินาทีช่วง Danger ของตัวนี้ (ไม่ใส่ = Config.Danger)
 	leave: number?, -- วินาทีช่วง Leave ของตัวนี้ (ไม่ใส่ = Config.Leave)
@@ -205,7 +204,6 @@ local function plans(): { [string]: Plan }
 			glowShadows = true, -- ผู้ใช้ 2026-11-28: แสงลอดเป็นเส้นตามช่องสังกะสี ไล่ไปตามที่กระสือบินวน
 			hush = 3, -- ผู้ใช้ 2026-11-28: เพลงหยุดกะทันหันก่อนโผล่หน้าร้าน
 			lure = { { at = 11, key = "Shutter_Closed_2" }, { at = 13, key = "Greet_Aunt" } }, -- "ฮัลโหล มีใครอยู่ไหม?" / "สวัสดีจ้ะลูก คืนนี้หนาวจังเลยนะ"
-			fakeLeave = 0.5,
 			warn = KRASUE_TIME.warn,
 			danger = KRASUE_TIME.danger,
 			leave = KRASUE_TIME.leave,
@@ -1026,44 +1024,6 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 	local t0 = os.clock()
 	check(dangerT, cfg.Grace)
 	local ok = next(faults) == nil and team == nil
-
-	-- หลอกว่าไปแล้ว (กระสือ ผู้ใช้ 2026-11-28 แบบเดียวกับเปรต): บินออกไปสักพัก เพลงจาง จิ้งหรีดกลับมา (BigFake)
-	--   แล้วกลับมาลอยหน้าแผงทันที เพลงดังขึ้นทันที ตรวจกติกาอีกรอบ = คนที่รีบเปิดไฟ/เปิดแผงโดน
-	if ok and plan.fakeLeave and math.random() < plan.fakeLeave then
-		task.wait(math.max(0, dangerT - (os.clock() - t0)))
-		setPhase(3)
-		task.wait(math.min(leaveT * 0.45, 10))
-		fadeSong(1.2)
-		remotes:SetAttribute("BigFake", true)
-		task.wait(3.5 + math.random() * 1.5)
-		local props = Workspace:FindFirstChild("InteractiveProps")
-		local door = props and props:FindFirstChild("ShutterDoor") :: BasePart?
-		local pumps = props and props:FindFirstChild("FuelPumps")
-		if door and group.Parent then
-			frozen = true
-			local out = if pumps then Vector3.new(pumps:GetPivot().X - door.Position.X, 0, pumps:GetPivot().Z - door.Position.Z) else Vector3.new(0, 0, -1)
-			out = if out.Magnitude > 0.1 then out.Unit else Vector3.new(0, 0, -1)
-			local spot = Vector3.new(door.Position.X, groundAt(door.Position.X, door.Position.Z) + 6.5, door.Position.Z) + out * 3.5
-			for _, e in ipairs(live) do
-				e.m:PivotTo(CFrame.lookAt(spot, Vector3.new(door.Position.X, spot.Y, door.Position.Z)))
-			end
-			remotes:SetAttribute("BigFake", nil)
-			if song then
-				song.Volume = songVolume
-			end
-			check(7, 0.3)
-			ok = next(faults) == nil and team == nil
-		end
-		remotes:SetAttribute("BigFake", nil)
-		if ok then
-			fade(group, 1, 1.5)
-			fadeSong(1.5)
-			task.wait(1.6)
-			conn:Disconnect()
-			group:Destroy()
-			return { ok = ok, faults = faults, team = team, group = group }
-		end
-	end
 
 	if not ok then
 		-- จับได้: ผีหยุดเดิน เล่นท่าโกรธ แล้วจางหายหลังผีหลอก
