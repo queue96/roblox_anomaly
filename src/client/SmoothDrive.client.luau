@@ -123,9 +123,16 @@ RunService:BindToRenderStep("SmoothDrive", Enum.RenderPriority.First.Value, func
 		local pv0 = v:GetPivot()
 		for _, w in ipairs(st.wheels) do
 			if not st.held[w] then
-				-- ล้อที่เน็ตเพิ่งส่งมากลางทางอยู่ที่จุดออกตัวของ Server: เทียบกับตัวรถตอนออกตัวแทน
-				local a, b = pv0:ToObjectSpace(w.CFrame), st.base:ToObjectSpace(w.CFrame)
-				st.held[w] = if a.Position.Magnitude <= b.Position.Magnitude then a else b
+				local known = w:GetAttribute("WheelRel")
+				if typeof(known) == "CFrame" then
+					-- Server บอกตำแหน่งล้อเทียบตัวรถไว้แล้ว (CoreLoop driveTo): ใช้ค่านี้ ไม่ต้องเดา
+					st.held[w] = known
+				else
+					-- ล้อที่เน็ตเพิ่งส่งมากลางทางอยู่ที่จุดออกตัวของ Server: เทียบกับตัวรถตอนออกตัวแทน
+					--   (เดาผิดได้ถ้ารถวิ่งไปไกลแล้ว: ล้อหลังไปโผล่ข้างล้อหน้า) ใช้เฉพาะรถที่ไม่มี WheelRel
+					local a, b = pv0:ToObjectSpace(w.CFrame), st.base:ToObjectSpace(w.CFrame)
+					st.held[w] = if a.Position.Magnitude <= b.Position.Magnitude then a else b
+				end
 			end
 		end
 		v:PivotTo(placed)

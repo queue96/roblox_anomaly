@@ -741,6 +741,14 @@ local function driveTo(v: Model, target: Vector3, brake: boolean, speedOverride:
 			v.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		end)
 	end
+	-- ตำแหน่งล้อเทียบตัวรถ (Server ไม่หมุนล้อ = ค่าจริงเสมอ): client/SmoothDrive ใช้ค่านี้แทนการเดา
+	--   (เดิมล้อที่เน็ตส่งมาทีหลังเดาผิดได้ = ล้อหลังไปโผล่ข้างล้อหน้า ผู้ใช้ 2026-11-28)
+	local pv = v:GetPivot()
+	for _, w in ipairs(Drive.WheelsOf(v)) do
+		if w:GetAttribute("WheelRel") == nil then
+			w:SetAttribute("WheelRel", pv:ToObjectSpace(w.CFrame))
+		end
+	end
 	v:SetAttribute("DriveFrom", from)
 	v:SetAttribute("DriveTo", target)
 	v:SetAttribute("DriveSpeed", speed)
