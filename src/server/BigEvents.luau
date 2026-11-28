@@ -98,6 +98,8 @@ type Plan = {
 	focus: string?,
 	glow: Color3?,
 	glowRange: number?,
+	glowShadows: boolean?, -- แสงมีเงา: ผนังบังแสง ลอดเข้าร้านได้แค่ตามช่อง/รอยต่อ (กระสือ 2026-11-28)
+	hush: number?, -- เพลงเงียบสนิทกี่วินาทีก่อนถึงหน้าร้าน (จบช่วง Warn) แล้วกลับมาตอนเริ่มวนรอบร้าน
 	warn: number?, -- วินาทีช่วง Warn ของตัวนี้ (ไม่ใส่ = Config.Warn)
 	danger: number?, -- วินาทีช่วง Danger ของตัวนี้ (ไม่ใส่ = Config.Danger)
 	leave: number?, -- วินาทีช่วง Leave ของตัวนี้ (ไม่ใส่ = Config.Leave)
@@ -197,7 +199,9 @@ local function plans(): { [string]: Plan }
 			song = "Ghost_Krasue_Song", -- ร้องเพลงวนจนบินพ้นแมพ (เดิม voice แม่นาค + หัวเราะปอบ)
 			focus = "Head",
 			glow = Color3.fromRGB(255, 110, 40),
-			glowRange = 20, -- แสงส่องลอดช่องเพิงเข้าไปถึงคนที่หลบในร้าน
+			glowRange = 26, -- แสงส่องลอดช่องเพิงเข้าไปถึงคนที่หลบในร้าน
+			glowShadows = true, -- ผู้ใช้ 2026-11-28: แสงลอดเป็นเส้นตามช่องสังกะสี ไล่ไปตามที่กระสือบินวน
+			hush = 3, -- ผู้ใช้ 2026-11-28: เพลงหยุดกะทันหันก่อนโผล่หน้าร้าน
 			warn = KRASUE_TIME.warn,
 			danger = KRASUE_TIME.danger,
 			leave = KRASUE_TIME.leave,
@@ -822,6 +826,17 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 		l.Color = plan.glow
 		l.Range = plan.glowRange or 14
 		l.Brightness = 2
+		if plan.glowShadows then
+			-- ผนังบังแสง: เข้าร้านได้แค่ตามช่อง เป็นเส้นแสงวิ่งไปตามผนังตอนบินวน + แสงจางๆ ไม่มีเงาไว้ให้รอบตัวยังเรือง
+			l.Shadows = true
+			l.Brightness = 5 -- (+ ลำแสงส่องเข้าร้านฝั่ง client/KrasueWisp)
+			local soft = Instance.new("PointLight")
+			soft.Name = "GlowSoft"
+			soft.Color = plan.glow
+			soft.Range = 10
+			soft.Brightness = 0.8
+			soft.Parent = root
+		end
 		l.Parent = root
 	end
 	fade(group, 1, 0)
@@ -835,6 +850,7 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 		song = SoundBank.CreateSound(plan.song, root, 140)
 		if song then
 			local target = song.Volume
+			song:SetAttribute("BaseVolume", target) -- ความดังเต็ม (ช่วง hush ใช้กลับคืน)
 			song.Volume = 0
 			song:Play()
 			TweenService:Create(song, TweenInfo.new(2.5), { Volume = target }):Play()
@@ -853,6 +869,21 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 	local dangerT = plan.danger or cfg.Danger
 	local leaveT = plan.leave or cfg.Leave
 	ctx.notice("Big_" .. kind .. "_Warn", warnT)
+	-- เงียบกะทันหันก่อนถึงหน้าร้าน แล้วเพลงกลับมาตอนเริ่มวนรอบร้าน (เงียบน่ากลัวกว่าเสียงดัง)
+	local songVolume = if song then song:GetAttribute("BaseVolume") or song.Volume else 0
+	if song and plan.hush and warnT > plan.hush + 2 then
+		local s = song
+		task.delay(warnT - plan.hush, function()
+			if s.Parent then
+				TweenService:Create(s, TweenInfo.new(0.35), { Volume = 0 }):Play()
+			end
+		end)
+		task.delay(warnT, function()
+			if s.Parent then
+				TweenService:Create(s, TweenInfo.new(0.8), { Volume = songVolume }):Play()
+			end
+		end)
+	end
 
 	-- ขยับตามผังทุกเฟรม (phase 1 = Warn, 2 = Danger, 3 = Leave)
 	local durations = { warnT, dangerT, leaveT }

@@ -3471,6 +3471,14 @@ remote("SceneryGhostHit").OnServerEvent:Connect(function(p: Player, kind: any)
 end)
 
 -- ผีใหญ่บุกประชิด (server/BigEvents): ผิดกติกา = ธูปดับ 1 ดอก + ผีหลอกคนที่ทำผิด / รอด = ได้เงิน + ปลดสมุด
+-- สุ่มผีใหญ่ตัวถัดไปไว้ล่วงหน้า + บอก client (Remotes "BigNext") ให้ทำลางได้: กระสือ = ไฟลอยในนา (client/KrasueWisp)
+--   ครบโควตาคืนนี้แล้ว = ไม่มีตัวถัดไป (BigNext = nil)
+function CoreLoop.Big.roll()
+	local kinds = CoreLoop.Big.mod.Kinds
+	CoreLoop.Big.nextKind = kinds[math.random(#kinds)]
+	remotes:SetAttribute("BigNext", if CoreLoop.Big.count < CONFIG.BigMax then CoreLoop.Big.nextKind else nil)
+end
+
 function CoreLoop.Big.run(kind: string?)
 	-- เรียกจากสมุดหมอผี (server/GhostBook ตั้งไว้ก่อนเรียก): ไม่นับโควตาคืนนั้น / รอดแล้วไม่ได้เงิน ไม่นับสถิติ
 	local fromBook = CoreLoop.Big.fromBook == true
@@ -3478,10 +3486,14 @@ function CoreLoop.Big.run(kind: string?)
 	if CoreLoop.Big.running or gameOver or (not kind and CoreLoop.Big.count >= CONFIG.BigMax) then
 		return
 	end
-	local k = kind or CoreLoop.Big.mod.Kinds[math.random(#CoreLoop.Big.mod.Kinds)]
+	-- ผีใหญ่ตัวถัดไปสุ่มไว้ล่วงหน้า (CoreLoop.Big.roll): client/KrasueWisp ใช้บอกลางล่วงหน้า (ไฟลอยในนา = กระสือ)
+	local k = kind or CoreLoop.Big.nextKind or CoreLoop.Big.mod.Kinds[math.random(#CoreLoop.Big.mod.Kinds)]
 	CoreLoop.Big.running = true
 	if not fromBook then
 		CoreLoop.Big.count += 1
+	end
+	if not kind then
+		CoreLoop.Big.roll() -- ตัวที่สุ่มไว้มาแล้ว: สุ่มตัวถัดไป
 	end
 	-- ลางก่อนผีใหญ่มา (ผู้ใช้ 2026-11-08): จิ้งหรีดเงียบกริบ (client/AmbienceController) + หมาหอนแว่วจากหลังเขา
 	--   ร้านไม่ปล่อยลูกค้าระหว่างนี้ (Big.running) ผู้เล่นจะค่อยๆ จำได้เองว่า "เงียบ = มีอะไรมา"
@@ -3928,6 +3940,7 @@ function CoreLoop.Start()
 			table.clear(CoreLoop.Night.roadKinds)
 			CoreLoop.Night.adminHungry = nil
 			CoreLoop.Big.count = 0
+			CoreLoop.Big.roll()
 			Weather.BeginNight()
 			task.spawn(spawnerLoop)
 			while not gameOver do
