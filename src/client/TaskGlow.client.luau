@@ -69,8 +69,28 @@ local function drums(): { Instance }
 	end
 	return out
 end
-local function fuelled(): boolean
-	return (remotes:GetAttribute("PetrolLevel") or 0) > 0 or (remotes:GetAttribute("DieselLevel") or 0) > 0
+local function emptyPumps(): { Instance }
+	local out: { Instance } = {}
+	local petrol = remotes:GetAttribute("PetrolLevel")
+	local diesel = remotes:GetAttribute("DieselLevel")
+	if type(petrol) == "number" and petrol < 0.24 then
+		local p = interactive("GasPump")
+		if p then
+			table.insert(out, p)
+		end
+	end
+	if type(diesel) == "number" and diesel < 0.24 then
+		local d = interactive("DieselPump")
+		if d then
+			table.insert(out, d)
+		end
+	end
+	return out
+end
+local function needsFuel(): boolean
+	local petrol = remotes:GetAttribute("PetrolLevel")
+	local diesel = remotes:GetAttribute("DieselLevel")
+	return (type(petrol) == "number" and petrol < 0.24) or (type(diesel) == "number" and diesel < 0.24)
 end
 local function list(...: Instance?): { Instance }
 	local out = {}
@@ -87,16 +107,25 @@ end
 type Want = { targets: { Instance }, step: number, total: number, key: string }
 local function pending(): { Want }
 	local out: { Want } = {}
+	-- ยังไม่ได้ดึงเชือกเปิดร้าน: โชว์เฉพาะเชือกเปิดแผงอย่างเดียว ไม่ดึงความสนใจไปงานอื่น (มือใหม่จะได้ไม่หลง)
+	if remotes:GetAttribute("ShopOpen") ~= true then
+		table.insert(out, { targets = list(interactive("RejectRope")), step = 1, total = 1, key = "Task_OpenShop" })
+		return out
+	end
 	-- ปั่นไฟ
 	if ReplicatedStorage:GetAttribute("PowerOn") == false then
 		table.insert(out, { targets = list(Workspace:FindFirstChild("Generator")), step = 1, total = 1, key = "Task_Generator" })
 	end
-	-- กรอกน้ำมัน
-	if not fuelled() then
+	-- กรอกน้ำมัน (เรืองเมื่อตู้ใดตู้หนึ่งหมด และชี้ตรงไปเฉพาะตู้ที่หมด)
+	if needsFuel() then
 		local can = holds(player, "FuelCan", true)
 		if can then
 			if can:GetAttribute("Full") == true then
-				table.insert(out, { targets = list(interactive("FuelPumps") or interactive("GasPump")), step = 3, total = 3, key = "Task_Pour" })
+				local targets = emptyPumps()
+				if #targets == 0 then
+					targets = list(interactive("FuelPumps") or interactive("GasPump"))
+				end
+				table.insert(out, { targets = targets, step = 3, total = 3, key = "Task_Pour" })
 			else
 				table.insert(out, { targets = drums(), step = 2, total = 3, key = "Task_FillCan" })
 			end

@@ -1429,12 +1429,17 @@ local function isAnyModalOpen(): boolean
 	if mouseUnlocked or lobbyBtn.Visible or mgFrame.Visible then
 		return true
 	end
-	-- หน้าสรุปผล / การ์ดคำบรรยายฉากจบ = ต้องใช้เมาส์กดปุ่มได้
+	-- หน้าสรุปผล / การ์ดคำบรรยายฉากจบ / หน้าวิธีเล่น = ต้องใช้เมาส์กดปุ่มได้
 	for _, guiName in ipairs({ "Summary", "EndingEpilogue", "BadEndingEpilogue" }) do
 		local g = playerGui:FindFirstChild(guiName)
 		if g and g:IsA("ScreenGui") and g.Enabled then
 			return true
 		end
+	end
+	local tutGui = playerGui:FindFirstChild("Tutorial")
+	local guideModal = tutGui and tutGui:FindFirstChild("GuideModal") :: GuiObject?
+	if guideModal and guideModal.Visible then
+		return true
 	end
 	if not cachedBookWin or not cachedBookWin.Parent then
 		local bookGui = playerGui:FindFirstChild("BookGui")
@@ -1782,7 +1787,7 @@ GameState.OnClientEvent:Connect(function(state: string)
 	elseif state == "Lose" then
 		-- แพ้: จอตายสีแดง + ถามเริ่มใหม่ / กลับ Lobby อยู่ใน DeathScreen.client.luau
 	elseif state == "Waiting" then
-		showNarration("WaitOpen", 5) -- แสดง 5 วินาทีแล้วซ่อนอัตโนมัติ ไม่ค้างบังจอ
+		showNarration("WaitOpen", nil) -- ค้างไว้จนกว่าจะเปิดแผงร้านจริง (มือใหม่จะได้ไม่พลาด)
 	elseif state == "Playing" then
 		showNarration("NewNight", 5)
 	end

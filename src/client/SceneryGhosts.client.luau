@@ -117,7 +117,9 @@ local KINDS: { [string]: Kind } = {
 	--  ไปหลังแนวกล้วย TaniCover (42, 8.5) ตรวจแล้วไม่ชนต้นกล้วย และยังมองเห็นจากหน้าร้านผ่านช่องระหว่างต้น)
 	-- (รอบ 9 ผู้ใช้วงจุดในรูป "ให้ยืนประมาณตรงนี้": ที่มืดซ้ายสุดของดงกล้วยเมื่อมองจากถนน (52.5, 1.5)
 	--  หาจากการตั้งกล้องใน Play ให้ตรงรูปแล้ว raycast จุดที่วง · อยู่นอก InvisibleWall_Left (x 45.3) ผีฉากเห็นเครื่องเดียว ไม่ชนกำแพง)
-	Tani = { model = "ghost_tani", from = { 52.5, 1.5 }, to = { 52.5, 1.5 }, clip = "tani_wave", speed = 0.8, lookOnly = true,
+	-- (2026-11-29 ย้ายจาก (52.5, 1.5) ที่ไกล 55 studs และถูกบังจากเคาน์เตอร์/ศาล มาที่ขอบดงกล้วย (30.0, 1.0):
+	--  ห่างตู้ 32 studs มีต้นกล้วยล้อม 3 ต้น ห่างลำต้นสุด 5.2 studs และมองเห็นครบ 5/5 มุมทั้งจากเคาน์เตอร์ ตู้ปั๊ม ถนน และศาล)
+	Tani = { model = "ghost_tani", from = { 30.0, 1.0 }, to = { 30.0, 1.0 }, clip = "tani_wave", speed = 0.8, lookOnly = true,
 		-- (ผู้ใช้ 2026-11-22 รอบ 2 "ให้ยืนตัวตรงเลยไม่ได้หรอ": ghost_idle โน้มตัว/ก้มคอ -> ล็อกลำตัว คอ หัว ด้วย
 		--  เหลือแขนห้อยตามท่า ส่วนคอ/หัวหมุนจากท่าตรงไปมองผู้เล่นด้วย LookAtCamera)
 		-- (รอบ 3 "ทำไมต้องยืนทำมือแบบนี้": ghost_idle เป็นท่าผียื่นแขน -> ล็อกแขนด้วยแล้วให้ห้อยข้างตัว armsDown)
@@ -180,7 +182,8 @@ local KINDS: { [string]: Kind } = {
 	Krahang = { model = "Krahang", from = { 90, -30 }, to = { -95, -30 }, clip = "FlapFly", lift = 16, speed = 11, path = true, float = true },
 	Scarecrow = { model = "", from = { 0, 0 }, to = { 0, 0 }, clip = "" },
 	Shadow = { model = "", from = { 0, 0 }, to = { 0, 0 }, clip = "", rush = RUN, faint = FAINT },
-	HutShadow = { model = "ghost_shadow", from = { -33, -55 }, to = { -33, -55 }, clip = "ghost_idle", rush = RUN, faint = 0.72 },
+	-- เงาดำหน้าเถียงนาร้าง (2026-11-29): ลดความจาง 0.72 -> 0.28 + ตาขาวกะพริบในความมืด (ล่อให้ผู้เล่นสงสัยแล้วเดินมาส่องไฟฉาย)
+	HutShadow = { model = "ghost_shadow", from = { -33, -55 }, to = { -33, -55 }, clip = "ghost_idle", rush = RUN, faint = 0.28 },
 }
 -- ไม่สุ่ม Pret แล้ว (ผู้ใช้ 2026-11-12): เปรตเดินผ่านถนนซ้ำกับผีใหญ่ Big_Pret ทำให้งงกติกา (ปุ่ม admin ยังเรียกได้)
 -- ไม่สุ่ม Krasue / Krahang แล้ว (ผู้ใช้ 2026-11-15): ย้ายไปหมวด "ไม่ใช้แล้ว" ในแผง admin (ปุ่มยังเรียกดูได้)
@@ -785,7 +788,63 @@ local function rushScare(kind: string, m: Model)
 	end)
 end
 
--- เงาหลังต้นไทร (ร่างมีกระดูก): ยืนนิ่งที่เดิม จ้องค้าง = วิ่งพุ่งเข้าหา
+local HUT_FLASH_CENTER = 0.36 -- รัศมีลำแสงไฟฉายกลางจอ (ใช้ร่วมกันทั้งเงาใต้ต้นไทรและเงาหน้าเถียงนา)
+local HUT_FLASH_TIME = 0.45 -- ส่องไฟฉายจี้ต่อเนื่องกี่วินาทีถึงเริ่มจังหวะบิลด์ก่อนพุ่ง
+
+local function isFlashlightOn(): boolean
+	local char = player.Character
+	local tool = char and char:FindFirstChild("FrogFlashlight")
+	if not (tool and tool:IsA("Tool")) then
+		return false
+	end
+	local origin = Workspace:FindFirstChild("CameraFlashlightOrigin")
+	local beam = origin and origin:FindFirstChild("CameraBeamLight") :: SpotLight?
+	if beam then
+		return beam.Enabled
+	end
+	local bat = tool:GetAttribute("Battery")
+	return type(bat) ~= "number" or bat > 0
+end
+
+-- จังหวะบิลด์เสี้ยววินาที (~0.3 วิ) ก่อนเงาพุ่งชาร์จ: ไฟฉายผู้เล่นกะพริบวูบ 2 จังหวะขณะเงายืนแข็งจ้อง แล้วค่อยพุ่งสปรินต์
+local function flickerFlashlightBuild()
+	local orig = Workspace:FindFirstChild("CameraFlashlightOrigin")
+	local beam = orig and orig:FindFirstChild("CameraBeamLight") :: SpotLight?
+	if not (beam and beam.Enabled) then
+		return
+	end
+	local closeOrig = Workspace:FindFirstChild("CameraCloseLightOrigin")
+	local close = closeOrig and closeOrig:FindFirstChild("CameraCloseLight") :: PointLight?
+	local baseB = beam.Brightness
+	local baseC = if close then close.Brightness else 0.45
+	task.spawn(function()
+		local seq = {
+			{ 0.05, 0.07 },
+			{ baseB * 1.15, 0.06 },
+			{ 0.08, 0.08 },
+			{ baseB, 0.09 },
+		}
+		for _, step in ipairs(seq) do
+			if not beam.Parent then
+				return
+			end
+			beam.Brightness = step[1]
+			if close and close.Parent then
+				close.Brightness = if step[1] < 0.2 then 0.04 else baseC
+			end
+			task.wait(step[2])
+		end
+		if beam.Parent then
+			beam.Brightness = baseB
+		end
+		if close and close.Parent then
+			close.Brightness = baseC
+		end
+	end)
+end
+
+-- เงาหลังต้นไทร (ร่างมีกระดูก): ยืนนิ่งที่เดิม จ้องค้าง หรือเดินมาส่องไฟฉายใส่ = ไฟฉายกะพริบ 0.3 วิแล้วยืนแข็งก่อนพุ่งเข้าหา
+local BANYAN_FLASH_DIST = 42
 local function attachShadowRush(m: Model)
 	local r = KINDS.Shadow.rush
 	if not r or not m:FindFirstChildWhichIsA("Bone", true) then
@@ -799,9 +858,11 @@ local function attachShadowRush(m: Model)
 			break
 		end
 	end
+	local eyesPart = m:FindFirstChild("Eyes") :: BasePart?
 	local stared = stareTracker()
 	local pos = m:GetPivot().Position
-	local rushing, done, rushGo = false, false, 0
+	local flashHold = 0
+	local rushing, done, rushGo, rushStarted = false, false, 0, false
 	local conn = RunService.Heartbeat:Connect(function(dt)
 		if done or not m.Parent then
 			return
@@ -809,21 +870,41 @@ local function attachShadowRush(m: Model)
 		if not rushing then
 			-- หันหน้ามองตามผู้เล่นตลอดเวลาที่ยืนอยู่ใต้ต้นไทร (ผู้ใช้ 2026-11-23: ไม่หันตามผู้เล่นแล้วมองไม่เห็นตา)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local dist = math.huge
 			if root then
 				local toPlayer = Vector3.new(root.Position.X - pos.X, 0, root.Position.Z - pos.Z)
-				if toPlayer.Magnitude > 0.1 then
+				dist = toPlayer.Magnitude
+				if dist > 0.1 then
 					m:PivotTo(CFrame.lookAt(pos, pos + toPlayer.Unit))
 				end
 			end
-			if stared(stareSpots(m, head), dt) then
+			local targetPt = if head then head.WorldPosition else pos + Vector3.new(0, 4, 0)
+			if dist <= BANYAN_FLASH_DIST and isFlashlightOn() and inSight(targetPt, HUT_FLASH_CENTER) then
+				flashHold += dt
+			else
+				flashHold = math.max(0, flashHold - dt * 1.5)
+			end
+			if stared(stareSpots(m, head), dt) or flashHold >= HUT_FLASH_TIME then
 				rushing = true
-				rushGo = os.clock() + CONFIG.RushWindup
-				rushBegin("Shadow", m, r)
+				rushStarted = false
+				rushGo = os.clock() + 0.32
+				fade(m, 0, 0.12)
+				if eyesPart and eyesPart.Parent then
+					eyesPart.Transparency = 0
+				end
+				if current and current.m == m then
+					current.hunting = true
+				end
+				flickerFlashlightBuild()
 			end
 			return
 		end
 		if os.clock() < rushGo then
 			return
+		end
+		if not rushStarted then
+			rushStarted = true
+			rushBegin("Shadow", m, r)
 		end
 		local arrived: boolean
 		local dir: Vector3?
@@ -848,23 +929,6 @@ end
 --   มันจะวิ่งพุ่งเข้าชาร์จด้วยความเร็วสูง แล้ว Jumpscare เต็มหน้าทันที!
 local HUT_POS = Vector3.new(-33.0, 0, -55.0)
 local HUT_TRIGGER_DIST = 48 -- ระยะที่เดินเข้าไปใกล้เถียงนาแล้วส่องไฟฉายจะโดนพุ่งใส่ (จากหน้าร้านห่าง ~56 studs ต้องก้าวลงไปริมถนน/คันนา)
-local HUT_FLASH_CENTER = 0.36 -- รัศมีลำแสงไฟฉายกลางจอ
-local HUT_FLASH_TIME = 0.45 -- ส่องไฟฉายจี้ต่อเนื่องกี่วินาทีถึงเริ่มวิ่งพุ่งมา
-
-local function isFlashlightOn(): boolean
-	local char = player.Character
-	local tool = char and char:FindFirstChild("FrogFlashlight")
-	if not (tool and tool:IsA("Tool")) then
-		return false
-	end
-	local origin = Workspace:FindFirstChild("CameraFlashlightOrigin")
-	local beam = origin and origin:FindFirstChild("CameraBeamLight") :: SpotLight?
-	if beam then
-		return beam.Enabled
-	end
-	local bat = tool:GetAttribute("Battery")
-	return type(bat) ~= "number" or bat > 0
-end
 
 local function showHutShadow(): Model?
 	local feet = Vector3.new(HUT_POS.X, groundAt(HUT_POS.X, HUT_POS.Z), HUT_POS.Z)
@@ -913,34 +977,321 @@ local function showHutShadow(): Model?
 		end
 	end
 
+	-- ตาขาวในความมืด: กะพริบ/วาวจางๆ เป็นจังหวะ ให้ผู้เล่นสงสัยว่ามีอะไรอยู่ตรงเถียงนาแล้วเดินไปส่องไฟฉายดู
+	local eyesPart = m:FindFirstChild("Eyes") :: BasePart?
+	if eyesPart then
+		eyesPart.Material = Enum.Material.Neon
+		eyesPart.Color = Color3.fromRGB(255, 253, 238)
+	end
+	local eyesReadyAt = os.clock() + 3.0
+	local nextBlinkAt = os.clock() + 3.5 + math.random() * 2.5
+	local blinkEndAt = 0
+
+	-- 1) จุดไฟแดงจิ๋วๆ (เหมือนคนแอบสูบยาในเถียงนามืด — ไม่มี PointLight ไม่ส่องเถียงนาให้สว่าง)
+	local ember = Instance.new("Part")
+	ember.Name = "HutShadowEmber"
+	ember.Shape = Enum.PartType.Ball
+	ember.Size = Vector3.new(0.13, 0.13, 0.13)
+	ember.Material = Enum.Material.Neon
+	ember.Color = Color3.fromRGB(255, 78, 22)
+	ember.Transparency = 1
+	ember.Anchored = true
+	ember.CanCollide = false
+	ember.CanTouch = false
+	ember.CanQuery = false
+	ember.CastShadow = false
+	ember.CFrame = CFrame.new(feet + Vector3.new(0, 4.3, 0))
+	ember.Parent = folder
+	local nextEmberAt = os.clock() + 4.5 + math.random() * 3.5
+	local emberStartAt = 0
+	local EMBER_DUR = 1.15
+
+	-- 2) แอบถอยหลบหลังเสาเถียงนาเมื่อถูกมองไกลๆ (Peek & Hide: กระตุ้นให้คนสงสัยแล้วเดินมาส่องไฟดู)
+	local hideFeet = Vector3.new(feet.X - 3.6, groundAt(feet.X - 3.6, feet.Z - 2.6), feet.Z - 2.6)
+	local hideAlpha = 0 -- 0 = ยืนจ้องหน้าเถียงนา, 1 = ถอยหลบในมุมมืดหลังเสา
+	local hiding = false
+	local farWatch = 0
+	local farAway = 0
+
+	-- 3) กอข้าว/หญ้าหน้าเถียงนาไหวแรงผิดจังหวะเฉพาะหย่อมนี้ (เหมือนมีอะไรยืนแหวกอยู่ในนา)
+	local rustleTargets: { { inst: Instance, orig: CFrame, phase: number, isModel: boolean } } = {}
+	do
+		local env = Workspace:FindFirstChild("MapEnvironment")
+		local rf = env and env:FindFirstChild("RiceField")
+		if rf then
+			for _, ch in ipairs(rf:GetChildren()) do
+				if #rustleTargets >= 6 then
+					break
+				end
+				if ch.Name ~= "PaddyWater" and ch.Name ~= "DistantRiceHut" then
+					local isM = ch:IsA("Model")
+					local isP = ch:IsA("BasePart")
+					if isM or isP then
+						local cf = if isM then (ch :: Model):GetPivot() else (ch :: BasePart).CFrame
+						local d2 = Vector2.new(cf.Position.X - feet.X, cf.Position.Z - feet.Z).Magnitude
+						if d2 <= 12 then
+							table.insert(rustleTargets, { inst = ch, orig = cf, phase = math.random() * 6.28, isModel = isM })
+						end
+					end
+				end
+			end
+		end
+	end
+
+	-- 4) เสียงล่อ 3D แผ่วๆ จากทางเถียงนาเป็นระยะ (ไม้ลั่น / กระซิบเบาๆ ให้หันไปมอง)
+	local baitAnchor = Instance.new("Part")
+	baitAnchor.Name = "HutShadowAudio"
+	baitAnchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	baitAnchor.Transparency = 1
+	baitAnchor.Anchored = true
+	baitAnchor.CanCollide = false
+	baitAnchor.CanTouch = false
+	baitAnchor.CanQuery = false
+	baitAnchor.CFrame = CFrame.new(feet + Vector3.new(0, 3.2, 0))
+	baitAnchor.Parent = folder
+	local nextBaitAt = os.clock() + 5.0 + math.random() * 4.0
+	local HUT_BAIT_IDS = {
+		{ id = "rbxassetid://9125407169", vol = 0.40, dur = 2.8 }, -- TreeBranchCreak
+		{ id = "rbxassetid://9126282474", vol = 0.34, dur = 2.6 }, -- ShackTinWoodCreak
+	}
+	local function playHutBait()
+		if not baitAnchor.Parent then
+			return
+		end
+		local snd: Sound? = nil
+		local dur = 2.8
+		if math.random() < 0.35 then
+			snd = SoundBank.CreateSound("Ghost_Tani", baitAnchor, 95)
+			if snd then
+				snd.Volume = 0.32
+			end
+		else
+			local pick = HUT_BAIT_IDS[math.random(#HUT_BAIT_IDS)]
+			local s = Instance.new("Sound")
+			s.SoundId = pick.id
+			s.Volume = pick.vol
+			s.RollOffMode = Enum.RollOffMode.InverseTapered
+			s.RollOffMinDistance = 12
+			s.RollOffMaxDistance = 95
+			s.Parent = baitAnchor
+			snd = s
+			dur = pick.dur
+		end
+		if snd then
+			snd:Play()
+			task.delay(dur, function()
+				if snd and snd.Parent then
+					TweenService:Create(snd, TweenInfo.new(0.4), { Volume = 0 }):Play()
+					task.delay(0.45, function()
+						if snd and snd.Parent then
+							snd:Destroy()
+						end
+					end)
+				end
+			end)
+		end
+	end
+
+	-- 5) หิ่งห้อยจิ๋ว 3 ตัวลอยวนช้าๆ หน้าเถียงนา (ไม่มี PointLight แสงจางๆ นุ่มๆ ไม่แยงตา)
+	local fireflies: { { part: BasePart, ox: number, oy: number, oz: number, speed: number, phase: number } } = {}
+	for i = 1, 3 do
+		local fp = Instance.new("Part")
+		fp.Name = "HutFirefly_" .. i
+		fp.Shape = Enum.PartType.Ball
+		fp.Size = Vector3.new(0.10, 0.10, 0.10)
+		fp.Material = Enum.Material.Neon
+		fp.Color = Color3.fromRGB(110, 145, 72)
+		fp.Transparency = 1
+		fp.Anchored = true
+		fp.CanCollide = false
+		fp.CanTouch = false
+		fp.CanQuery = false
+		fp.CastShadow = false
+		fp.CFrame = CFrame.new(feet + Vector3.new(0, 2.5, 0))
+		fp.Parent = folder
+		table.insert(fireflies, {
+			part = fp,
+			ox = (i - 2) * 3.0 + (math.random() - 0.5) * 2.0,
+			oy = 2.0 + math.random() * 2.4,
+			oz = 1.5 + math.random() * 3.5,
+			speed = 0.55 + math.random() * 0.45,
+			phase = math.random() * 6.28,
+		})
+	end
+
+	local fxCleaned = false
+	local function cleanupHutFX()
+		if fxCleaned then
+			return
+		end
+		fxCleaned = true
+		if ember.Parent then
+			ember:Destroy()
+		end
+		if baitAnchor.Parent then
+			baitAnchor:Destroy()
+		end
+		for _, ff in ipairs(fireflies) do
+			if ff.part.Parent then
+				ff.part:Destroy()
+			end
+		end
+		table.clear(fireflies)
+		for _, rt in ipairs(rustleTargets) do
+			if rt.inst.Parent then
+				if rt.isModel then
+					(rt.inst :: Model):PivotTo(rt.orig)
+				else
+					(rt.inst :: BasePart).CFrame = rt.orig
+				end
+			end
+		end
+		table.clear(rustleTargets)
+	end
+	m.AncestryChanged:Connect(function(_, parent)
+		if not parent then
+			cleanupHutFX()
+		end
+	end)
+
 	local pos = feet
 	local flashHold = 0
-	local rushing, done, rushGo = false, false, 0
+	local rushing, done, rushGo, rushStarted = false, false, 0, false
 	local r = KINDS.HutShadow.rush or RUN
 
 	local conn = RunService.Heartbeat:Connect(function(dt)
 		if done or not m.Parent then
+			cleanupHutFX()
 			return
 		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if not root then
 			return
 		end
+		local now = os.clock()
 		if not rushing then
-			-- หันหน้ามองตามผู้เล่นตลอดเวลาที่ยืนอยู่หน้ากระท่อม
+			-- ระยะห่างและการมองเห็นจากผู้เล่น
 			local toPlayer = Vector3.new(root.Position.X - pos.X, 0, root.Position.Z - pos.Z)
-			if toPlayer.Magnitude > 0.1 then
-				m:PivotTo(CFrame.lookAt(pos, pos + toPlayer.Unit))
-			end
-			-- เช็กระยะห่าง + เปิดไฟฉายส่องตรงตัวผี
 			local dist = toPlayer.Magnitude
 			local targetPt = if head then head.WorldPosition else pos + Vector3.new(0, 4, 0)
+
+			-- 2) Peek & Hide: ถ้ามองไกลๆ เกิน 1.5 วิ (ยังไม่เดินเข้าใกล้) -> ถอยหลบหลังเสา, หันหลบ 2.5 วิ -> โผล่กลับออกมา
+			if dist > HUT_TRIGGER_DIST then
+				if inSight(targetPt, 0.30) then
+					farWatch += dt
+					farAway = 0
+					if farWatch >= 1.5 then
+						hiding = true
+					end
+				elseif not inSight(targetPt, 0.42) then
+					farAway += dt
+					farWatch = math.max(0, farWatch - dt)
+					if farAway >= 2.5 then
+						hiding = false
+					end
+				end
+			else
+				hiding = false
+				farWatch = 0
+			end
+			local targetAlpha = if hiding then 1 else 0
+			hideAlpha += (targetAlpha - hideAlpha) * math.min(1, dt * 2.2)
+			pos = feet:Lerp(hideFeet, hideAlpha)
+
+			-- หันหน้ามองตามผู้เล่นตลอดเวลาที่ยืนอยู่หน้ากระท่อม
+			local lookVec = Vector3.new(root.Position.X - pos.X, 0, root.Position.Z - pos.Z)
+			local faceDir = if lookVec.Magnitude > 0.1 then lookVec.Unit else look
+			m:PivotTo(CFrame.lookAt(pos, pos + faceDir))
+
+			-- ตาขาวกะพริบสั้นๆ ในความมืด (เห็นแค่จุดตาจางๆ ชวนสงสัย · จางลงตอนถอยหลบหลังเสา)
+			if eyesPart and eyesPart.Parent and now >= eyesReadyAt then
+				if now >= nextBlinkAt then
+					blinkEndAt = now + 0.14
+					nextBlinkAt = now + 3.0 + math.random() * 3.5
+				end
+				if now < blinkEndAt then
+					eyesPart.Transparency = 0.92
+				else
+					local baseT = 0.08 + math.sin(now * 3.0) * 0.08
+					eyesPart.Transparency = math.clamp(baseT + hideAlpha * 0.55, 0, 0.95)
+				end
+			end
+
+			-- 1) จุดไฟส้มแดงจิ๋ววูบวาบเป็นระยะ (หยุดตอนถอยหลบ)
+			if ember.Parent then
+				local right = faceDir:Cross(Vector3.yAxis)
+				if right.Magnitude > 0.01 then
+					right = right.Unit
+				end
+				ember.CFrame = CFrame.new(pos + Vector3.new(0, 4.35, 0) + faceDir * 0.45 + right * 0.32)
+				if not hiding and now >= eyesReadyAt then
+					if now >= nextEmberAt then
+						emberStartAt = now
+						nextEmberAt = now + 6.5 + math.random() * 4.0
+					end
+					local age = now - emberStartAt
+					if age >= 0 and age <= EMBER_DUR then
+						local curve = math.sin((age / EMBER_DUR) * math.pi)
+						ember.Transparency = 1 - curve * 0.88
+					else
+						ember.Transparency = 1
+					end
+				else
+					ember.Transparency = 1
+				end
+			end
+
+			-- 3) กอข้าว/หญ้ารอบหน้าเถียงนาไหวแรงผิดจังหวะเป็นพักๆ
+			local burst = math.max(0, math.sin(now * 1.45))
+			for _, rt in ipairs(rustleTargets) do
+				if rt.inst.Parent then
+					local angX = math.sin(now * 6.5 + rt.phase) * math.rad(6.5) * (0.25 + 0.75 * burst)
+					local angZ = math.cos(now * 5.2 + rt.phase * 1.3) * math.rad(5.5) * (0.25 + 0.75 * burst)
+					local cf = rt.orig * CFrame.Angles(angX, 0, angZ)
+					if rt.isModel then
+						(rt.inst :: Model):PivotTo(cf)
+					else
+						(rt.inst :: BasePart).CFrame = cf
+					end
+				end
+			end
+
+			-- 4) เสียงล่อ 3D แผ่วๆ จากทางเถียงนา
+			if now >= nextBaitAt then
+				nextBaitAt = now + 18.0 + math.random() * 10.0
+				playHutBait()
+			end
+
+			-- 5) หิ่งห้อยจิ๋วลอยวนช้าๆ หน้าเถียงนา
+			for _, ff in ipairs(fireflies) do
+				if ff.part.Parent then
+					local t = now * ff.speed + ff.phase
+					local fx = feet.X + ff.ox + math.sin(t) * 2.2
+					local fy = feet.Y + ff.oy + math.sin(t * 1.7) * 0.55
+					local fz = feet.Z + ff.oz + math.cos(t * 0.85) * 1.8
+					ff.part.CFrame = CFrame.new(fx, fy, fz)
+					local glow = 0.5 + 0.5 * math.sin(now * 2.1 + ff.phase * 2.0)
+					ff.part.Transparency = 1 - glow * 0.42
+				end
+			end
+
+			-- เช็กระยะห่าง + เปิดไฟฉายส่องตรงตัวผี
 			if dist <= HUT_TRIGGER_DIST and isFlashlightOn() and inSight(targetPt, HUT_FLASH_CENTER) then
 				flashHold += dt
 				if flashHold >= HUT_FLASH_TIME then
 					rushing = true
-					rushGo = os.clock() + CONFIG.RushWindup
-					rushBegin("HutShadow", m, r)
+					rushStarted = false
+					cleanupHutFX()
+					-- จังหวะบิลด์ 0.3 วิ: ยืนแข็งทื่อ ตาขาวจ้อง ไฟฉายกะพริบ 2 จังหวะ ก่อนพุ่งชาร์จ!
+					rushGo = os.clock() + 0.32
+					fade(m, 0, 0.12)
+					if eyesPart and eyesPart.Parent then
+						eyesPart.Transparency = 0
+					end
+					if current and current.m == m then
+						current.hunting = true
+					end
+					flickerFlashlightBuild()
 				end
 			else
 				flashHold = math.max(0, flashHold - dt * 1.5)
@@ -949,6 +1300,10 @@ local function showHutShadow(): Model?
 		end
 		if os.clock() < rushGo then
 			return
+		end
+		if not rushStarted then
+			rushStarted = true
+			rushBegin("HutShadow", m, r)
 		end
 		local arrived: boolean
 		local dir: Vector3?

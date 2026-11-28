@@ -102,12 +102,12 @@ local TIPS = {
 		id = "Tips: Kumpulkan 1.000 Baht sebelum ketiga batang dupa padam untuk selamat malam ini.", pt = "Dica: Junte 1.000 Baht antes que os 3 incensos apaguem para sobreviver à noite.", es = "Consejo: Junta 1,000 Baht antes de que se apaguen los 3 inciensos para sobrevivir a la noche.",
 	},
 	{
-		th = "คำแนะนำ: เริ่มคืนมาไฟดับ กด 1 เปิดไฟฉาย ดึงเชือกเปิดร้าน แล้วรีบไปสตาร์ทเครื่องปั่นไฟ",
-		en = "Tip: The night starts in a blackout — press 1 for your flashlight, open the shutter, then start the generator.",
-		id = "Tips: Malam dimulai saat listrik padam — tekan 1 untuk senter, buka pintu seng, lalu nyalakan genset.", pt = "Dica: A noite começa sem luz — aperte 1 para a lanterna, abra o portão e ligue o gerador.", es = "Consejo: La noche empieza sin luz — presiona 1 para la linterna, sube la cortina y arranca el generador.",
-		thTouch = "คำแนะนำ: เริ่มคืนมาไฟดับ แตะช่องไฟฉาย ดึงเชือกเปิดร้าน แล้วรีบไปสตาร์ทเครื่องปั่นไฟ",
-		enTouch = "Tip: The night starts in a blackout — tap the flashlight slot, open the shutter, then start the generator.",
-		idTouch = "Tips: Malam dimulai saat listrik padam — sentuh slot senter, buka pintu seng, lalu nyalakan genset.", ptTouch = "Dica: A noite começa sem luz — toque no slot da lanterna, abra o portão e ligue o gerador.", esTouch = "Consejo: La noche empieza sin luz — toca el espacio de la linterna, sube la cortina y arranca el generador.",
+		th = "คำแนะนำ: เปิดร้านแล้วรีบถวายขนมศาลพระภูมิ หากไฟดับกลางคืนกด 1 เปิดไฟฉายแล้วไปสตาร์ทเครื่องปั่นไฟ",
+		en = "Tip: Open the shutter and offer sweets at the spirit house. If the power cuts out, press 1 for your flashlight and restart the generator.",
+		id = "Tips: Buka pintu seng dan beri sesaji kue di rumah arwah. Jika listrik padam, tekan 1 untuk senter lalu nyalakan genset.", pt = "Dica: Abra o portão e ofereça doces na casa dos espíritos. Se a luz acabar, aperte 1 para a lanterna e ligue o gerador.", es = "Consejo: Sube la cortina y ofrece dulces en el santuario. Si se va la luz, presiona 1 para la linterna y arranca el generador.",
+		thTouch = "คำแนะนำ: เปิดร้านแล้วรีบถวายขนมศาลพระภูมิ หากไฟดับกลางคืนแตะช่องไฟฉายแล้วไปสตาร์ทเครื่องปั่นไฟ",
+		enTouch = "Tip: Open the shutter and offer sweets at the spirit house. If the power cuts out, tap the flashlight slot and restart the generator.",
+		idTouch = "Tips: Buka pintu seng dan beri sesaji kue di rumah arwah. Jika listrik padam, sentuh slot senter lalu nyalakan genset.", ptTouch = "Dica: Abra o portão e ofereça doces na casa dos espíritos. Se a luz acabar, toque no slot da lanterna e ligue o gerador.", esTouch = "Consejo: Sube la cortina y ofrece dulces en el santuario. Si se va la luz, toca el espacio de la linterna y arranca el generador.",
 	},
 	{
 		th = "คำแนะนำ: เอาขนมไทย (ช่อง 2) ไปถวายศาลพระภูมิเป็นระยะ ไม่งั้นจะโดนหลอกไม่หยุด",
@@ -683,9 +683,13 @@ task.spawn(function()
 	setProgress(0.02)
 	ui.skipBtn.Visible = false
 
-	-- โหลดเสียง / mesh / texture / ท่าทาง ทั้งหมดที่อยู่ในฉาก (แถบวิ่งจาก p0 ถึง p1)
-	local function preloadWorld(p0: number, p1: number)
+	-- โหลดเสียง / mesh / texture / ท่าทาง ในฉากทั้งหมด (แถบวิ่งจาก p0 ถึง p1)
+	--   เน้นประสบการณ์ผู้เล่นเป็นอันดับ 1: โหลดครบทั้งฉาก (Workspace + ReplicatedStorage + SoundService)
+	--   + รถทุกคัน/ตัวชาวบ้าน/ของถือใน ServerStorage (PreloadCriticalIds) ให้เสร็จ 100% ก่อนปิดหน้าโหลด
+	--   ลดเวลาโหลดโดยตัดเฉพาะ "ของซ้ำ" (SurfaceAppearance ซ้ำ 226+ ชิ้น) และ "ต้นฉบับสร้างแมพที่ไม่ใช้ตอนเล่น" (ImportedProps ~495 ชิ้น)
+	local function preloadWorld(p0: number, p1: number, includeServerCrit: boolean?)
 		local assetsToLoad = {}
+		local tempHolders: { Instance } = {}
 		local seenAssetIds: { [string]: boolean } = {}
 		local function addUniqueAsset(inst: Instance, assetId: string?)
 			if type(assetId) == "string" and assetId ~= "" and not seenAssetIds[assetId] then
@@ -704,9 +708,42 @@ task.spawn(function()
 				elseif inst:IsA("SpecialMesh") then
 					addUniqueAsset(inst, inst.MeshId ~= "" and inst.MeshId or inst.TextureId)
 				elseif inst:IsA("SurfaceAppearance") then
-					addUniqueAsset(inst, inst:GetFullName())
+					-- กันซ้ำด้วยลายเซ็น texture จริง (เดิมใช้ GetFullName ทำให้ส่ง SurfaceAppearance ซ้ำ 226+ ชิ้น!)
+					local sig = table.concat({ inst.ColorMap, inst.NormalMap, inst.RoughnessMap, inst.MetalnessMap }, "|")
+					if sig ~= "|||" then
+						addUniqueAsset(inst, "SA:" .. sig)
+					end
 				elseif inst:IsA("Animation") then
 					addUniqueAsset(inst, inst.AnimationId)
+				end
+			end
+		end
+		-- แมพปั๊มหลอด: รวมรถทุกคัน + ตัวชาวบ้าน + ของถือรันไทม์จาก ServerStorage (PreloadCriticalIds)
+		-- ให้โหลดเสร็จจริงก่อนปิดหน้าโหลด กันผู้เล่นใหม่เห็นรถเป็นโครง/ไฟท้ายลอย/ชาวบ้านชุดไม่ขึ้นตอนคัทซีนหรือลูกค้าคันแรก!
+		if includeServerCrit then
+			local critVal = ReplicatedStorage:WaitForChild("PreloadCriticalIds", 8) :: StringValue?
+			if critVal and critVal.Value ~= "" then
+				for _, line in ipairs(string.split(critVal.Value, "\n")) do
+					local kind, id = string.match(line, "^(%a) (.+)$")
+					if id and not seenAssetIds[id] then
+						if kind == "M" then
+							local m = Instance.new("SpecialMesh")
+							m.MeshType = Enum.MeshType.FileMesh
+							m.MeshId = id
+							table.insert(tempHolders, m)
+							addUniqueAsset(m, id)
+						elseif kind == "T" then
+							local d = Instance.new("Decal")
+							d.Texture = id
+							table.insert(tempHolders, d)
+							addUniqueAsset(d, id)
+						elseif kind == "S" then
+							local s = Instance.new("Sound")
+							s.SoundId = id
+							table.insert(tempHolders, s)
+							addUniqueAsset(s, id)
+						end
+					end
 				end
 			end
 		end
@@ -729,6 +766,12 @@ task.spawn(function()
 				tr(("กำลังโหลดทรัพยากร... (%d / %d)"):format(batchEnd, total), ("Loading resources... (%d / %d)"):format(batchEnd, total), { id = ("Memuat aset... (%d / %d)"):format(batchEnd, total), pt = ("Carregando recursos... (%d / %d)"):format(batchEnd, total), es = ("Cargando recursos... (%d / %d)"):format(batchEnd, total) })
 			)
 			task.wait(0.01)
+		end
+		for _, h in ipairs(tempHolders) do
+			h:Destroy()
+		end
+		if includeServerCrit and #tempHolders > 0 and not skipped then
+			player:SetAttribute("CriticalPreloaded", true)
 		end
 	end
 
@@ -753,7 +796,7 @@ task.spawn(function()
 		waitFor(function()
 			return ReplicatedStorage:GetAttribute("SceneReady") == true
 		end, 120)
-		preloadWorld(0.15, 0.92)
+		preloadWorld(0.15, 0.92, false)
 		setProgress(0.93, tr("กำลังเตรียมตัวละคร...", "Preparing your character...", { id = "Menyiapkan karaktermu...", pt = "Preparando seu personagem...", es = "Preparando tu personaje..." }))
 		waitFor(function()
 			local c = player.Character
@@ -783,7 +826,7 @@ task.spawn(function()
 		waitFor(function()
 			return ReplicatedStorage:GetAttribute("SceneReady") == true
 		end, 120)
-		preloadWorld(0.15, 0.85)
+		preloadWorld(0.15, 0.85, true)
 		setProgress(0.88, tr("กำลังเตรียมตัวละคร...", "Preparing your character...", { id = "Menyiapkan karaktermu...", pt = "Preparando seu personagem...", es = "Preparando tu personaje..." }))
 		waitFor(function()
 			local c = player.Character

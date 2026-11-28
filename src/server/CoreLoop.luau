@@ -63,7 +63,7 @@ local CONFIG = {
 		{ kind = "single", weight = 3, count = 1, rest = { 15, 25 } }, -- มาคันเดียว พักให้บรรยากาศเงียบเหงา (เร่งขึ้น 2026-11-05 เดิม 20-35)
 		{ kind = "quiet", weight = 2, count = 1, rest = { 30, 45 } }, -- มาคันเดียว แล้วเงียบไปนาน (เดิม 40-60)
 	},
-	FirstWaveDelay = { 12, 18 }, -- หลังเปิดร้าน รอให้เงียบสักพักก่อนคันแรกจะมา (เดิม 18-28)
+	FirstWaveDelay = { 4, 7 }, -- หลังหมดเวลาเตรียมร้าน รอแป๊บเดียวแล้วปล่อยลูกค้าคันแรก (เดิม 12-18)
 	-- ฝนตกใช้ Pacing เดียวกัน ความยาวคืนจะได้ไม่แกว่งตามฝน (ผู้ใช้ 2026-11-05: คุมให้ได้ 15-22 นาที)
 	WalkerChance = 0.25, -- ลูกค้าเดินมาถือแกลลอน (ปกติ)
 	WalkerChanceRain = 0.5, -- (ฝนตก) เดินกางร่มมา
@@ -130,15 +130,16 @@ local CONFIG = {
 
 	-- น้ำมันในตู้ (2026-11-03): เติม 1 ครั้งใช้เท่านี้ของหลอด หมดแล้วต้องเอาแกลลอนในร้านไปตักจากถังหลังร้านมาเท
 	FuelPerFill = 0.25, -- หลอดเต็ม = เติมได้ 4 ครั้ง
+	StartFuelLevel = 0.5, -- เริ่มคืนมีน้ำมันติดตู้ไว้ครึ่งหลอด (เติมได้ 2 ครั้ง) ให้มือใหม่รับลูกค้าได้เลยก่อนค่อยกรอกใหม่
 	PourBelow = 0.24, -- ปุ่มเทน้ำมันใส่ตู้โผล่เมื่อตู้หมด (เหลือไม่พอเติม 1 ครั้ง = หลอดว่างเปล่า)
 	CanFillTime = 2.0, -- กดค้างตักน้ำมันจากถัง (วินาที)
 	CanPourTime = 2.5, -- กดค้างเทใส่ตู้
 
 	-- ขนมถวายศาลพระภูมิ (2026-11-03): ไม่ถวาย = ศาลไม่คุ้มครอง โดนหลอกไม่หยุด
-	-- ช่วงเตรียมร้าน (2026-11-03): ดึงเชือกเปิดร้านแล้วนับถอยหลังเท่านี้ก่อนลูกค้าคนแรกมา (ถวายขนม ติดไฟ เติมน้ำมัน)
-	PrepTime = 60,
+	-- ช่วงเตรียมร้าน (2026-11-29): ไฟติด + น้ำมันมีครึ่งหลอดแล้ว เหลือหลักๆ ลองสวดดูเงา + ถวายขนมศาล (ถวายเสร็จร่นเหลือ 4 วิทันที)
+	PrepTime = 30,
 	-- ศาลคุ้มครองตอนต้นคืน (นับจากเปิดร้าน): ยังไม่ถวายเมื่อครบเวลานี้ = ศาลไม่คุ้มครอง (ไม่เกิน PrepTime)
-	OfferingGrace = 45,
+	OfferingGrace = 30,
 	OfferingDuration = 150, -- ถวาย 1 ครั้งคุ้มครองนานเท่านี้ (ผู้ใช้ 2026-11-05: เท่าเดิม)
 	OfferingWarn = 25, -- เหลือเวลาคุ้มครองเท่านี้ เตือนทุกคน
 	CurseEvery = { 9, 16 }, -- ศาลไม่คุ้มครอง: อาการแปลกๆ ทุกๆ
@@ -515,6 +516,8 @@ local function publishState()
 	remotes:SetAttribute("Money", money)
 	remotes:SetAttribute("Incense", incense)
 	remotes:SetAttribute("IsAnomaly", currentVehicleIsAnomaly)
+	remotes:SetAttribute("CustomerAtPump", currentVehicle ~= nil)
+	remotes:SetAttribute("ShutterOpen", isShutterOpen)
 	remotes:SetAttribute("Anomaly", currentAnomaly or "")
 	remotes:SetAttribute("GameOver", gameOver)
 	remotes:SetAttribute("PetrolLevel", petrolLevel)
@@ -774,6 +777,7 @@ local openY = (shutterDoor:GetAttribute("OpenY") or 15.5)
 local closedY = (shutterDoor:GetAttribute("ClosedY") or 6.0)
 
 local function updateShutterPrompts()
+	remotes:SetAttribute("ShutterOpen", isShutterOpen)
 	if not shopOpened then
 		openPrompt.Enabled = true
 		rejectPrompt.Enabled = false
@@ -1332,6 +1336,11 @@ local function pour(player: Player, diesel: boolean)
 		return
 	end
 	setCanFull(can, false)
+	-- เทเสร็จแล้วเก็บแกลลอนลงกระเป๋าให้อัตโนมัติ มือใหม่จะได้ไม่ถือค้างแล้วงงว่าทำไมกดเติมให้ลูกค้าไม่ได้
+	local bp = player:FindFirstChildOfClass("Backpack")
+	if bp and can.Parent == player.Character then
+		can.Parent = bp
+	end
 	SoundBank.PlayOneShot("FuelGlugLoop", if diesel then dieselBody else pumpBody, 50, 2.0)
 	-- เทแยกทีละตู้ (ซ้าย/ขวา) แต่แกลลอนจากถังไหนก็เทตู้ไหนก็ได้ (ผู้ใช้ 2026-11-03)
 	if diesel then
@@ -3639,11 +3648,12 @@ local function resetGame()
 	clearQueue()
 	Weather.Reset()
 	refreshIncense()
-	-- เริ่มคืน: ตู้ทั้ง 2 และแผงน้ำมันขวดว่างเปล่า ต้องเอาแกลลอนไปตักจากถังหลังร้านมาเติมก่อนขายได้
-	petrolLevel, dieselLevel = 0, 0
-	setFuelLevel(0, 0.5)
-	setDieselLevel(0, 0.5)
-	Items.setRackFilled(false)
+	-- เริ่มคืน: มีน้ำมันติดตู้ไว้ครึ่งหลอด (เติมได้ 2 ครั้ง) ให้มือใหม่รับลูกค้าได้เลย พอหมดค่อยไปตักจากถังหลังร้านมาเติม
+	CoreLoop.Night.customerIndex = 0
+	petrolLevel, dieselLevel = CONFIG.StartFuelLevel, CONFIG.StartFuelLevel
+	setFuelLevel(petrolLevel, 0.5)
+	setDieselLevel(dieselLevel, 0.5)
+	Items.setRackFilled(true)
 	Items.updatePourPrompts()
 	offeringUntil = math.huge
 	offeringWarned = false
@@ -3714,9 +3724,8 @@ local function waitForShopOpen()
 	updateShutterPrompts()
 	remotes:SetAttribute("ShopOpen", false)
 	remotes:SetAttribute("PrepLeft", nil)
-	-- ไฟร้านดับตั้งแต่ก่อนคัทซีน (เครื่องปั่นไฟยังไม่ติด): คัทซีนเย็นเห็นร้านไฟปิด เข้ากลางคืนก็มืดต่อ
-	-- (Client จำค่าแสงตอนเริ่มคัทซีน = ค่าไฟดับ แล้วคืนค่านี้ตอนจบ) ตัดแบบเงียบ: ไม่มีเสียงกระแทกตอนโหลดเข้าเกม
-	Power.Cut(true)
+	-- เริ่มคืนไฟร้านติดเลย (เป็นมิตรกับมือใหม่ เห็นผังร้านและเชือกเปิดแผงชัดเจน — ค่อยให้ไฟดับจริงกลางคืนเพื่อสร้างจังหวะหลอน)
+	Power.Restore()
 	local introDone = false
 	task.spawn(function()
 		local ok, err = pcall(Cutscene.Intro)
@@ -3754,7 +3763,7 @@ local function waitForShopOpen()
 			Notice:FireAllClients("StartRefuel", 6)
 		end
 	end)
-	task.delay(12, function()
+	task.delay(8, function()
 		if remotes:GetAttribute("ShopOpen") and os.clock() < offeringUntil and stats.offerings == 0 then
 			Notice:FireAllClients("ShrineHungry", 6)
 		end
@@ -3762,8 +3771,14 @@ local function waitForShopOpen()
 	-- ช่วงเตรียมร้าน: ลูกค้ายังไม่มา (spawnerLoop เริ่มหลังฟังก์ชันนี้คืนค่า) นับถอยหลังบน HUD (client/ItemSlots)
 	--   PrepLeft = วินาทีที่เหลือ, PrepOffered = ถวายขนมแล้วหรือยัง (ไฟ = ReplicatedStorage.PowerOn, น้ำมัน = PetrolLevel/DieselLevel)
 	local prepEnd = os.clock() + CONFIG.PrepTime
+	local prepTrimmed = false
 	while os.clock() < prepEnd and not gameOver and money < CONFIG.TargetMoney and not CoreLoop.Night.skipPrep do -- (admin ชนะทันทีระหว่างเตรียมร้าน = จบช่วงเตรียมเลย)
-		remotes:SetAttribute("PrepLeft", math.ceil(prepEnd - os.clock()))
+		-- ถวายขนมเสร็จ + ไฟติด + น้ำมันพร้อมแล้ว: ร่นเวลาเตรียมร้านที่เหลือเป็น 4 วิทันที (เดินกลับเข้าร้านทัน ไม่ต้องยืนรอเก้อ)
+		if not prepTrimmed and stats.offerings > 0 and Power.IsOn() and petrolLevel >= CONFIG.PourBelow and dieselLevel >= CONFIG.PourBelow then
+			prepTrimmed = true
+			prepEnd = math.min(prepEnd, os.clock() + 4)
+		end
+		remotes:SetAttribute("PrepLeft", math.max(0, math.ceil(prepEnd - os.clock())))
 		remotes:SetAttribute("PrepOffered", stats.offerings > 0)
 		task.wait(0.25)
 	end

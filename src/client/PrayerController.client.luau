@@ -33,6 +33,7 @@ local CLOSE_FADE = 0.8 -- ตอนเลิกพนมมือ ค่อย�
 
 -- ---------------------------------------------------------------- ม่านตาทิพย์
 local sightOpen = false
+localPlayer:SetAttribute("PrayerSightOpen", false)
 
 -- เฉพาะของในฉาก (ไม่แตะร่าง Clone ในจอผีหลอก ViewportFrame)
 local function inWorld(d: Instance): boolean
@@ -185,7 +186,7 @@ local function setVeil(d: Instance, visible: boolean, instant: boolean)
 	-- การค่อยๆ โผล่ของโมเดลผี/คนโดยไม่ให้หัวโล้น (Roblox วาด BodyHead ทับชิ้นผมถ้า Transparency > 0 และหัวยังเป็นสีขาว):
 	--   ขั้นที่ 1 (0 -> 0.45 วิ): ย้อมเป็นเงาดำเข้มเท่าสีผมขณะเฟดความทึบ (หรือมืดลงจากร่างคนจริง)
 	--   ขั้นที่ 2 (0.45 -> 2.0 วิ): พอ Transparency = 0 (Depth Buffer ทำงานเต็มที่ ผมทับหัว 100%) ค่อยๆ ไล่สีจากเงาดำจนเห็นรายละเอียดผีชัดขึ้นเรื่อยๆ
-	if prop == "Transparency" and d:IsA("BasePart") and tintTo == nil then
+	if prop == "Transparency" and d:IsA("BasePart") and tintTo == nil and d:GetAttribute("VeilSimpleFade") ~= true then
 		local origCol = d:GetAttribute("VeilOrigColor") :: Color3?
 		if typeof(origCol) ~= "Color3" then
 			origCol = d.Color
@@ -275,7 +276,8 @@ local function setVeil(d: Instance, visible: boolean, instant: boolean)
 	if t <= 0 then
 		(d :: any)[prop] = value
 	else
-		TweenService:Create(d, TweenInfo.new(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { [prop] = value }):Play()
+		local dur = if not visible and d:GetAttribute("VeilSimpleFade") == true then math.min(t, CLOSE_FADE) else t
+		TweenService:Create(d, TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { [prop] = value }):Play()
 	end
 end
 
@@ -564,6 +566,7 @@ local function setSight(open: boolean)
 		return
 	end
 	sightOpen = open
+	localPlayer:SetAttribute("PrayerSightOpen", open)
 	applyAll(false)
 	grade.Enabled = true
 	grade:SetAttribute("Open", open) -- AmbienceController ฟังค่านี้เพื่อปรับ blur / vignette ตอนตาทิพย์เปิด

@@ -21,14 +21,16 @@ GhostLinger.Config = {
 	-- น้ำหนักสุ่มพฤติกรรม (vanish = หายไปทันทีแบบเดิม)
 	Weights = { vanish = 3.5, knock = 2.5, circle = 2, roof = 2 },
 	RunSpeed = 13, -- วิ่งรอบร้าน (studs/วินาที)
-	-- ผู้ใช้ 2026-11-22 "ผีเคาะแผงอย่าให้เจอซ้ำของเดิม 1 เกมเจอได้มากสุดแค่ 3 ครั้ง"
-	KnockMax = 3, -- ปอบเคาะแผงต่อคืน
+	-- ผู้ใช้ 2026-11-29: ปอบเคาะแผงไม่จำกัดจำนวนครั้งต่อคืน แต่ห้ามออกติดกัน (NoRepeat) และรูปแบบเคาะห้ามซ้ำแบบก่อนหน้า
+	KnockMax = math.huge, -- ไม่จำกัดจำนวนครั้งต่อคืน
 	NoRepeat = true, -- ผีวนแบบเดียวกันห้ามออกติดกัน 2 ครั้ง (ไม่นับหายวับ vanish)
 }
 
 -- นับต่อคืน (รีเซ็ตเมื่อเปิดร้านคืนใหม่: Remotes ShopOpen false -> true)
 local lastShown: string? = nil
 local knockCount = 0
+local lastKnockVariant: string? = nil
+local knockBag: { string } = {}
 local kumanCount = 0
 task.spawn(function()
 	local remotesF = ReplicatedStorage:WaitForChild("Remotes")
@@ -38,6 +40,8 @@ task.spawn(function()
 		if open and not was then
 			lastShown = nil
 			knockCount = 0
+			lastKnockVariant = nil
+			table.clear(knockBag)
 			kumanCount = 0
 		end
 		was = open
@@ -286,7 +290,25 @@ function GhostLinger.Start(mustStay: boolean?, picked: string?, force: boolean?)
 		-- ระยะเท้า-แผง: ท่า mocap Pop_KnockShutter บนร่าง v2 ปลายนิ้วยื่นไปหน้าสุด 2.48 studs (วัดใน Studio 2026-11-13)
 		-- เดิม 1.94 (ท่าเก่า) มือทะลุแผง (ผู้ใช้ 2026-11-13) -> 2.52 ปลายนิ้วแตะผิวแผงพอดี
 		if not variant then
-			variant = if force then KnockPlan.ORDER[math.random(#KnockPlan.ORDER)] else KnockPlan.ORDER[(knockCount - 1) % #KnockPlan.ORDER + 1]
+			if force then
+				variant = KnockPlan.ORDER[math.random(#KnockPlan.ORDER)]
+			else
+				-- สุ่มแบบไม่ซ้ำในรอบ 3 แบบ และเมื่อครบแล้วเริ่มรอบใหม่ห้ามซ้ำกับรูปแบบครั้งล่าสุด
+				if #knockBag == 0 then
+					for _, v in ipairs(KnockPlan.ORDER) do
+						table.insert(knockBag, v)
+					end
+				end
+				local choices: { number } = {}
+				for idx, v in ipairs(knockBag) do
+					if v ~= lastKnockVariant then
+						table.insert(choices, idx)
+					end
+				end
+				local pickIdx = if #choices > 0 then choices[math.random(#choices)] else 1
+				variant = table.remove(knockBag, pickIdx)
+				lastKnockVariant = variant
+			end
 		end
 		local plan = KnockPlan.Build(variant)
 		stay = plan.finish

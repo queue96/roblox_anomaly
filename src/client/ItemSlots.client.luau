@@ -115,7 +115,11 @@ task.spawn(function()
 		for _, d in ipairs(fs:GetChildren()) do
 			if d:IsA("TextLabel") then
 				if d.Text == "1" then
-					d.Visible = false -- ป้ายเลข [1]
+					-- แสดงป้ายเลข [1] ให้เหมือนช่อง [2] [3] ผู้เล่นใหม่จะได้รู้ทันทีว่ากด 1 เปิดไฟฉาย
+					d.Visible = true
+					d.LayoutOrder = 1
+					d.Size = UDim2.fromOffset(20, 20)
+					d.TextSize = 13
 				else
 					d.TextSize = 15
 					d.Size = UDim2.new(0, 0, 0, 18)

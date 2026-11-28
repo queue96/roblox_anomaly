@@ -1,11 +1,22 @@
 --!strict
 -- AssetPreload.client.luau
--- Downloads customer bodies / vehicles / props (ids from server/AssetPreloadList -> ReplicatedStorage.PreloadIds)
--- in the background right after joining, so the first customers are not seen untextured or missing parts.
--- Runs alongside the loading screen and the intro cutscene (first customer comes ~2 min after joining).
--- Each id is wrapped in a throwaway SpecialMesh (mesh) or Decal (image) so it is fetched as the right type.
+-- ตัวสำรองสำหรับโหลดรถ / ตัวชาวบ้าน / ของถือจาก ServerStorage (ReplicatedStorage.PreloadIds)
+-- ปกติ LoadingScreen โหลดทั้งหมดนี้เสร็จ 100% แล้วก่อนเข้าฉาก (ตั้ง CriticalPreloaded = true)
+-- สคริปต์นี้จึงทำงานเฉพาะกรณี fallback ที่ LoadingScreen ปิดไปก่อนหรือ PreloadCriticalIds มาช้าเท่านั้น (ไม่โหลดซ้ำ ไม่แย่งเน็ต)
 local ContentProvider = game:GetService("ContentProvider")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+
+-- รอให้ LoadingScreen จบขั้นโหลดหลักก่อน
+local waitStart = os.clock()
+while player:GetAttribute("LoadReady") ~= true and player:GetAttribute("LoadingScreenDone") ~= true and os.clock() - waitStart < 30 do
+	task.wait(0.2)
+end
+if player:GetAttribute("CriticalPreloaded") == true then
+	return
+end
 
 local v = ReplicatedStorage:WaitForChild("PreloadIds", 60) :: StringValue?
 if not v then
@@ -26,6 +37,10 @@ for _, line in ipairs(string.split(v.Value, "\n")) do
 		local d = Instance.new("Decal")
 		d.Texture = id :: string
 		table.insert(items, d)
+	elseif kind == "S" then
+		local s = Instance.new("Sound")
+		s.SoundId = id :: string
+		table.insert(items, s)
 	end
 end
 local t0 = os.clock()
@@ -43,9 +58,9 @@ for i = 1, #items, BATCH do
 			end
 		end)
 	end)
-	task.wait() -- let the game breathe between batches
+	task.wait()
 end
 for _, it in ipairs(items) do
 	it:Destroy()
 end
-print(string.format("📦 [AssetPreload] %d customer / vehicle / prop assets ready in %.1f s (failed %d)", #items, os.clock() - t0, failed))
+print(string.format("📦 [AssetPreload] %d background assets ready in %.1f s (failed %d)", #items, os.clock() - t0, failed))

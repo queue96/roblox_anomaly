@@ -1,19 +1,16 @@
 --!strict
 -- AssetPreloadList.server.luau
--- Customer bodies, vehicles and props live in ServerStorage, so the loading screen (client/LoadingScreen, which only
--- walks Workspace / ReplicatedStorage / SoundService) never preloads them. First-time players then saw customers
--- before their textures arrived: bare pale bodies, vehicles with only floating tail lights (playtest 2026-11-28).
--- This collects every mesh / texture id from those folders into ReplicatedStorage.PreloadIds (StringValue, one id
--- per line, people first) for client/AssetPreload to download in the background.
+-- รวบรวม mesh / texture ของรถ ชาวบ้าน และของถือที่อยู่ใน ServerStorage (ซึ่ง Client มองไม่เห็นตอนเข้าฉาก)
+-- ส่งผ่าน ReplicatedStorage.PreloadCriticalIds ให้ LoadingScreen โหลดให้เสร็จ 100% ก่อนปิดหน้าโหลด
+--   -> การันตีประสบการณ์ผู้เล่นใหม่เข้าครั้งแรก: ไม่มีรถเป็นโครง/ไฟท้ายลอย, ไม่มีชาวบ้านชุดไม่โหลด, ไม่มีผี/เสียงคัทซีนหาย
+--   -> ไม่กวาด ServerStorage.ImportedProps ทั้งโฟลเดอร์ (ตัดต้นฉบับตอนสร้างแมพที่ไม่ได้ใช้ตอนเล่น ~495 ชิ้นออก ลดโหลดเสียเปล่า)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
--- order = download order (customers you meet first come first)
-local FOLDERS = { "HumanTemplates", "VehicleTemplates", "CustomerBikeSeatRef", "ImportedProps" }
+local CRITICAL_SERVER_FOLDERS = { "VehicleTemplates", "HumanTemplates", "CustomerBikeSeatRef" }
+local RUNTIME_IMPORTED_PROPS = { "GhostHand", "LeafSweets", "JerryCan", "Umbrella" }
 
 local function build(): (string, number)
-	-- each line = "M <meshId>" or "T <imageId>": the client fetches each as its own type
-	--   (bare id strings in PreloadAsync are fetched as images, so meshes and textures failed: 274 / 276)
 	local seen: { [string]: boolean } = {}
 	local list: { string } = {}
 	local function add(kind: string, id: any)
@@ -22,9 +19,11 @@ local function build(): (string, number)
 			table.insert(list, kind .. " " .. id)
 		end
 	end
-	for _, name in ipairs(FOLDERS) do
-		local root = ServerStorage:FindFirstChild(name)
-		for _, d in ipairs(root and root:GetDescendants() or {}) do
+	local function scan(root: Instance?)
+		if not root then
+			return
+		end
+		for _, d in ipairs(root:GetDescendants()) do
 			if d:IsA("MeshPart") then
 				add("M", d.MeshId)
 				add("T", d.TextureID)
@@ -40,22 +39,46 @@ local function build(): (string, number)
 				end)
 			elseif d:IsA("Decal") or d:IsA("Texture") then
 				add("T", d.Texture)
+			elseif d:IsA("Sound") then
+				add("S", d.SoundId)
 			end
 		end
 	end
+
+	-- รถทุกคัน + ตัวชาวบ้าน + ที่นั่งจักรยาน
+	for _, name in ipairs(CRITICAL_SERVER_FOLDERS) do
+		scan(ServerStorage:FindFirstChild(name))
+	end
+	-- ของที่สร้างตอนรันไทม์เท่านั้น (ไม่กวาด ImportedProps ทั้งโฟลเดอร์)
+	local imp = ServerStorage:FindFirstChild("ImportedProps")
+	if imp then
+		for _, name in ipairs(RUNTIME_IMPORTED_PROPS) do
+			scan(imp:FindFirstChild(name))
+		end
+	end
+
 	return table.concat(list, "\n"), #list
 end
 
--- CoreLoop.Start may build the Thai vehicle templates at startup: give it a moment first
-task.delay(2, function()
-	local text, n = build()
-	local v = ReplicatedStorage:FindFirstChild("PreloadIds") :: StringValue?
+local function setStringValue(name: string, val: string)
+	local v = ReplicatedStorage:FindFirstChild(name) :: StringValue?
 	if not v then
 		local s = Instance.new("StringValue")
-		s.Name = "PreloadIds"
+		s.Name = name
 		v = s
 	end
-	(v :: StringValue).Value = text;
+	(v :: StringValue).Value = val;
 	(v :: StringValue).Parent = ReplicatedStorage
-	print("📦 [AssetPreloadList] customer / vehicle / prop assets for clients to preload:", n)
+end
+
+-- รอ SceneReady (CoreLoop สร้าง VehicleTemplates เสร็จแล้ว) หรืออย่างช้า 10 วิ
+task.spawn(function()
+	local t0 = os.clock()
+	while ReplicatedStorage:GetAttribute("SceneReady") ~= true and os.clock() - t0 < 10 do
+		task.wait(0.1)
+	end
+	local text, n = build()
+	setStringValue("PreloadCriticalIds", text)
+	setStringValue("PreloadIds", text) -- สำรองไว้เผื่อ fallback ใน client/AssetPreload
+	print(string.format("📦 [AssetPreloadList] %d ServerStorage gameplay assets ready for LoadingScreen", n))
 end)
