@@ -1,0 +1,115 @@
+{
+  "name": "PumpLotTrailer",
+  "blockedPlaceIds": [
+    114125276809667,
+    70980777393906
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "$ignoreUnknownInstances": true,
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true,
+      "MapEnvironment": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
+      },
+      "InteractiveProps": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
+      },
+      "SpiritHouse": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
+      },
+      "AnomalyProps": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
+      },
+      "VehicleWaypoints": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "ClockTime": 14.5,
+        "Brightness": 2.0,
+        "Ambient": [
+          0.45,
+          0.48,
+          0.46
+        ],
+        "OutdoorAmbient": [
+          0.5,
+          0.52,
+          0.5
+        ],
+        "GlobalShadows": true
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "Server": {
+        "$path": "src/server"
+      },
+      "TrailerServer": {
+        "$path": "src/trailer/server"
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$ignoreUnknownInstances": true,
+      "DevCommand": {
+        "$path": "src/lobby/dev/DevCommand.luau"
+      },
+      "BuildBookPortraits": {
+        "$path": "tools/studio/BuildBookPortraits.luau"
+      },
+      "HumanAnimImport": {
+        "$path": "tools/studio/HumanAnimImport.luau"
+      },
+      "MocapData": {
+        "$path": "assets/models/mocap/out/studio"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "CameraMode": "LockFirstPerson",
+        "CharacterWalkSpeed": 10.0,
+        "CharacterJumpPower": 0.0,
+        "CharacterJumpHeight": 0.0,
+        "EnableMouseLockOption": false
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
+        "Client": {
+          "$path": "src/client"
+        },
+        "TrailerClient": {
+          "$path": "src/trailer/client"
+        }
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts",
+        "$ignoreUnknownInstances": true,
+        "Animate": {
+          "$path": "src/character/Animate.client.luau"
+        }
+      }
+    }
+  }
+}
