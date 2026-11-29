@@ -51,7 +51,7 @@ local CONFIG = {
 	RejectGhostReward = 0, -- ดึงแผงปิดร้านใส่ผีได้ถูกต้อง (เงินมาจากลูกค้าอย่างเดียว เดิม 50)
 	-- เผลอเติมน้ำมันให้ผี: ธูปดับ 1 ดอก + ผีหลอก (ไม่หักเงินแล้ว ผู้ใช้ 2026-11-04)
 	StartIncense = 3,
-	AnomalyChance = 0.3, -- (0.2 แทบไม่เจอผี ผู้ใช้ 2026-11-05 ให้เพิ่ม 10% · เคยเป็น 0.3 / 0.4 ที่ผีมาถี่เกินไป)
+	-- จำนวนผีลูกค้าต่อคืน (5–7 ตัว) และช่วงที่ผีมา: server/GhostPlan (ผู้ใช้ 2026-11-29 เลิกสุ่มทีละคน AnomalyChance 0.15/0.3/0.45)
 	WalkInChance = 0, -- ผีที่มาเป็นคนเดิน: ไม่แปลงร่าง เดินมาซื้อทั้งร่างผีเลย (เห็นได้ไม่ต้องพนมมือ) · ตัดออก 2026-11-16 (เดิม 0.35) ดู AnomalyManager RETIRED
 	InspectLock = 4, -- วินาทีที่ล็อกปุ่มหลังรถจอด (ให้ส่องไฟฉายดู / พนมมือดู)
 	RevealDelay = { 2, 5 }, -- พนมมือเห็นผีของลูกค้ารายนี้ได้หลังจอดที่ร้านแล้วนานเท่านี้ (สุ่ม) ก่อนหน้านั้นพนมมือก็ไม่เห็น (เดิม 4-12: สวดรอนานจนนึกว่าไม่ใช่ผี ผู้ใช้ 2026-11-06)
@@ -114,12 +114,7 @@ local CONFIG = {
 	-- ผีใหญ่บุกประชิด (server/BigEvents): ปิดแผงร้าน + ดับไฟที่สะพานไฟ ให้ผีผ่านไป
 	BigEvery = { 480, 780 }, -- เกิดทุกๆ กี่วินาที (สุ่ม) ตอนร้านเปิดและร้านว่าง (เดิม 360-600)
 	BigMax = 2, -- คืนละไม่เกินเท่านี้
-	-- จังหวะความกลัวทั้งคืน (ผู้ใช้ 2026-11-08 "ทำได้เลย"): ไต่ระดับตามเงินที่หาได้ (money / TargetMoney)
-	--   ต้นคืน: ผีน้อย ให้จำหน้าตาลูกค้าปกติก่อน · กลางคืน: AnomalyChance · ช่วงท้าย: ผีถี่สุด
-	AnomalyEarly = 0.15, -- โอกาสผีตอนเงินเริ่มต้น ค่อยๆ ขึ้นไปถึง AnomalyChance ที่ EarlyUntil
-	EarlyUntil = 0.3,
-	FinaleFrom = 0.85, -- เงินถึงเท่านี้ = ช่วงท้ายคืน
-	AnomalyFinale = 0.45,
+	-- จังหวะผีลูกค้าทั้งคืน (ต้นคืนน้อย ช่วงท้ายถี่): server/GhostPlan
 	BigFromProgress = 0.4, -- ผีใหญ่มาได้หลังเงินถึงเท่านี้
 	BigOmenTime = 14, -- วินาที: ก่อนผีใหญ่มา จิ้งหรีดเงียบกริบ + หมาหอนแว่วจากหลังเขา (ร้านล็อกไม่ปล่อยลูกค้าระหว่างนี้)
 	BigHintLeadNew = 15, -- วินาที: เหมือน BigHintLead แต่ใช้เมื่อมีคนในห้องที่ยังไม่เคยรอดผีใหญ่ตัวนี้ (สมุด Big_<ชนิด>) ผู้ใช้ 2026-11-28
@@ -143,7 +138,7 @@ local CONFIG = {
 	OfferingDuration = 150, -- ถวาย 1 ครั้งคุ้มครองนานเท่านี้ (ผู้ใช้ 2026-11-05: เท่าเดิม)
 	OfferingWarn = 25, -- เหลือเวลาคุ้มครองเท่านี้ เตือนทุกคน
 	CurseEvery = { 9, 16 }, -- ศาลไม่คุ้มครอง: อาการแปลกๆ ทุกๆ
-	CurseAnomalyChance = 0.4, -- ศาลไม่คุ้มครอง: ลูกค้าเป็นผีบ่อยขึ้น (เดิม 0.75 -> 0.3, ผู้ใช้ 2026-11-05 ให้เพิ่มอีก 10%)
+	CurseExtraGhostChance = 0.1, -- ศาลไม่คุ้มครอง: ลูกค้าคนปกติมีโอกาสเป็นผีเพิ่ม (นอกโควตา server/GhostPlan) · เดิม CurseAnomalyChance 0.4 - AnomalyChance 0.3
 	CurseSlowSpeed = 5, -- เดินช้า (ปกติ 10)
 
 	-- ปิดร้านใส่ผี (2026-11-03): ใครยังอยู่นอกร้านโดนผีหลอกทันที แล้วผีหายวับไป (ไม่ขี่/เดินออกไปให้ไล่ตาม)
@@ -525,21 +520,12 @@ local function publishState()
 	remotes:SetAttribute("NightProgress", math.clamp(money / CONFIG.TargetMoney, 0, 1)) -- client/SceneryGhosts: ช่วงท้ายคืนผีฉากถี่ขึ้น
 end
 
--- โอกาสลูกค้าเป็นผีตอนนี้ (ไต่ระดับตามเงิน) · ศาลไม่คุ้มครอง = บวกเพิ่มเท่าส่วนต่างเดิม (CurseAnomalyChance - AnomalyChance)
-function CoreLoop.GhostChance(): number
-	local p = math.clamp(money / CONFIG.TargetMoney, 0, 1)
-	local c
-	if p < CONFIG.EarlyUntil then
-		c = CONFIG.AnomalyEarly + (CONFIG.AnomalyChance - CONFIG.AnomalyEarly) * (p / CONFIG.EarlyUntil)
-	elseif p >= CONFIG.FinaleFrom then
-		c = CONFIG.AnomalyFinale
-	else
-		c = CONFIG.AnomalyChance
-	end
+-- ผีนอกโควตา server/GhostPlan: ศาลไม่คุ้มครอง = ลูกค้าคนปกติมีโอกาสเป็นผีเพิ่ม
+function CoreLoop.CurseExtraChance(): number
 	if remotes:GetAttribute("Cursed") == true then -- (= Items.cursed(): Items ประกาศทีหลังฟังก์ชันนี้ ใช้ attribute แทน)
-		c += CONFIG.CurseAnomalyChance - CONFIG.AnomalyChance
+		return CONFIG.CurseExtraGhostChance
 	end
-	return math.clamp(c, 0, 0.9)
+	return 0
 end
 
 -- ช่วงพักหายใจหลังโดนหนัก: เวลา Server (GetServerTimeNow) ที่ remotes.CalmUntil ไฟดับ/ผีใหญ่/ผีฉาก (client) รอจนพ้น
@@ -2129,16 +2115,20 @@ local function spawnCustomer(kind: string?)
 	local fromBook = forced ~= nil and devDecision:GetAttribute("ForceFromBook") == true
 	devDecision:SetAttribute("ForceFromBook", nil)
 	local ghost
+	local plan = require(script.Parent:WaitForChild("GhostPlan")) :: any
+	local planned = false
 	if forced == "Normal" then
 		ghost = false
 	elseif type(forced) == "string" and AnomalyManager.Anomalies[forced] then
 		ghost = true
 	else
 		forced = nil
-		-- ศาลไม่คุ้มครอง (ไม่ได้ถวายขนม): ผีมาบ่อยขึ้นมาก
-		-- ไต่ระดับตามเงิน (CoreLoop.GhostChance): ต้นคืน 15% -> กลาง 30% -> ช่วงท้าย 45% (+10% ตอนศาลไม่คุ้มครอง)
-		ghost = forceGhostNext or math.random() < CoreLoop.GhostChance()
+		-- จำนวนผีต่อคืนกำหนดไว้แล้ว (server/GhostPlan 5–7 ตัว ต้นคืนน้อย ช่วงท้ายถี่)
+		-- นอกโควตา: สวดตอนร้านว่างเรียกผี (forceGhostNext) · ศาลไม่คุ้มครอง (CurseExtraChance)
+		planned = plan.Roll(money)
+		ghost = planned or forceGhostNext or math.random() < CoreLoop.CurseExtraChance()
 	end
+	plan.Commit(planned)
 	forceGhostNext = false
 
 	-- เลือกคนก่อน แล้วสร้างตัวละครให้ตรงกับเสียงพากย์ (ชาย/หญิง/คนแก่)
@@ -3645,6 +3635,7 @@ local function resetGame()
 	forceGhostNext = false
 	summoned = nil
 	AnomalyManager.NewNight() -- คืนใหม่: ผีลูกค้าทุกตัวกลับมาสุ่มได้อีก (ในคืนเดียวไม่ออกซ้ำ)
+	require(script.Parent:WaitForChild("GhostPlan")).NewNight(CONFIG.TargetMoney) -- คืนนี้ผีลูกค้ากี่ตัว / มาช่วงไหน
 	clearQueue()
 	Weather.Reset()
 	refreshIncense()
