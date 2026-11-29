@@ -3491,9 +3491,7 @@ function CoreLoop.Big.run(kind: string?)
 	if not fromBook then
 		CoreLoop.Big.count += 1
 	end
-	if not kind then
-		CoreLoop.Big.roll() -- ตัวที่สุ่มไว้มาแล้ว: สุ่มตัวถัดไป
-	end
+	-- (สุ่มตัวถัดไปตอนจบเหตุการณ์ ไม่ใช่ตอนเริ่ม: เคยสุ่มตอนเริ่มแล้วได้กระสือ = ไฟลางกระสือขึ้นระหว่างเปรตมา ผู้ใช้ 2026-11-29)
 	-- ลางก่อนผีใหญ่มา (ผู้ใช้ 2026-11-08): จิ้งหรีดเงียบกริบ (client/AmbienceController) + หมาหอนแว่วจากหลังเขา
 	--   ร้านไม่ปล่อยลูกค้าระหว่างนี้ (Big.running) ผู้เล่นจะค่อยๆ จำได้เองว่า "เงียบ = มีอะไรมา"
 	remotes:SetAttribute("BigOmen", true)
@@ -3543,6 +3541,9 @@ function CoreLoop.Big.run(kind: string?)
 		CoreLoop.Big.running = false
 		remotes:SetAttribute("BigEvent", nil)
 		remotes:SetAttribute("BigOmen", nil)
+		if not kind then
+			CoreLoop.Big.roll()
+		end
 		return
 	end
 	if r.ok then
@@ -3577,12 +3578,18 @@ function CoreLoop.Big.run(kind: string?)
 	CoreLoop.Big.quietUntil = os.clock() + CONFIG.BigCustomerPause -- ร้านเงียบสักพักก่อนลูกค้าคันต่อไป (spawnerLoop รอ)
 	remotes:SetAttribute("BigEvent", nil)
 	remotes:SetAttribute("BigOmen", nil)
+	if not kind then
+		CoreLoop.Big.roll() -- ตัวที่สุ่มไว้มาแล้ว: สุ่มตัวถัดไป
+	end
 	CoreLoop.Calm(CONFIG.CalmAfterScare) -- พักหายใจ: ไม่มีไฟดับ / ผีฉากตามมาติดๆ
 end
 
 function CoreLoop.Big.loop()
 	while true do
-		task.wait(rand(CONFIG.BigEvery))
+		-- เวลา server ที่ผีใหญ่ตัวถัดไปจะเริ่มหาจังหวะมา (client/KrasueWisp: ไฟลางโผล่เฉพาะช่วงก่อนถึงเวลานี้)
+		local gap = rand(CONFIG.BigEvery)
+		remotes:SetAttribute("BigDueAt", Workspace:GetServerTimeNow() + gap)
+		task.wait(gap)
 		-- ต้นคืนยังไม่มีผีใหญ่: รอเงินถึง BigFromProgress ก่อน (ไม่นับรวมใน 2 นาทีข้างล่าง)
 		while money < CONFIG.TargetMoney * CONFIG.BigFromProgress and not gameOver do
 			task.wait(2)

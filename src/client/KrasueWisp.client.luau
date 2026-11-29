@@ -81,13 +81,27 @@ local stare = 0
 local omenAt: number? = nil
 local lastPos = SHOP + DIR * FAR_D
 
-local function wanted(): boolean
+-- ไฟโผล่เฉพาะช่วง DUE_LEAD วินาทีก่อนผีใหญ่ตัวถัดไปถึงเวลา (Remotes "BigDueAt" จาก CoreLoop.Big.loop) แล้วค่อยๆ เข้าใกล้
+--   (ผู้ใช้ 2026-11-29: เปรตเพิ่งผ่านไปไฟก็ขึ้นทันที ดูเหมือนลางผิดตัว)
+local DUE_LEAD = 180
+local function dueK(now: number): number?
+	local due = tonumber(remotes:GetAttribute("BigDueAt"))
+	if not due then
+		return nil
+	end
+	local k = (now - (due - DUE_LEAD)) / DUE_LEAD
+	return if k < 0 then nil else math.min(1, k)
+end
+
+local function wanted(now: number): boolean
 	return remotes:GetAttribute("BigNext") == "Krasue"
 		and remotes:GetAttribute("ShopOpen") == true
 		and remotes:GetAttribute("GameOver") ~= true
 		and remotes:GetAttribute("BigEvent") == nil
+		and remotes:GetAttribute("BigOmen") ~= true -- ลางของผีใหญ่ตัวอื่น (ไฟไม่ได้ขึ้นอยู่ก่อน) = ห้ามโผล่ใหม่
 		and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true
 		and (tonumber(remotes:GetAttribute("NightProgress")) or 0) >= FROM_P
+		and dueK(now) ~= nil
 end
 
 RunService.RenderStepped:Connect(function(dt: number)
@@ -108,7 +122,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 		pos = lastPos:Lerp(hutAt, k * k)
 		target = if k < 1 then 1 else 0
 	else
+		-- ใกล้เข้ามาตามเงิน และตามเวลาที่เหลือก่อนผีใหญ่ถึงเวลา (ใช้ค่าที่ไกลกว่า)
 		local p = math.clamp(((tonumber(remotes:GetAttribute("NightProgress")) or 0) - FROM_P) / (TO_P - FROM_P), 0, 1)
+		p = math.min(p, dueK(now) or 0)
 		local d = FAR_D + (NEAR_D - FAR_D) * p
 		-- ส่ายช้าๆ ด้านข้าง ±18 studs ขึ้นลงนิดๆ (ใช้เวลา server: ทุกเครื่องเห็นใกล้กัน)
 		local side = math.noise(tn * 0.05, 3.1 + wanderSeed) * 36
@@ -117,7 +133,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		local y = groundY(xz.X, xz.Z) + 3 + math.sin(tn * 0.9) * 0.6 + math.noise(tn * 0.3, 1.7) * 0.8
 		pos = Vector3.new(xz.X, y, xz.Z)
 		lastPos = pos
-		if wanted() and now >= hiddenUntil then
+		if wanted(now) and now >= hiddenUntil then
 			-- ดับวูบเป็นพักๆ (noise ต่ำ = ดับ)
 			target = if math.noise(tn * 0.35, 5.5) < -0.32 then 0 else 1
 		end
