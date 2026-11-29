@@ -5,7 +5,7 @@
 --   2) ลองกด [G] เปิดตาทิพย์ครั้งแรก -> เงาดำตาขาว (ghost_shadow) ปรากฏให้เห็นตรงหน้าร้านเฉพาะตอนตาทิพย์เปิด แล้วจางหายเมื่อเลิกสวด (สื่อระบบทันที)
 --   3) ถวายขนมศาลพระภูมิ
 --   4) เจอผีลูกค้าตัวแรกตอนตาทิพย์เปิด -> เตือนปิดแผงร้าน + ไฮไลต์เชือกสีแดง
---   5) ตู้หมดครั้งแรก -> กรอกน้ำมัน / ไฟดับครั้งแรก -> ไฟฉาย + เครื่องปั่นไฟ
+--   5) ตู้หมดครั้งแรก -> กรอกน้ำมัน (ไม่มีแบนเนอร์ตอนไฟดับแล้ว 2026-11-29)
 --   6) [H] ซ่อน/แสดงแบนเนอร์ · [F1] เปิดหน้ากติกา 4 ข้อได้ทุกเมื่อ
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -216,9 +216,6 @@ type Step = {
 	targets: () -> { Instance },
 	hold: number?,
 }
-local powerOff = function(): boolean
-	return ReplicatedStorage:GetAttribute("PowerOn") == false
-end
 local shopOpen = function(): boolean
 	return remotes:GetAttribute("ShopOpen") == true
 end
@@ -350,36 +347,7 @@ local STEPS: { Step } = {
 			return {}
 		end,
 	},
-	{
-		-- ไฟดับครั้งแรกในแมตนี้: เปิดไฟฉายก่อน
-		id = "flash",
-		key = "Tut_Flashlight",
-		trigger = powerOff,
-		done = function()
-			local c = player.Character
-			return c ~= nil and c:FindFirstChild("FrogFlashlight") ~= nil
-		end,
-		cancelWhen = function()
-			return not powerOff()
-		end,
-		targets = function()
-			return {}
-		end,
-	},
-	{
-		-- ไฟดับครั้งแรกในแมตนี้: ไปสตาร์ทเครื่องปั่นไฟข้างร้าน
-		id = "gen",
-		key = "Tut_Generator",
-		trigger = function()
-			return shopOpen() and powerOff()
-		end,
-		done = function()
-			return not powerOff()
-		end,
-		targets = function()
-			return {}
-		end,
-	},
+	-- (ตัดแบนเนอร์ตอนไฟดับ "เปิดไฟฉาย" / "ไปสตาร์ทเครื่องปั่นไฟ" ออก ผู้ใช้ 2026-11-29 — กรอบเรืองแสงที่เครื่องปั่นไฟใน client/TaskGlow ยังอยู่)
 }
 
 -- ---------------------------------------------------------------- UI (มีเฉพาะแบนเนอร์กลางบนจอ ไม่มีแผงซ้ายบน)
