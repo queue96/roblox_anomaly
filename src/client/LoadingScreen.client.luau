@@ -687,15 +687,52 @@ task.spawn(function()
 	--   เน้นประสบการณ์ผู้เล่นเป็นอันดับ 1: โหลดครบทั้งฉาก (Workspace + ReplicatedStorage + SoundService)
 	--   + รถทุกคัน/ตัวชาวบ้าน/ของถือใน ServerStorage (PreloadCriticalIds) ให้เสร็จ 100% ก่อนปิดหน้าโหลด
 	--   ลดเวลาโหลดโดยตัดเฉพาะ "ของซ้ำ" (SurfaceAppearance ซ้ำ 226+ ชิ้น) และ "ต้นฉบับสร้างแมพที่ไม่ใช้ตอนเล่น" (ImportedProps ~495 ชิ้น)
-	local function preloadWorld(p0: number, p1: number, includeServerCrit: boolean?)
+	-- โหลดรายการเป็นชุดๆ แถบวิ่ง p0 -> p1 · stop() = true: หยุดโหลด · quiet() = true: โหลดต่อแต่ไม่ขยับแถบ (หน้าโหลดปิดไปแล้ว)
+	local function runBatches(list: { Instance }, p0: number, p1: number, stop: () -> boolean, quiet: (() -> boolean)?)
+		local total = math.max(1, #list)
+		local BATCH_SIZE = 45
+		for i = 1, #list, BATCH_SIZE do
+			if stop() then
+				break
+			end
+			local batch = {}
+			local batchEnd = math.min(i + BATCH_SIZE - 1, #list)
+			for k = i, batchEnd do
+				table.insert(batch, list[k])
+			end
+			pcall(function()
+				ContentProvider:PreloadAsync(batch)
+			end)
+			if not (quiet and quiet()) then
+				setProgress(
+					p0 + (batchEnd / total) * (p1 - p0),
+					tr(("กำลังโหลดทรัพยากร... (%d / %d)"):format(batchEnd, total), ("Loading resources... (%d / %d)"):format(batchEnd, total), { id = ("Memuat aset... (%d / %d)"):format(batchEnd, total), pt = ("Carregando recursos... (%d / %d)"):format(batchEnd, total), es = ("Cargando recursos... (%d / %d)"):format(batchEnd, total) })
+				)
+			end
+			task.wait(0.01)
+		end
+	end
+
+	-- deferFn (Lobby เท่านั้น): ชิ้นที่ deferFn(inst) = true ไม่โหลดตอนนี้ ส่งคืนเป็นรายการที่ 2 ให้โหลดทีหลัง (ข้ามได้)
+	local function preloadWorld(p0: number, p1: number, includeServerCrit: boolean?, deferFn: ((Instance) -> boolean)?): { Instance }
 		local assetsToLoad = {}
+		local deferred: { Instance } = {}
 		local tempHolders: { Instance } = {}
 		local seenAssetIds: { [string]: boolean } = {}
 		local function addUniqueAsset(inst: Instance, assetId: string?)
 			if type(assetId) == "string" and assetId ~= "" and not seenAssetIds[assetId] then
 				seenAssetIds[assetId] = true
-				table.insert(assetsToLoad, inst)
+				if deferFn and deferFn(inst) then
+					table.insert(deferred, inst)
+				else
+					table.insert(assetsToLoad, inst)
+				end
 			end
+		end
+		-- รอ PreloadCriticalIds + PreloadSurfaceAppearances จาก Server ก่อนกวาด ReplicatedStorage (ในแมพปั๊มหลอด)
+		local critVal: StringValue? = nil
+		if includeServerCrit then
+			critVal = ReplicatedStorage:WaitForChild("PreloadCriticalIds", 8) :: StringValue?
 		end
 		for _, container in ipairs({ Workspace, ReplicatedStorage, SoundService }) do
 			for _, inst in ipairs(container:GetDescendants()) do
@@ -708,11 +745,17 @@ task.spawn(function()
 				elseif inst:IsA("SpecialMesh") then
 					addUniqueAsset(inst, inst.MeshId ~= "" and inst.MeshId or inst.TextureId)
 				elseif inst:IsA("SurfaceAppearance") then
-					-- กันซ้ำด้วยลายเซ็น texture จริง (เดิมใช้ GetFullName ทำให้ส่ง SurfaceAppearance ซ้ำ 226+ ชิ้น!)
-					local sig = table.concat({ inst.ColorMap, inst.NormalMap, inst.RoughnessMap, inst.MetalnessMap }, "|")
-					if sig ~= "|||" then
-						addUniqueAsset(inst, "SA:" .. sig)
+					-- ผี (PreloadDeferredSurfaceAppearances) โหลดเบื้องหลังหลังปิดหน้าโหลดใน client/AssetPreload ไม่ถ่วงหน้านี้
+					if inst.Parent and inst.Parent.Name == "PreloadDeferredSurfaceAppearances" then
+						continue
 					end
+					-- ห้ามอ่าน inst.ColorMap / NormalMap / RoughnessMap / MetalnessMap เพราะบน Roblox จริงติด PluginSecurity (ทำค้างที่ 12%!)
+					-- ใน Workspace กันซ้ำชิ้นโคลน (เช่น ต้นข้าว 213 แผ่น / กอกล้วย) ด้วย MeshId + ชื่อของ MeshPart แม่ · ใน ReplicatedStorage เก็บครบทุกชิ้น
+					local parent = inst.Parent
+					local saKey = if container == Workspace and parent and parent:IsA("MeshPart") and parent.MeshId ~= ""
+						then "SA:" .. parent.MeshId .. "|" .. parent.Name .. "|" .. inst.Name
+						else inst:GetFullName()
+					addUniqueAsset(inst, saKey)
 				elseif inst:IsA("Animation") then
 					addUniqueAsset(inst, inst.AnimationId)
 				end
@@ -720,71 +763,57 @@ task.spawn(function()
 		end
 		-- แมพปั๊มหลอด: รวมรถทุกคัน + ตัวชาวบ้าน + ของถือรันไทม์จาก ServerStorage (PreloadCriticalIds)
 		-- ให้โหลดเสร็จจริงก่อนปิดหน้าโหลด กันผู้เล่นใหม่เห็นรถเป็นโครง/ไฟท้ายลอย/ชาวบ้านชุดไม่ขึ้นตอนคัทซีนหรือลูกค้าคันแรก!
-		if includeServerCrit then
-			local critVal = ReplicatedStorage:WaitForChild("PreloadCriticalIds", 8) :: StringValue?
-			if critVal and critVal.Value ~= "" then
-				for _, line in ipairs(string.split(critVal.Value, "\n")) do
-					local kind, id = string.match(line, "^(%a) (.+)$")
-					if id and not seenAssetIds[id] then
-						if kind == "M" then
-							local m = Instance.new("SpecialMesh")
-							m.MeshType = Enum.MeshType.FileMesh
-							m.MeshId = id
-							table.insert(tempHolders, m)
-							addUniqueAsset(m, id)
-						elseif kind == "T" then
-							local d = Instance.new("Decal")
-							d.Texture = id
-							table.insert(tempHolders, d)
-							addUniqueAsset(d, id)
-						elseif kind == "S" then
-							local s = Instance.new("Sound")
-							s.SoundId = id
-							table.insert(tempHolders, s)
-							addUniqueAsset(s, id)
-						end
+		if critVal and critVal.Value ~= "" then
+			for _, line in ipairs(string.split(critVal.Value, "\n")) do
+				local kind, id = string.match(line, "^(%a) (.+)$")
+				if id and not seenAssetIds[id] then
+					if kind == "M" then
+						local m = Instance.new("SpecialMesh")
+						m.MeshType = Enum.MeshType.FileMesh
+						m.MeshId = id
+						table.insert(tempHolders, m)
+						addUniqueAsset(m, id)
+					elseif kind == "T" then
+						local d = Instance.new("Decal")
+						d.Texture = id
+						table.insert(tempHolders, d)
+						addUniqueAsset(d, id)
+					elseif kind == "S" then
+						local s = Instance.new("Sound")
+						s.SoundId = id
+						table.insert(tempHolders, s)
+						addUniqueAsset(s, id)
 					end
 				end
 			end
 		end
-		local total = math.max(1, #assetsToLoad)
-		local BATCH_SIZE = 45
-		for i = 1, #assetsToLoad, BATCH_SIZE do
-			if skipped then
-				break
-			end
-			local batch = {}
-			local batchEnd = math.min(i + BATCH_SIZE - 1, #assetsToLoad)
-			for k = i, batchEnd do
-				table.insert(batch, assetsToLoad[k])
-			end
-			pcall(function()
-				ContentProvider:PreloadAsync(batch)
-			end)
-			setProgress(
-				p0 + (batchEnd / total) * (p1 - p0),
-				tr(("กำลังโหลดทรัพยากร... (%d / %d)"):format(batchEnd, total), ("Loading resources... (%d / %d)"):format(batchEnd, total), { id = ("Memuat aset... (%d / %d)"):format(batchEnd, total), pt = ("Carregando recursos... (%d / %d)"):format(batchEnd, total), es = ("Cargando recursos... (%d / %d)"):format(batchEnd, total) })
-			)
-			task.wait(0.01)
-		end
+		runBatches(assetsToLoad, p0, p1, function()
+			return skipped
+		end)
 		for _, h in ipairs(tempHolders) do
 			h:Destroy()
 		end
 		if includeServerCrit and #tempHolders > 0 and not skipped then
 			player:SetAttribute("CriticalPreloaded", true)
 		end
+		return deferred
 	end
 
-	-- รอเงื่อนไข (มีเวลาสูงสุดกันค้าง)
-	local function waitFor(cond: () -> boolean, timeout: number)
+	-- รอเงื่อนไข (มีเวลาสูงสุดกันค้าง) · ignoreSkip = รอต่อแม้กดข้ามแล้ว (ของที่ต้องพร้อมจริง เช่น ตัวละคร/ฉากเปิด)
+	local function waitFor(cond: () -> boolean, timeout: number, ignoreSkip: boolean?)
 		local t0 = os.clock()
-		while not cond() and os.clock() - t0 < timeout and not skipped do
+		while not cond() and os.clock() - t0 < timeout and (ignoreSkip or not skipped) do
 			task.wait(0.1)
 		end
 	end
 
 	if inLobby then
-		-- แมพ Lobby: ปิดหน้าโหลดเมื่อฉากพร้อมจริง (ไม่มีปุ่มข้าม: เคยเข้าไปทั้งที่ฉากยังโหลดไม่เสร็จ)
+		-- แมพ Lobby (ผู้ใช้ 2026-11-29): โหลดของที่ต้องเห็น/ใช้ทันทีก่อน แล้วค่อยให้กดข้ามส่วนที่เหลือได้
+		--   ขั้นสำคัญ (ข้ามไม่ได้): ตัวละคร (ท่า/เสียงเดิน) · ฉากวัดรอบลาน · ประตู/ป้ายชื่อวัดในฉากเปิด · เสียงบรรยากาศ · UI
+		--   ขั้นรอง (ข้ามได้ ข้ามแล้วโหลดต่อเบื้องหลัง): รูปผีในสมุดผี (ReplicatedStorage.BookPortraits ~40% ของทั้งหมด ใช้ตอนเปิดสมุด)
+		--     + ป่ารอบวัด (หลังหมอก) + ของที่ไกลจาก LobbySpawn เกิน LOBBY_DEFER_RADIUS
+		--   (เดิมไม่มีปุ่มข้ามเพราะเคยเข้าไปทั้งที่ฉากยังโหลดไม่เสร็จ: ตอนนี้ปุ่มขึ้นหลังขั้นสำคัญเสร็จแล้วเท่านั้น)
+		local LOBBY_DEFER_RADIUS = 160
 		local lobbyStart = os.clock()
 		setProgressMode(true)
 		ui.skipBtn.Visible = false
@@ -792,23 +821,81 @@ task.spawn(function()
 		waitFor(function()
 			return game:IsLoaded()
 		end, 120)
-		setProgress(0.12, tr("กำลังซิงค์ฉากจากเซิร์ฟเวอร์...", "Syncing world from server...", { id = "Menyinkronkan dunia dari server...", pt = "Sincronizando o mundo com o servidor...", es = "Sincronizando el mundo con el servidor..." }))
+		setProgress(0.1, tr("กำลังซิงค์ฉากจากเซิร์ฟเวอร์...", "Syncing world from server...", { id = "Menyinkronkan dunia dari server...", pt = "Sincronizando o mundo com o servidor...", es = "Sincronizando el mundo con el servidor..." }))
 		waitFor(function()
 			return ReplicatedStorage:GetAttribute("SceneReady") == true
 		end, 120)
-		preloadWorld(0.15, 0.92, false)
-		setProgress(0.93, tr("กำลังเตรียมตัวละคร...", "Preparing your character...", { id = "Menyiapkan karaktermu...", pt = "Preparando seu personagem...", es = "Preparando tu personaje..." }))
+		-- ตัวละครก่อน: ท่าเดิน/ยืนและเสียงเท้าของตัวเองอยู่ในตัวละคร ต้องได้อยู่ในขั้นสำคัญ
+		setProgress(0.12, tr("กำลังเตรียมตัวละคร...", "Preparing your character...", { id = "Menyiapkan karaktermu...", pt = "Preparando seu personagem...", es = "Preparando tu personaje..." }))
 		waitFor(function()
 			local c = player.Character
 			return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil
 		end, 30)
-		-- ฉากเปิด Lobby (LobbyIntro.client): ค้างหน้าโหลดไว้จนฉากเปิดพร้อมจริง (วางตัว/หมอก/โหลดประตูกับป้ายเสร็จ)
+
+		local lobbyFolder = Workspace:FindFirstChild("TempleLobby")
+		local forest = lobbyFolder and lobbyFolder:FindFirstChild("Forest")
+		local spawnPart = Workspace:FindFirstChild("LobbySpawn", true)
+		local center = if spawnPart and spawnPart:IsA("BasePart") then spawnPart.Position else Vector3.new(0, 0, 32)
+		local function lobbyDefer(inst: Instance): boolean
+			if inst:FindFirstAncestor("BookPortraits") then
+				return true
+			end
+			if not inst:IsDescendantOf(Workspace) then
+				return false
+			end
+			local char = player.Character
+			if char and inst:IsDescendantOf(char) then
+				return false
+			end
+			if forest and inst:IsDescendantOf(forest) then
+				return true
+			end
+			if inst:FindFirstAncestor("TempleGate") or inst:FindFirstAncestor("TempleNameSign") then
+				return false -- อยู่ในภาพฉากเปิด
+			end
+			local b = if inst:IsA("BasePart") then inst else inst:FindFirstAncestorWhichIsA("BasePart")
+			return b ~= nil and (b.Position - center).Magnitude > LOBBY_DEFER_RADIUS
+		end
+
+		local okPreload, rest = pcall(preloadWorld, 0.15, 0.7, false, lobbyDefer)
+		if not okPreload then
+			warn("[LoadingScreen] preloadWorld error:", rest)
+			rest = {}
+		end
+		local restList = rest :: { Instance }
+
+		-- ขั้นรอง: ปุ่มข้ามขึ้นตอนนี้ (แตะ/คลิก · Enter · จอย B) · ข้ามแล้วโหลดที่เหลือต่อเบื้องหลัง ไม่ขยับแถบ
+		local restDone = false
+		if #restList > 0 then
+			ui.skipBtn.Visible = true
+			local keyConn = UserInputService.InputBegan:Connect(function(input)
+				if input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.ButtonB then
+					skipped = true
+				end
+			end)
+			task.spawn(function()
+				runBatches(restList, 0.7, 0.95, function()
+					return false
+				end, function()
+					return skipped
+				end)
+				restDone = true
+				print(("📦 [LoadingScreen] Lobby: โหลดขั้นรองเสร็จ %d ชิ้น%s"):format(#restList, if skipped then " (เบื้องหลังหลังกดข้าม)" else ""))
+			end)
+			while not restDone and not skipped do
+				task.wait(0.1)
+			end
+			keyConn:Disconnect()
+			ui.skipBtn.Visible = false
+		end
+
+		-- ฉากเปิด Lobby (LobbyIntro.client): ค้างหน้าโหลดไว้จนฉากเปิดพร้อมจริง (วางตัว/หมอก/โหลดประตูกับป้ายเสร็จ) — กดข้ามแล้วก็ยังรอ
 		--   ปิดหน้าโหลดแล้วตัดเข้าม่านหมอกทันที ไม่มีจอดำคั่น (ฉากเปิดไม่มา/ไม่พร้อมใน 25 วิ ก็ปิดตามปกติ)
 		setProgress(0.97, tr("กำลังเตรียมฉากเปิด...", "Preparing the opening scene...", { id = "Menyiapkan adegan pembuka...", pt = "Preparando a cena de abertura...", es = "Preparando la escena de apertura..." }))
 		waitFor(function()
 			return player:GetAttribute("IntroReady") == true
 				or (player:GetAttribute("IntroPending") ~= true and os.clock() - lobbyStart > 3)
-		end, 25)
+		end, 25, true)
 		setProgress(1, tr("พร้อมแล้ว", "Ready", { id = "Siap", pt = "Pronto", es = "Listo" }))
 		task.wait(0.3)
 	else
@@ -826,7 +913,10 @@ task.spawn(function()
 		waitFor(function()
 			return ReplicatedStorage:GetAttribute("SceneReady") == true
 		end, 120)
-		preloadWorld(0.15, 0.85, true)
+		local okPreload, errPreload = pcall(preloadWorld, 0.15, 0.85, true)
+		if not okPreload then
+			warn("[LoadingScreen] preloadWorld error:", errPreload)
+		end
 		setProgress(0.88, tr("กำลังเตรียมตัวละคร...", "Preparing your character...", { id = "Menyiapkan karaktermu...", pt = "Preparando seu personagem...", es = "Preparando tu personaje..." }))
 		waitFor(function()
 			local c = player.Character
