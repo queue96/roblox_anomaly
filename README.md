@@ -135,7 +135,7 @@
 19. **[tools/blender/](tools/blender/)** — สคริปต์ปั้นโมเดลแบบ headless (`vehlib.py` ชุดเครื่องมือรถ, `proplib.py` ชุดเครื่องมือของในฉาก, `*_v2.py` รถ 6 แบบ, `gas_pump_v3.py` ตู้ปั๊มหลอดแบบถัง, `shack_shelf_v2.py`, `tire_stack_v2.py`, `shack_interior_v2.py`, `banyan_v2.py`, `banana_paint_v2.py`) ใช้ `D:\blender-5.2.4\blender.exe -b --factory-startup --python <ไฟล์>`
 20. **ท่าทางชาวบ้าน:** **[tools/blender/mocap_retarget.py](tools/blender/mocap_retarget.py)** (Mixamo -> กระดูกของเรา -> `assets/models/mocap/out/`) + **[tools/blender/seat_gestures_to_luau.py](tools/blender/seat_gestures_to_luau.py)** (ท่าครึ่งตัวบนคนนั่งรถ -> `src/shared/SeatGestureData.luau`) · **[src/shared/NpcLife.luau](src/shared/NpcLife.luau)** ชั้นมีชีวิต (เล่นใน **[src/client/HumanEmotesRunner.client.luau](src/client/HumanEmotesRunner.client.luau)** ซึ่งเป็นคนเดียวที่เขียนคอ/หัว NPC) · **[src/client/NpcGestures.client.luau](src/client/NpcGestures.client.luau)** ท่าประกอบคำพูด · ID ท่าใน **[src/shared/HumanAnimIds.luau](src/shared/HumanAnimIds.luau)** (`player` = ท่าชุดเดิมของตัวผู้เล่น)
 21. **[src/server/AssetPreloadList.server.luau](src/server/AssetPreloadList.server.luau)** + **[src/client/AssetPreload.client.luau](src/client/AssetPreload.client.luau)** — รายการ mesh/รูปของตัวลูกค้า รถ ของประกอบ (อยู่ ServerStorage หน้าโหลดมองไม่เห็น) ส่งให้เครื่องผู้เล่นโหลดเบื้องหลังตั้งแต่เข้าเกม
-22. **[src/client/KrasueWisp.client.luau](src/client/KrasueWisp.client.luau)** — ลางกระสือ: ลูกไฟลอยในนาตาม `BigNext` (ผีใหญ่ตัวถัดไปที่ `CoreLoop.Big.roll` สุ่มไว้) + ลำแสงกระสือส่องลอดช่องเพิงตอนบินวน
+22. **[src/client/KrasueWisp.client.luau](src/client/KrasueWisp.client.luau)** — ลำแสงกระสือส่องลอดช่องเพิงตอนบินวน (ลูกไฟลางลอยในนาถูกเอาออกแล้ว 2026-11-30)
 
 ---
 
