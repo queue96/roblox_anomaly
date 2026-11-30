@@ -24,6 +24,9 @@ GhostLinger.Config = {
 	-- ผู้ใช้ 2026-11-29: ปอบเคาะแผงไม่จำกัดจำนวนครั้งต่อคืน แต่ห้ามออกติดกัน (NoRepeat) และรูปแบบเคาะห้ามซ้ำแบบก่อนหน้า
 	KnockMax = math.huge, -- ไม่จำกัดจำนวนครั้งต่อคืน
 	NoRepeat = true, -- ผีวนแบบเดียวกันห้ามออกติดกัน 2 ครั้ง (ไม่นับหายวับ vanish)
+	-- ผู้ใช้ 2026-11-30: ผีเลียนเสียงลูกค้าได้ไม่เกินกี่ครั้งต่อคืน (ปอบ mimic / ปอบ fake / กระหังตามเหนือหัว)
+	--   ครบแล้ว: ปอบไม่ออกแบบ mimic · ปอบ fake และกระหังเล่นแบบเดิมที่ไม่มีเสียงพูด · แผง admin ไม่นับ
+	MimicMax = 2,
 }
 
 -- นับต่อคืน (รีเซ็ตเมื่อเปิดร้านคืนใหม่: Remotes ShopOpen false -> true)
@@ -32,6 +35,7 @@ local knockCount = 0
 local lastKnockVariant: string? = nil
 local knockBag: { string } = {}
 local kumanCount = 0
+local mimicCount = 0
 task.spawn(function()
 	local remotesF = ReplicatedStorage:WaitForChild("Remotes")
 	local was = remotesF:GetAttribute("ShopOpen") == true
@@ -43,6 +47,7 @@ task.spawn(function()
 			lastKnockVariant = nil
 			table.clear(knockBag)
 			kumanCount = 0
+			mimicCount = 0
 		end
 		was = open
 	end)
@@ -232,8 +237,33 @@ local function sayLines(lines: { any }, m: Model, my: number, alive: () -> boole
 			if not alive() then
 				return
 			end
-			speech:FireAllClients(l.key, head, { name = who.name, voice = who.voice, cast = who.cast, mimic = l.speed }, nil)
-			task.wait(2.8)
+			local from: Instance? = head
+			local hold = l.hold or 2.8
+			if l.away and head and head:IsA("BasePart") then
+				-- เสียงเดินจากไป (ปอบ fake): จุดล่องหนเริ่มที่หัวผี แล้วถอยห่างจากแผงไปทางถนน
+				--   ตัวผียังยืนที่แผง (คนในร้านมองไม่เห็นผ่านแผงอยู่แล้ว) · เสียงพูดฝั่ง client ตามจุดนี้ทุกเฟรม (SoundBank playVoiceFile)
+				local walker = Instance.new("Part")
+				walker.Name = "MimicWalkAway"
+				walker.Anchored = true
+				walker.CanCollide = false
+				walker.CanQuery = false
+				walker.CanTouch = false
+				walker.Transparency = 1
+				walker.Size = Vector3.new(0.2, 0.2, 0.2)
+				walker.CFrame = head.CFrame
+				walker.Parent = Workspace
+				task.delay(hold + 4, function()
+					walker:Destroy()
+				end)
+				task.wait(0.15) -- ให้จุดนี้ถึงเครื่องผู้เล่นก่อนส่งเสียง
+				local side = if math.random() < 0.5 then -8 else 8
+				TweenService:Create(walker, TweenInfo.new(hold + 0.8, Enum.EasingStyle.Linear), {
+					CFrame = head.CFrame + Vector3.new(side, 0, -22),
+				}):Play()
+				from = walker
+			end
+			speech:FireAllClients(l.key, from, { name = who.name, voice = who.voice, cast = who.cast, mimic = l.speed }, nil)
+			task.wait(hold)
 			if token == my then
 				speech:FireAllClients(nil)
 			end
@@ -294,23 +324,43 @@ function GhostLinger.Start(mustStay: boolean?, picked: string?, force: boolean?)
 				variant = KnockPlan.ORDER[math.random(#KnockPlan.ORDER)]
 			else
 				-- สุ่มแบบไม่ซ้ำในรอบ 3 แบบ และเมื่อครบแล้วเริ่มรอบใหม่ห้ามซ้ำกับรูปแบบครั้งล่าสุด
+				--   ครบเพดานเลียนเสียงของคืน (MimicMax) = ข้ามแบบ mimic
 				if #knockBag == 0 then
 					for _, v in ipairs(KnockPlan.ORDER) do
 						table.insert(knockBag, v)
 					end
 				end
+				local capped = mimicCount >= cfg.MimicMax
+				local function usable(v: string): boolean
+					return v ~= lastKnockVariant and not (capped and v == "mimic")
+				end
 				local choices: { number } = {}
 				for idx, v in ipairs(knockBag) do
-					if v ~= lastKnockVariant then
+					if usable(v) then
 						table.insert(choices, idx)
 					end
 				end
-				local pickIdx = if #choices > 0 then choices[math.random(#choices)] else 1
-				variant = table.remove(knockBag, pickIdx)
+				if #choices > 0 then
+					variant = table.remove(knockBag, choices[math.random(#choices)])
+				else
+					-- ในถุงเหลือแต่แบบที่ใช้ไม่ได้: หยิบจากทุกแบบแทน (ไม่แตะถุง)
+					local pool: { string } = {}
+					for _, v in ipairs(KnockPlan.ORDER) do
+						if usable(v) then
+							table.insert(pool, v)
+						end
+					end
+					variant = if #pool > 0 then pool[math.random(#pool)] else "build"
+				end
 				lastKnockVariant = variant
 			end
 		end
-		local plan = KnockPlan.Build(variant)
+		-- เลียนเสียง: แบบ mimic มีเสียงเสมอ · แบบ fake มีเสียงถ้ายังไม่ครบเพดานของคืน (แผง admin มีเสียงเสมอ ไม่นับ)
+		local voiced = variant == "mimic" or (variant == "fake" and (force or mimicCount < cfg.MimicMax))
+		if voiced and not force then
+			mimicCount += 1
+		end
+		local plan = KnockPlan.Build(variant :: string, voiced)
 		stay = plan.finish
 		group:SetAttribute("Variant", variant)
 		local x = d.Position.X + (math.random() - 0.5) * 10
@@ -736,6 +786,11 @@ function GhostLinger.Start(mustStay: boolean?, picked: string?, force: boolean?)
 			end
 			local fake = variant == "fake" or (variant == nil and math.random() < 0.5)
 			group:SetAttribute("Variant", if fake then "fake" else "leave")
+			-- (ผู้ใช้ 2026-11-30) แบบตามเหนือหัว: รอบแรกกระซิบเสียงลูกค้าที่เพิ่งไล่ไปลงมาจากหลังคา (ไม่เกินเพดานของคืน)
+			local voiced = not fake and (force or mimicCount < cfg.MimicMax)
+			if voiced and not force then
+				mimicCount += 1
+			end
 			flying(1, 0.5) -- โฉบลงมา: เสียงปีก + ลมดังขึ้นตามตัวที่ใกล้เข้ามา แล้วเงียบวูบก่อนกระแทก
 			task.spawn(function()
 				task.wait()
@@ -767,8 +822,14 @@ function GhostLinger.Start(mustStay: boolean?, picked: string?, force: boolean?)
 					-- เงียบอยู่เหนือหัว ฝุ่นร่วง · คนขยับหนี มันขยับตาม (ไม่เกิน 2 ครั้ง)
 					m:SetAttribute("Trickle", true)
 					local quiet, moves = 2.6 + math.random() * 0.8, 0
+					-- กระซิบช้า ต่ำ อู้อี้ผ่านสังกะสี ดังจากหัวผีเหนือหัวเรา · เงียบต่อจนพูดจบแล้วค่อยกระทืบ
+					local voiceEnd = 0
+					if voiced and round == 1 then
+						sayLines({ { t = 0.6, key = "Impatient_2", speed = 0.7, hold = 4.2 } }, m, my, alive)
+						voiceEnd = os.clock() + 5.2
+					end
 					local t0 = os.clock()
-					while os.clock() - t0 < quiet do
+					while os.clock() - t0 < quiet or os.clock() < voiceEnd do
 						task.wait(0.1)
 						if not alive() then
 							return

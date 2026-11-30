@@ -6,17 +6,20 @@
 local KnockPlan = {}
 
 export type Hit = { t: number, p: number } -- t = วินาทีหลังเริ่ม (ใน Decode = เวลา Server) · p = แรง 0..1
-export type Line = { t: number, key: string, speed: number } -- เลียนเสียงลูกค้า
+-- เลียนเสียงลูกค้า: hold = วินาทีที่ซับค้าง · away = เสียงค่อยๆ เดินห่างออกจากแผงไปทางถนน (server/GhostLinger sayLines)
+export type Line = { t: number, key: string, speed: number, hold: number?, away: boolean? }
 export type Plan = { hits: { Hit }, lines: { Line }, hushTo: number, finish: number }
 
--- ครั้งที่ 1 / 2 / 3 ของคืน (GhostLinger.Config.KnockMax = 3) ไม่ซ้ำแบบกัน
+-- สุ่มแบบไม่ซ้ำกันจนครบ 3 แบบ แล้วเริ่มวนใหม่ (ไม่จำกัดจำนวนครั้งต่อคืน ดู GhostLinger.Config)
+-- แบบ mimic และ fake ที่มีเสียง นับรวมในเพดานเลียนเสียงต่อคืน (GhostLinger.Config.MimicMax)
 KnockPlan.ORDER = { "build", "mimic", "fake" }
 
 local function rand(a: number, b: number): number
 	return a + math.random() * (b - a)
 end
 
-function KnockPlan.Build(variant: string): Plan
+-- voiced = แบบ fake มีเสียงลูกค้าบอกลาด้วย (เกินเพดานเลียนเสียงของคืนแล้ว = เคาะล้วนแบบเดิม)
+function KnockPlan.Build(variant: string, voiced: boolean?): Plan
 	local hits: { Hit } = {}
 	local lines: { Line } = {}
 	local t = 0
@@ -59,8 +62,17 @@ function KnockPlan.Build(variant: string): Plan
 		burst(5, 0.28, 0.6, 0.7)
 		t += 0.5
 		burst(8, 0.19, 0.8, 0.95)
-		hushTo = t + 1.2
-		t += rand(6, 8)
+		if voiced then
+			-- (ผู้ใช้ 2026-11-30) เงียบแล้วได้ยินเสียงลูกค้าบอกลา อู้อี้ ยานนิดๆ ค่อยๆ ไกลออกไปทางถนน
+			--   จิ้งหรีดกลับมาหลังพูดจบ ให้เชื่อว่าไปแล้วจริง ก่อนทุบโครม
+			t += 0.9
+			table.insert(lines, { t = t, key = "NoOne_1", speed = 0.85, hold = 3.8, away = true })
+			hushTo = t + 4.4
+			t = hushTo + rand(4, 5.5)
+		else
+			hushTo = t + 1.2
+			t += rand(6, 8)
+		end
 		burst(1, 0, 1)
 		t += 0.38
 		burst(5, 0.17, 0.9, 0.7)
