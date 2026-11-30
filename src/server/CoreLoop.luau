@@ -3595,9 +3595,11 @@ function CoreLoop.Big.loop()
 			task.wait(2)
 		end
 		-- รอร้านว่าง (ไม่มีลูกค้า คนหลบฝน ขาจรบนถนน) และพ้นช่วงพักหายใจ ไม่เกิน 2 นาที
+		-- ไฟร้านดับอยู่ (รอสตาร์ทเครื่องปั่นไฟ) = ยังไม่มา: เคยไฟดับก่อนกระสือไม่กี่วิ ร้านมืดอยู่แล้วรอดฟรีโดยไม่ต้องสับคัตเอาต์ (บอททดสอบ 2026-11-30)
+		--   ไฟกลับมาแล้วได้ช่วงพักหายใจ (CalmAfterScare) ก่อนผีใหญ่ด้วย Calming() เดิม
 		local t0 = os.clock()
 		while os.clock() - t0 < 120 do
-			if remotes:GetAttribute("ShopOpen") == true and not gameOver and not CoreLoop.Calming() and #queue == 0 and #shelters == 0 and not roadEventRunning and not CoreLoop.Linger.Active() and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true and ReplicatedStorage:GetAttribute("TestMode") ~= true then
+			if remotes:GetAttribute("ShopOpen") == true and not gameOver and not CoreLoop.Calming() and #queue == 0 and #shelters == 0 and not roadEventRunning and not CoreLoop.Linger.Active() and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true and ReplicatedStorage:GetAttribute("TestMode") ~= true and ReplicatedStorage:GetAttribute("PowerOn") ~= false then
 				CoreLoop.Big.run()
 				break
 			end
