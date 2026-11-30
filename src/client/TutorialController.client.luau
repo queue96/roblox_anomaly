@@ -317,11 +317,14 @@ local STEPS: { Step } = {
 	},
 	{
 		-- เปิดตาทิพย์เจอผีลูกค้าตัวแรกในแมตนี้: เตือนชัดๆ ห้ามเติม + ไฮไลต์เชือกปิดแผงร้านสีแดง!
+		--   เฉพาะผีตัวแรกของคืน (ทั้งห้อง: server/FirstGhost) ใครเปิดตาทิพย์ตอนนั้นก็เห็น ผีตัวต่อไปไม่ขึ้นแล้ว
+		--   (ผู้ใช้ 2026-11-30: เดิมจำแยกเครื่อง เล่น 4 คน = เฉลยผีให้ 4 ตัว)
 		id = "ghost",
 		key = "Banner_GhostReject",
 		danger = true,
 		trigger = function()
 			return customerAtPump() and remotes:GetAttribute("IsAnomaly") == true and sightOpen()
+				and remotes:GetAttribute("FirstGhostDone") ~= true
 		end,
 		done = function()
 			return remotes:GetAttribute("ShutterOpen") == false or not customerAtPump()
