@@ -27,6 +27,10 @@ local C = {
 	Gold = Color3.fromRGB(232, 190, 92),
 	Red = Color3.fromRGB(176, 24, 28),
 	Green = Color3.fromRGB(70, 140, 90),
+	-- ปุ่มราคา (ยังไม่มี): ทองเข้ม ตัวหนังสือดำ ให้ดูกดซื้อได้ (ผู้ใช้ 2026-11-30: เดิมสีเทาเหมือนปุ่มปิดใช้งาน)
+	Buy = Color3.fromRGB(232, 178, 64),
+	BuyEdge = Color3.fromRGB(140, 96, 20),
+	BuyText = Color3.fromRGB(28, 20, 8),
 }
 local HORROR = Font.new("rbxasset://fonts/families/Creepster.json")
 local BOLD = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
@@ -216,8 +220,14 @@ local rows: { Row } = {}
 local function refreshRow(r: Row)
 	local owned = player:GetAttribute(r.item.attr) == true
 	r.btn.Text = if owned then T("Shop_OwnedShort") else ROBUX .. " " .. tostring(r.price)
-	r.btn.BackgroundColor3 = if owned then C.Green else C.Btn
+	r.btn.BackgroundColor3 = if owned then C.Green else C.Buy
+	r.btn.TextColor3 = if owned then C.Text else C.BuyText
 	r.btn.AutoButtonColor = not owned
+	local edge = r.btn:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge.Color = if owned then C.Line else C.BuyEdge
+		edge.Transparency = if owned then 0.5 else 0
+	end
 end
 
 for i, item in ipairs(IDS.SHOP_PASSES) do
