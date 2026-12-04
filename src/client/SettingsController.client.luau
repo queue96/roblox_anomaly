@@ -237,6 +237,90 @@ do
 end
 
 -- (แถบเลื่อนเสียงเพลง / เสียงเอฟเฟกต์ ตัดออกแล้ว ผู้ใช้ 2026-11-23 "ไม่ให้ผู้เล่นปรับเสียงเอง": ความดังตายตัวที่ applyVolumes)
+-- แถบเสียงเพลงกลับมาเฉพาะใน Lobby (ผู้ใช้ 2026-12-05): ปรับแค่เพลงพื้นหลังวัด (attribute LobbyMusicVol -> LobbyClient)
+--   ไม่แตะ SoundGroup Music / SFX (เสียงสวด วิทยุ เพลงจอตาย ความดังตายตัวเหมือนเดิม)
+if workspace:FindFirstChild("TempleLobby") ~= nil then
+	local UserInputService = game:GetService("UserInputService")
+	local NAME = "LobbyMusicVol"
+	local r = row(2, "MusicVolume")
+	local bar = new("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -48, 0.5, 0),
+		Size = UDim2.new(0, 150, 0, 8),
+		BackgroundColor3 = Color3.fromRGB(40, 36, 30),
+		BorderSizePixel = 0,
+		Active = true,
+	}, r)
+	new("UIStroke", { Color = C.Line, Thickness = 1 }, bar)
+	-- พื้นที่กดใหญ่กว่าแถบ (แถบสูง 8 px นิ้วบนมือถือกดยาก)
+	local hit = new("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 20, 0, 34),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+	}, bar)
+	local fill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Blood, BorderSizePixel = 0 }, bar)
+	local knob = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.new(0, 14, 0, 20),
+		BackgroundColor3 = C.Cream,
+		BorderSizePixel = 0,
+	}, bar)
+	new("UICorner", { CornerRadius = UDim.new(0, 2) }, knob)
+	local pct = new("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.new(0, 40, 1, 0),
+		BackgroundTransparency = 1,
+		FontFace = FONT_BODY,
+		TextColor3 = C.Dim,
+		TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, r)
+	local function value(): number
+		local v = localPlayer:GetAttribute(NAME)
+		return if type(v) == "number" then math.clamp(v, 0, 1) else 1
+	end
+	local function draw()
+		local v = value()
+		fill.Size = UDim2.fromScale(v, 1)
+		knob.Position = UDim2.fromScale(v, 0.5)
+		pct.Text = tostring(math.round(v * 100))
+	end
+	local dragging = false
+	local lastSent = 0
+	local function fromInput(x: number)
+		local v = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+		v = math.round(v * 20) / 20 -- ทีละ 5%
+		localPlayer:SetAttribute(NAME, v)
+		if os.clock() - lastSent > 0.25 then
+			lastSent = os.clock()
+			SetSetting:FireServer(NAME, v)
+		end
+	end
+	hit.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			fromInput(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			fromInput(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			dragging = false
+			SetSetting:FireServer(NAME, value()) -- ส่งค่าสุดท้ายให้แน่นอน
+		end
+	end)
+	table.insert(refreshers, draw)
+	localPlayer:GetAttributeChangedSignal(NAME):Connect(draw)
+end
 
 -- สวิตช์ เปิด/ปิด
 local function toggle(order: number, name: string, labelKey: string)

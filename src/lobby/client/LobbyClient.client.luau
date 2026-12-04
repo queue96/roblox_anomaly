@@ -72,10 +72,16 @@ local LOBBY_MUSIC_VOLUME = 0.175 -- ลดครึ่งหนึ่ง (เด
 do
 	local music = Instance.new("Sound")
 	music.Name = "LobbyMusic"
-	music.Volume = LOBBY_MUSIC_VOLUME
 	music.Looped = false
 	music:SetAttribute("SoundCategory", "Music")
 	music.Parent = SoundService
+	-- แถบ "เสียงเพลง" ในหน้าตั้งค่า (เฉพาะ Lobby) คูณความดังเพลงนี้เพลงเดียว (attribute LobbyMusicVol 0-1 ค่าเริ่มต้น 1)
+	local function applyVol()
+		local v = player:GetAttribute("LobbyMusicVol")
+		music.Volume = LOBBY_MUSIC_VOLUME * (if type(v) == "number" then math.clamp(v, 0, 1) else 1)
+	end
+	applyVol()
+	player:GetAttributeChangedSignal("LobbyMusicVol"):Connect(applyVol)
 	local idx = math.random(#LOBBY_MUSIC)
 	local function playNext()
 		music.SoundId = LOBBY_MUSIC[idx]

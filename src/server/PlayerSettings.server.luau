@@ -48,6 +48,15 @@ local SETTINGS: { [string]: { default: any, check: (any) -> any } } = {
 		end,
 	},
 	-- (MusicVolume / SfxVolume ตัดออกแล้ว ผู้ใช้ 2026-11-23 "ไม่ให้ผู้เล่นปรับเสียงเอง": ความดังตายตัวใน SettingsController)
+	-- ความดังเพลงพื้นหลังใน Lobby เท่านั้น 0-1 (ผู้ใช้ 2026-12-05) — คูณเฉพาะ Sound "LobbyMusic" (lobby/client/LobbyClient)
+	--   ไม่แตะ SoundGroup Music: กลุ่มนั้นมีเสียงสวด/วิทยุด้วย (แถบเดิมปิดเพลงแล้วเสียงสวดหายหมด)
+	--   ชื่อใหม่ ไม่ใช้ MusicVolume เดิม: ค่าเก่าที่ผู้เล่นเคยลากเป็น 0 ไว้จะไม่ทำให้เพลงเงียบ
+	LobbyMusicVol = {
+		default = 1,
+		check = function(v)
+			return if type(v) == "number" and v == v then math.clamp(math.round(v * 20) / 20, 0, 1) else nil
+		end,
+	},
 	ShowHUD = { default = true, check = bool },
 	ShowLabels = { default = true, check = bool },
 	ShowTutorial = { default = true, check = bool }, -- ปิด = ไม่ขึ้นการ์ดสอนเล่นเลย (TutorialController)
