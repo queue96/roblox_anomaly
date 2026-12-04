@@ -338,6 +338,11 @@ local function showHud()
 	ProximityPromptService.Enabled = true
 end
 
+-- สถานะจอตาย: ต้องประกาศก่อนการ์ดฉากจบ (ใช้ dead ข้างใน) — เดิมประกาศทีหลัง dead ในการ์ดเลยเป็น global nil
+-- การ์ดไม่ขึ้นข้อความ ไม่ปิดเอง ฉากดำทับจอค้าง ไม่มีหน้าสรุป/ปุ่มกลับ Lobby (ผู้เล่นเจอจริง 2026-12-05)
+local dead = false
+local pulseToken = 0
+
 -- ---------------------------------------------------------------- การ์ดคำบรรยายฉากจบ (สิ้นควันธูป)
 local badEpilogueGui: ScreenGui? = nil
 local badEpilogueToken = 0
@@ -520,8 +525,6 @@ local function showBadEpilogue(isNew: boolean, onDone: () -> ())
 end
 
 -- ---------------------------------------------------------------- เปิด / ปิดจอตาย
-local dead = false
-local pulseToken = 0
 
 local function revealDeathUI()
 	if not dead then
@@ -611,6 +614,13 @@ local function showDeath()
 		task.delay(3.2, function()
 			if dead then
 				showBadEpilogue(isNew, revealDeathUI)
+			end
+		end)
+		-- กันค้าง: การ์ดปกติปิดเองไม่เกิน ~15 วิ ถ้ายังไม่มีปุ่ม = ปิดการ์ดแล้วขึ้นหน้าสรุป/ปุ่มเอง
+		task.delay(25, function()
+			if dead and not buttons.Visible and restartBtn.Active then -- (Active = false: มีคนกดเริ่มใหม่แล้ว ปุ่มซ่อนตั้งใจ)
+				closeBadEpilogue()
+				revealDeathUI()
 			end
 		end)
 	else

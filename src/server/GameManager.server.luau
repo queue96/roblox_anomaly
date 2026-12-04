@@ -185,14 +185,23 @@ task.spawn(function()
 	while true do
 		task.wait(math.random(60, 120)) -- (เดิม 25-55 ถี่เกิน ผู้ใช้ 2026-11-05)
 		-- กะพริบเบาๆ 1-2 ครั้ง นานๆ ที ไม่ให้ถี่จนลายตา (ไฟดับอยู่ = ไม่กะพริบ ไม่งั้นไฟจะกลับมาติดเอง)
-		for _ = 1, if game:GetService("ReplicatedStorage"):GetAttribute("PowerOn") == false or game:GetService("ReplicatedStorage"):GetAttribute("BreakerOn") == false then 0 else math.random(1, 2) do
-			flickerLight.Enabled = true
+		-- เช็กไฟทุกจังหวะ (เดิมเช็กครั้งเดียวก่อนกะพริบ: ไฟดับกลางจังหวะ = บรรทัดล่างเปิดไฟเสา/สีหลอดกลับมาทั้งที่ไฟดับ 2026-12-05)
+		--   ไม่ตั้ง Enabled เอง: server/Power ดับไฟด้วย Enabled = false แล้วคืนค่าที่จำไว้
+		local RS = game:GetService("ReplicatedStorage")
+		local function lit(): boolean
+			return RS:GetAttribute("PowerOn") ~= false and RS:GetAttribute("BreakerOn") ~= false
+		end
+		for _ = 1, math.random(1, 2) do
+			if not lit() then
+				break
+			end
 			flickerLight.Brightness = 0.35
 			neonPart.Color = Color3.fromRGB(90, 85, 70)
 			task.wait(0.06)
-			flickerLight.Enabled = true
 			flickerLight.Brightness = 2.2
-			neonPart.Color = Color3.fromRGB(255, 240, 200)
+			if lit() then
+				neonPart.Color = Color3.fromRGB(255, 240, 200)
+			end
 			task.wait(0.08)
 		end
 	end
