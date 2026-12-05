@@ -14,8 +14,23 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local char = script.Parent :: Model
 local hum = char:WaitForChild("Humanoid") :: Humanoid
--- ชิ้นของตัวละครอาจยังมาไม่ครบตอนสคริปต์เริ่ม (StreamingEnabled): รอ RootPart สักครู่ก่อนตัดสินว่าไม่ใช่ชาวบ้าน
-if not char:WaitForChild("RootPart", 8) then
+-- ชิ้นของตัวละครอาจยังมาไม่ครบตอนสคริปต์เริ่ม (StreamingEnabled): รอจนรู้แน่ว่าเป็นตัวชาวบ้าน (มี RootPart)
+-- หรือ avatar ของ Roblox (มี Torso / UpperTorso) ไม่มีเวลาหมด
+--   เดิมรอ RootPart แค่ 8 วิ แล้วเลิก: เครื่องที่โหลดช้า (มือถือ / เน็ตช้า) สคริปต์นี้จบไปเลย ไม่มีท่าทั้งคืน
+--   คนอื่นเห็นตัวนั้นท่า T ทั้งตอนซ้อนมอไซค์ในฉากเปิดและในร้าน แม้ยังเดิน เปิดไฟฉาย สวดได้ (ผู้ใช้ 2026-12-06)
+local function isVillager(): boolean
+	while char.Parent do
+		if char:FindFirstChild("RootPart") then
+			return true
+		end
+		if char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") then
+			return false
+		end
+		task.wait(0.2)
+	end
+	return false
+end
+if not isVillager() then
 	return
 end
 local animator = hum:WaitForChild("Animator") :: Animator
@@ -23,10 +38,24 @@ local animator = hum:WaitForChild("Animator") :: Animator
 -- กล้องระดับตา (AmbienceController บวกค่านี้เข้า CameraOffset)
 -- วัดในเกม: y +1.05 = ระดับตา. หัวของตัวเอง (ชิ้น BodyHead) ซ่อนบนจอเราเอง กล้องจึงอยู่ที่ตาได้โดยไม่เห็นจมูก
 -- (ไฟล์เก่าที่ยังไม่มีชิ้น BodyHead: ดันกล้องไปหน้าปลายจมูกแทน)
-local hasHead = char:WaitForChild("BodyHead", 3) ~= nil
-local EYE = if hasHead then Vector3.new(0, 1.05, -0.62) else Vector3.new(0, 1.05, -0.75)
-local EYE_PRAY = if hasHead then Vector3.new(0, 1.0, -0.7) else Vector3.new(0, 0.9, -1.15)
-hum:SetAttribute("EyeOffset", EYE)
+-- BodyHead มาช้ากว่า (โหลดช้า) = เริ่มด้วยค่าแบบไม่มีหัวไปก่อน มาแล้วเปลี่ยนเอง ไม่รอจนท่าเริ่มช้า
+local EYE, EYE_PRAY = Vector3.new(0, 1.05, -0.75), Vector3.new(0, 0.9, -1.15)
+local function applyHead()
+	if char:FindFirstChild("BodyHead") then
+		EYE, EYE_PRAY = Vector3.new(0, 1.05, -0.62), Vector3.new(0, 1.0, -0.7)
+	end
+	hum:SetAttribute("EyeOffset", EYE)
+end
+applyHead()
+if not char:FindFirstChild("BodyHead") then
+	local conn: RBXScriptConnection
+	conn = char.ChildAdded:Connect(function(c)
+		if c.Name == "BodyHead" then
+			conn:Disconnect()
+			applyHead()
+		end
+	end)
+end
 
 local ids = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HumanAnimIds")) :: any).player or {} -- ท่าชุดเดิม (ไม่ใช่ mocap): ดู HumanAnimIds.player
 local WALK_CLIP_SPEED = 4.3

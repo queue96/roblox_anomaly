@@ -8,6 +8,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -755,7 +756,7 @@ local function showSummary()
 	sg.AutoLocalize = false
 	sg.DisplayOrder = 70
 	sg.Parent = player.PlayerGui
-	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiFit")).Attach(sg)
+	local fitScale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiFit")).Attach(sg) :: UIScale
 	-- หน้าสรุปขึ้น = ปลดล็อกเมาส์ให้กดปุ่มได้ทันที (มุมมองบุคคลที่ 1 ล็อกเมาส์กลางจอจนกว่าจะมีปุ่ม Modal)
 	-- เคอร์เซอร์โชว์จาก HUDController.isAnyModalOpen (เห็น ScreenGui "Summary") · ปิดหน้าสรุป = ลบทิ้งพร้อม sg
 	local modal = Instance.new("TextButton")
@@ -772,26 +773,69 @@ local function showSummary()
 	dim.BackgroundTransparency = 0.25
 	dim.BorderSizePixel = 0
 	dim.Parent = sg
-	local panel = Instance.new("Frame")
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(560, 0)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
-	panel.BackgroundColor3 = C.Panel
-	panel.BackgroundTransparency = 0.05
-	panel.BorderSizePixel = 0
-	panel.Parent = sg
-	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 4)
-	local ps = Instance.new("UIStroke", panel)
+	-- กล่องสรุป = เนื้อหาเลื่อนได้ (panel) + ปุ่มเล่นต่อ/กลับวัดติดล่างกล่องเสมอ (footer)
+	--   เดิมกล่องสูงตามเนื้อหา (สูงสุด 800) กลางจอ: มือถือจอเตี้ย ~360 px ปุ่มตกขอบล่าง กดไม่ได้ ติดหน้าสรุป (ผู้ใช้ 2026-12-06)
+	--   สูงเท่าเนื้อหา แต่ไม่เกินจอ (หักแถบปุ่ม Roblox ด้านบน) เกินแล้วเลื่อนดูเนื้อหาได้
+	local PAD_Y, PAD_X, FOOT_H, MAX_H = 18, 22, 72, 800
+	local card = Instance.new("Frame")
+	card.Name = "SummaryCard"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromOffset(560, 400)
+	card.BackgroundColor3 = C.Panel
+	card.BackgroundTransparency = 0.05
+	card.BorderSizePixel = 0
+	card.Parent = sg
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 4)
+	local ps = Instance.new("UIStroke", card)
 	ps.Color = C.Line
-	local pad = Instance.new("UIPadding", panel)
-	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 18), UDim.new(0, 18), UDim.new(0, 22), UDim.new(0, 22)
+	local pad = Instance.new("UIPadding", card)
+	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = UDim.new(0, PAD_Y), UDim.new(0, PAD_Y), UDim.new(0, PAD_X), UDim.new(0, PAD_X)
+	local panel = Instance.new("ScrollingFrame")
+	panel.Name = "Body"
+	panel.Size = UDim2.new(1, 0, 1, -FOOT_H)
+	panel.BackgroundTransparency = 1
+	panel.BorderSizePixel = 0
+	panel.CanvasSize = UDim2.new()
+	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	panel.ScrollingDirection = Enum.ScrollingDirection.Y
+	panel.ScrollBarThickness = 4
+	panel.ScrollBarImageColor3 = C.Line
+	panel.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	panel.Parent = card
 	local list = Instance.new("UIListLayout", panel)
 	list.Padding = UDim.new(0, 6)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	local cons = Instance.new("UISizeConstraint", panel)
-	cons.MaxSize = Vector2.new(560, 800) -- (640 -> 800: เพิ่มรายการผีคืนนี้ 2026-11-08 · จอเตี้ย shared/UiFit ย่อให้)
+	local footer = Instance.new("Frame")
+	footer.Name = "Footer"
+	footer.AnchorPoint = Vector2.new(0, 1)
+	footer.Position = UDim2.fromScale(0, 1)
+	footer.Size = UDim2.new(1, 0, 0, FOOT_H)
+	footer.BackgroundTransparency = 1
+	footer.Parent = card
+	local fl = Instance.new("UIListLayout", footer)
+	fl.Padding = UDim.new(0, 4)
+	fl.SortOrder = Enum.SortOrder.LayoutOrder
+	fl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	fl.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	-- ขนาดกล่อง (หน่วยก่อนย่อ UiFit): เนื้อหา + ขอบ + แถบปุ่ม ไม่เกินจอ
+	local function fitCard()
+		local k = if fitScale and fitScale.Scale > 0 then fitScale.Scale else 1
+		local inset = GuiService:GetGuiInset().Y -- แถบปุ่ม Roblox ด้านบน (เมนู / แชท) ไม่ให้บังหัวกล่อง
+		local room = (sg.AbsoluteSize.Y - inset - 16) / k
+		local want = list.AbsoluteContentSize.Y / k + PAD_Y * 2 + FOOT_H + 6
+		local h = math.max(160, math.min(want, room, MAX_H))
+		card.Size = UDim2.fromOffset(560, h)
+		card.Position = UDim2.new(0.5, 0, 0.5, inset / 2)
+		panel.ScrollBarImageTransparency = if want > h + 1 then 0 else 1
+	end
+	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitCard)
+	sg:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCard)
+	if fitScale then
+		fitScale:GetPropertyChangedSignal("Scale"):Connect(fitCard)
+	end
+	task.defer(fitCard)
 
 	local o = 0
 	local function nextOrder(): number
@@ -884,10 +928,10 @@ local function showSummary()
 	}, nextOrder())
 
 	local btnRow = Instance.new("Frame")
-	btnRow.LayoutOrder = nextOrder()
 	btnRow.Size = UDim2.new(1, 0, 0, 44)
 	btnRow.BackgroundTransparency = 1
-	btnRow.Parent = panel
+	btnRow.LayoutOrder = 1
+	btnRow.Parent = footer
 	local bl = Instance.new("UIListLayout", btnRow)
 	bl.FillDirection = Enum.FillDirection.Horizontal
 	bl.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -938,7 +982,7 @@ local function showSummary()
 		leaving.Show() -- จอดำ "กำลังกลับวัด..." ไม่ให้ดูเหมือนค้าง
 		deathChoice:FireServer("quit")
 	end)
-	votesLbl = label(panel, "", 13, C.Dim, { LayoutOrder = nextOrder() })
+	votesLbl = label(footer, "", 13, C.Dim, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 18) })
 end
 
 summaryRemote.OnClientEvent:Connect(function(kind: string, n: number?, total: number?)
