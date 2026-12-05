@@ -650,6 +650,19 @@ LanguageModule.UI = {
 	-- ปุ่ม E อ่านป้ายกฎ (client/ShopRulesSign เปิดกระดาษใหญ่กลางจอ: มือถือเห็นป้ายในฉากไม่ครบ ผู้ใช้ 2026-12-05)
 	ReadRules = { th = "อ่าน", en = "Read", es = "Leer", pt = "Ler", id = "Baca" },
 	RulesSignName = { th = "ป้ายกฎการเฝ้าร้าน", en = "Shop rules", es = "Reglas de la tienda", pt = "Regras da loja", id = "Aturan toko" },
+	-- ข้อความด่วน (client/QuickChat ผู้ใช้ 2026-12-06: คนแปลกหน้าไม่มีไมค์คุยกันไม่ได้) คนอ่านเห็นเป็นภาษาของตัวเอง
+	--   ลำดับใน QC_ORDER (client/QuickChat) = ตำแหน่งในวงล้อ + ปุ่มเลข 1-8 · server รับแค่เลขลำดับ
+	--   QC_Ghost / QC_NotGhost ชี้ตัวที่มองอยู่ (กรอบสีบนตัวนั้นให้ทั้งทีมเห็น) · [Q] = QC_Ghost ทันทีไม่ต้องเปิดวงล้อ
+	QuickChatButton = { th = "คุย", en = "Chat", es = "Chat", pt = "Chat", id = "Chat" },
+	QuickChatTitle = { th = "ส่งข้อความ", en = "Quick Chat", es = "Chat Rápido", pt = "Chat Rápido", id = "Chat Cepat" },
+	QC_Ghost = { th = "ตัวนี้ผี!", en = "That one's a ghost!", es = "¡Ese es un fantasma!", pt = "Aquele é um fantasma!", id = "Yang itu hantu!" },
+	QC_NotGhost = { th = "ตัวนี้คนปกติ", en = "That one's human", es = "Ese es humano", pt = "Aquele é humano", id = "Yang itu manusia" },
+	QC_BigGhost = { th = "ผีใหญ่มา! ลดแผง ดับไฟ", en = "Big ghost! Shutter down, lights off", es = "¡Fantasma grande! Baja la cortina, apaga la luz", pt = "Fantasma grande! Baixe a porta, apague a luz", id = "Hantu besar! Tutup rolling door, matikan lampu" },
+	QC_Lights = { th = "ฉันดับไฟเอง", en = "I'll cut the power", es = "Yo corto la luz", pt = "Eu corto a energia", id = "Aku matikan listrik" },
+	QC_Shutter = { th = "ฉันลดแผงเอง", en = "I'll drop the shutter", es = "Yo bajo la cortina", pt = "Eu baixo a porta", id = "Aku tutup rolling door" },
+	QC_Generator = { th = "ไฟดับ! ไปสตาร์ทเครื่องปั่นไฟ", en = "Power's out! Start the generator", es = "¡Sin luz! Arranca el generador", pt = "Sem luz! Ligue o gerador", id = "Mati lampu! Nyalakan genset" },
+	QC_Help = { th = "ช่วยด้วย!", en = "Help!", es = "¡Ayuda!", pt = "Socorro!", id = "Tolong!" },
+	QC_Ok = { th = "โอเค!", en = "OK!", es = "¡OK!", pt = "OK!", id = "OK!" },
 	ShopRules_Footer = { th = "อยู่ให้ถึงเช้า แล้วพี่จะมารับ", en = "Make it to morning. I'll come get you.", es = "Aguanta hasta la mañana. Yo vengo por ti.", pt = "Aguente até de manhã. Eu venho te buscar.", id = "Bertahanlah sampai pagi. Nanti Abang jemput." },
 }
 

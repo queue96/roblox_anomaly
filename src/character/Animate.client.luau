@@ -244,30 +244,10 @@ ContextActionService:BindAction("VillagerCrouch", function(_, state)
 		setCrouch(not crouching)
 	end
 	return Enum.ContextActionResult.Sink
-end, true, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
+end, false, Enum.KeyCode.C, Enum.KeyCode.ButtonB) -- มือถือไม่มีปุ่มแล้ว (ผู้ใช้ 2026-12-06: นั่งยองไม่มีผลกับเกมแล้ว ที่ตรงนั้นให้ปุ่ม "คุย" client/QuickChat)
 
--- ปุ่มบนมือถือ (ContextActionService): ใหญ่ขึ้นให้นิ้วกดง่าย + จางลงไม่บังฉาก
-local function styleTouchButton(action: string, pos: UDim2)
-	task.spawn(function()
-		for _ = 1, 20 do
-			local b = ContextActionService:GetButton(action)
-			if b then
-				b.Size = UDim2.fromOffset(80, 80)
-				b.ImageTransparency = 0.5
-				local title = b:FindFirstChild("ActionTitle")
-				if title and title:IsA("TextLabel") then
-					title.TextSize = 20
-					title.TextTransparency = 0.15
-				end
-				ContextActionService:SetPosition(action, pos)
-				return
-			end
-			task.wait(0.25)
-		end
-	end)
-end
 ContextActionService:SetTitle("VillagerCrouch", LanguageModule.GetUI("Crouch", player:GetAttribute("Lang")))
-styleTouchButton("VillagerCrouch", UDim2.new(1, -215, 1, -125))
+-- (ปุ่มนั่งยองบนมือถือตัดออก 2026-12-06: ตำแหน่ง (1,-215,1,-125) เป็นของปุ่ม "คุย" client/QuickChat)
 player:GetAttributeChangedSignal("Lang"):Connect(function()
 	ContextActionService:SetTitle("VillagerCrouch", LanguageModule.GetUI("Crouch", player:GetAttribute("Lang")))
 end)
