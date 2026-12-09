@@ -12,8 +12,20 @@ local Bilingual = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local BOARDS = {
 	{ model = "LeaderboardDonations", category = "donations", title = "ผู้ร่วมทำบุญสูงสุด", titleEN = "Top Donors", titleID = "Donatur Teratas", titlePT = "Maiores Doadores", titleES = "Mayores Donantes", suffix = "\u{E002}", suffixEN = "\u{E002}", suffixID = "\u{E002}", suffixPT = "\u{E002}", suffixES = "\u{E002}", color = Color3.fromRGB(232, 190, 92) },
 	{ model = "LeaderboardCompletions", category = "completions", title = "จบเกมมากที่สุด", titleEN = "Most Nights Survived", titleID = "Malam Selamat Terbanyak", titlePT = "Mais Noites Sobrevividas", titleES = "Más Noches Sobrevividas", suffix = "ครั้ง", suffixEN = "times", suffixID = "kali", suffixPT = "vezes", suffixES = "veces", color = Color3.fromRGB(126, 190, 152) },
-	{ model = "LeaderboardAnomalies", category = "anomalies", title = "สะสมสิ่งผิดปกติมากที่สุด", titleEN = "Most Anomalies Found", titleID = "Kejanggalan Terbanyak", titlePT = "Mais Anomalias Encontradas", titleES = "Más Anomalías Encontradas", suffix = "ชนิด", suffixEN = "kinds", suffixID = "jenis", suffixPT = "tipos", suffixES = "tipos", color = Color3.fromRGB(190, 122, 164) },
 }
+-- ป้าย "สะสมสิ่งผิดปกติมากที่สุด" เอาออก (ผู้ใช้ 2026-12-09) · ไฟล์ place ไม่ถูกแก้: ลบโมเดลตอนรัน (แบบ LobbyLite)
+--   สถิติ "anomalies" ยังเก็บตามเดิม (LeaderboardStats) อยากได้ป้ายคืน = เอาชื่อออกจากรายการนี้ + ใส่ spec กลับใน BOARDS
+--   spec เดิม: { model = "LeaderboardAnomalies", category = "anomalies", title = "สะสมสิ่งผิดปกติมากที่สุด", titleEN = "Most Anomalies Found", ... color = (190, 122, 164) }
+local REMOVED_BOARDS = { "LeaderboardAnomalies" }
+task.spawn(function()
+	local lobby = workspace:WaitForChild("TempleLobby", 30)
+	for _, name in ipairs(REMOVED_BOARDS) do
+		local m = lobby and lobby:FindFirstChild(name)
+		if m then
+			m:Destroy()
+		end
+	end
+end)
 
 local names: { [number]: string } = {}
 local lastCompletionRanks: { [number]: { rank: number, value: number } } = {}
