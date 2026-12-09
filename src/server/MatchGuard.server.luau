@@ -13,6 +13,14 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
 local LOBBY_PLACE_ID = 70980777393906
+-- ทีมพัฒนา + คนช่วยเทส (collaborator ใน Team Create): เข้าได้โดยไม่ต้องมาจาก Lobby
+--   เพิ่มคนช่วยเทสใหม่ = ใส่ UserId ที่นี่ (เพิ่มสิทธิ์ Edit ใน Game Settings อย่างเดียวไม่พอ)
+--   Team Test รันเซิร์ฟเวอร์บนคลาวด์ (IsStudio = false) และไม่มี TeleportData -> เดิมโดนส่งกลับ Lobby ทุกครั้ง
+local DEVS: { [number]: boolean } = {
+	[5022620650] = true, -- queue966 (เจ้าของ experience)
+	[8243838297] = true, -- Aunival_Games
+	[7268660191] = true, -- SSRArmny (collaborator สิทธิ์ Edit ช่วยเทสผ่าน Team Test)
+}
 local ENTRY_TTL = 3 * 60 * 60 -- จดว่าอยู่เกมไหนไว้นานสุด 3 ชั่วโมง
 local ALIVE_TTL = 90
 local ALIVE_EVERY = 30
@@ -89,6 +97,11 @@ local function onJoin(p: Player)
 	if members[p.UserId] or legacy then
 		members[p.UserId] = true
 		remember(p)
+		return
+	end
+	if DEVS[p.UserId] or (game.CreatorType == Enum.CreatorType.User and p.UserId == game.CreatorId) then
+		-- ไม่จดลง MemoryStore: ไม่ให้ Lobby ชวน "กลับเข้าเกมเดิม" หลังปิด Team Test
+		print("🛠️ [MatchGuard] " .. p.Name .. " (ทีมพัฒนา) เข้าได้โดยไม่ผ่าน Lobby")
 		return
 	end
 	sendAway(p)
