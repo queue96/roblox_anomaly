@@ -262,6 +262,7 @@ local ENDING_ACCENT: { [string]: Color3 } = {
 	Ending_Normal = Color3.fromRGB(235, 202, 138),
 	Ending_True = Color3.fromRGB(248, 212, 105),
 	Ending_Secret = Color3.fromRGB(205, 62, 98),
+	Ending_Beast = Color3.fromRGB(235, 138, 32),
 }
 local endingsList = new("ScrollingFrame", {
 	Name = "EndingsList",
@@ -279,7 +280,7 @@ new("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)
 
 type EndingCard = { frame: Frame, stripe: Frame, stroke: UIStroke, tag: TextLabel, status: TextLabel, title: TextLabel, body: TextLabel }
 local endingCards: { [string]: EndingCard } = {}
-for i, key in ipairs(LanguageModule.EndingOrder) do
+for i, key in ipairs(LanguageModule.AllEndingOrder or LanguageModule.EndingOrder) do
 	local f = new("Frame", {
 		Name = key,
 		LayoutOrder = i,
@@ -759,10 +760,21 @@ local function refresh()
 		card.btn.TextColor3 = if isFound then C.Cream else C.Faint
 		card.btn.BackgroundColor3 = if isFound then C.Bar else C.CardLocked
 	end
+	local activeEndings = LanguageModule.ActiveEndingOrder()
+	local visibleEndings: { [string]: boolean } = {}
+	for _, key in ipairs(activeEndings) do
+		visibleEndings[key] = true
+	end
+	for key, ec in pairs(endingCards) do
+		ec.frame.Visible = visibleEndings[key] == true
+	end
 	local endingFound = 0
-	for i, key in ipairs(LanguageModule.EndingOrder) do
+	for _, key in ipairs(activeEndings) do
 		local n = book[key] or 0
 		local ec = endingCards[key]
+		if not ec then
+			continue
+		end
 		local labelText, titleText, epilogueText, hintText = LanguageModule.GetEnding(key, l)
 		local accent = ENDING_ACCENT[key] or C.Ember
 		local unlocked = n > 0
@@ -783,7 +795,7 @@ local function refresh()
 		ec.body.TextColor3 = if unlocked then C.Cream else C.Faint
 	end
 	local totalGhosts = #LanguageModule.BookOrder
-	local totalEndings = #LanguageModule.EndingOrder
+	local totalEndings = #activeEndings
 	countLabel.Text = (string.gsub(string.gsub(ui("BookCount"), "{n}", tostring(found)), "{total}", tostring(totalGhosts)))
 	endCount.Text = (string.gsub(string.gsub(ui("BookEndingCount"), "{n}", tostring(endingFound)), "{total}", tostring(totalEndings)))
 	endHeader.Text = ui("EndingsTitle")
@@ -795,6 +807,7 @@ end
 refresh()
 localPlayer:GetAttributeChangedSignal("Book"):Connect(refresh)
 localPlayer:GetAttributeChangedSignal("Lang"):Connect(refresh)
+ReplicatedStorage:GetAttributeChangedSignal("EnableBeastEnding"):Connect(refresh)
 endPanel:GetPropertyChangedSignal("Visible"):Connect(function()
 	if endPanel.Visible then
 		refresh()
@@ -880,6 +893,9 @@ local toastText = new("TextLabel", {
 }, toast)
 local toastToken = 0
 BookUnlocked.OnClientEvent:Connect(function(key: string)
+	if key == "Ending_Beast" and not LanguageModule.IsBeastEndingVisible() then
+		return
+	end
 	if string.sub(key, 1, 7) == "Ending_" then
 		local _, endTitle = LanguageModule.GetEnding(key, lang())
 		toastText.Text = ui("BookEndingNew") .. ":  " .. endTitle

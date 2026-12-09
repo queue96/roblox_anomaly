@@ -452,6 +452,7 @@ local function start()
 	button(g, "🛺 ตุ๊กตุ๊ก", "tuktuk")
 	button(g, "🚶 คนเดินถือแกลลอน", "walker")
 	button(g, "🚲 จักรยานยางแบน", "bicycle")
+	button(g, "🎸 อาจารย์ดำกีต้าผี", "ajarndam")
 	g = section("customer", "ลูกค้าคันถัดไปเป็นผี", "เลือกผีแล้วลูกค้าจะมาทันที")
 	local HIDDEN_ANOMALIES = {
 		Anomaly_NoUmbrella = true,

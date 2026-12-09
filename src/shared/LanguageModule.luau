@@ -73,6 +73,14 @@ LanguageModule.Dialogues = {
 		th = "เติมน้ำมันสีแดงๆ นั่นให้หน่อย... หอมดีจัง...",
 		en = "Fill me up with that red stuff... it smells so good...", es = "Lléname con esa cosa roja... huele tan bien...", pt = "Me enche com esse negócio vermelho... o cheiro é tão bom...", id = "Isi aku dengan cairan merah itu... baunya enak sekali...",
 	},
+	Anomaly_Shadow = {
+		th = "เติมให้หน่อย... ไฟร้านนี้สว่างจังเลยนะ...",
+		en = "Fill it up... your shop lights are so bright tonight...", es = "Llénalo... las luces de tu tienda brillan demasiado esta noche...", pt = "Enche aí... as luzes da sua loja tão tão fortes hoje...", id = "Isi penuh... lampu tokomu terang sekali malam ini...",
+	},
+	Anomaly_Relatives = {
+		th = "เติมให้หน่อยนะ... ข้างหลังเขารออยู่ เดี๋ยวจะกลับพร้อมกัน...",
+		en = "Fill it up, please... they're waiting right behind me so we can head back together...", es = "Llénalo, por favor... me esperan justo detrás para volver juntos...", pt = "Enche, por favor... eles tão esperando logo atrás pra gente voltar junto...", id = "Isi ya... mereka menunggu tepat di belakangku supaya bisa pulang bersama...",
+	},
 
 	-- ---------------- บทสนทนาลูกค้า (Phase 4+) ใส่ {amount} = จำนวนเงิน
 	-- ทักทาย (ผีที่ปลอมตัวมาก็ใช้คำทักของคนที่มันปลอม)
@@ -229,6 +237,7 @@ LanguageModule.Dialogues = {
 -- ชื่อลูกค้า (แสดงบนหัวกล่องคำพูด จะได้จำกันได้ ผีก็ปลอมใช้ชื่อเดียวกัน)
 LanguageModule.Names = {
 	Name_Sommai = { th = "ลุงสมหมาย", en = "Uncle Sommai", es = "Tío Sommai", pt = "Tio Sommai", id = "Paman Sommai" },
+	Name_AjarnDam = { th = "อาจารย์ดำกีต้าผี", en = "Ajarn Dam", es = "Maestro Dam", pt = "Mestre Dam", id = "Guru Dam" },
 	Name_Chaem = { th = "ป้าแช่ม", en = "Auntie Chaem", es = "Tía Chaem", pt = "Tia Chaem", id = "Bibi Chaem" },
 	Name_Ton = { th = "น้องต้น", en = "Ton", es = "Ton", pt = "Ton", id = "Ton" },
 	Name_Boonmee = { th = "พี่บุญมี", en = "Boonmee", es = "Boonmee", pt = "Boonmee", id = "Boonmee" },
@@ -260,6 +269,7 @@ LanguageModule.UI = {
 	Incense = { th = "ธูปศาลพระภูมิ", en = "Shrine Incense", es = "Incienso del Santuario", pt = "Incenso do Santuário", id = "Dupa Rumah Arwah" },
 	Win = { th = "เก็บเงินครบโควตาแล้ว! ปิดร้านกลับบ้านได้ รอดไปอีกคืน", en = "Quota reached! You survived the night.", es = "¡Meta alcanzada! Sobreviviste a la noche.", pt = "Meta batida! Você sobreviveu à noite.", id = "Target tercapai! Kamu selamat malam ini." },
 	Lose = { th = "ธูปดับหมดแล้ว... ศาลพระภูมิคุ้มครองไม่ไหวอีกต่อไป", en = "All the incense is out... the shrine can no longer protect you.", es = "Todo el incienso se apagó... la casa de los espíritus ya no puede protegerte.", pt = "Todo o incenso apagou... a casa dos espíritos não consegue mais te proteger.", id = "Semua dupa sudah padam... rumah arwah tak sanggup melindungimu lagi." },
+	LoseBeast = { th = "เงาในพงไพรได้ตัวคุณไปแล้ว... ไม่มีใครกลับมาที่เพิงอีกเลย", en = "Something in the tall grass took you... no one ever returned to the shack.", es = "Algo en la hierba alta se te llevó... nadie volvió jamás al puesto.", pt = "Algo no capim alto levou você... ninguém jamais voltou ao posto.", id = "Sesuatu di rerumputan tinggi telah membawamu... tak seorang pun pernah kembali ke gubuk." },
 	Jumpscare = { th = "คุณเติมน้ำมันให้ผี!", en = "You fueled a ghost!", es = "¡Le cargaste gasolina a un fantasma!", pt = "Você abasteceu um fantasma!", id = "Kamu mengisi bensin untuk hantu!" },
 	JumpscareChased = { th = "อย่าตามผีไป!", en = "Never follow a ghost!", es = "¡Nunca sigas a un fantasma!", pt = "Nunca siga um fantasma!", id = "Jangan pernah mengikuti hantu!" },
 	NewNight = { th = "คืนใหม่เริ่มแล้ว... ระวังลูกค้าแปลกๆ", en = "A new night begins... beware of strange customers.", es = "Empieza una nueva noche... cuidado con los clientes raros.", pt = "Uma nova noite começa... cuidado com clientes estranhos.", id = "Malam baru dimulai... waspadai pembeli yang aneh." },
@@ -623,6 +633,7 @@ LanguageModule.UI = {
 	Big_Fail_Move = { th = "คุณขยับ... มันเห็นคุณแล้ว", en = "You moved... it saw you.", es = "Te moviste... te vio.", pt = "Você se mexeu... ele te viu.", id = "Kamu bergerak... dia melihatmu." },
 	Big_Fail_Crouch = { th = "คุณไม่ได้นั่งยอง... มันเห็นคุณแล้ว", en = "You weren't crouching... it saw you.", es = "No estabas agachado... te vio.", pt = "Você não estava agachado... ele te viu.", id = "Kamu tidak jongkok... dia melihatmu." },
 	Big_Fail_Flashlight = { th = "ไฟฉายของคุณยังเปิดอยู่... มันเห็นคุณแล้ว", en = "Your flashlight was on... it saw you.", es = "Tu linterna estaba encendida... te vio.", pt = "Sua lanterna estava ligada... ele te viu.", id = "Sentermu menyala... dia melihatmu." },
+	Big_Fail_Outside = { th = "คุณเข้าร้านไม่ทัน... หมดสติอยู่นอกร้าน", en = "You didn't make it inside in time... you blacked out outside.", es = "No llegaste a entrar a tiempo... perdiste el conocimiento afuera.", pt = "Você não entrou a tempo... desmaiou do lado de fora.", id = "Kamu tak sempat masuk tepat waktu... kamu pingsan di luar." },
 
 	-- ป้ายกฎการเฝ้าร้านข้างฝาในเพิง (แทนกระจกเงา ผู้ใช้ 2026-11-15: MapBuilder.SwapMirrorForRules + client/ShopRulesSign)
 	-- ทุกข้อบอกใบ้กลไกจริงในเกม (ห้ามใส่กฎที่เกมไม่มี ผู้เล่นจะทำตามแล้วงง)
@@ -718,6 +729,8 @@ LanguageModule.BookOrder = {
 	"Anomaly_ShoulderChild",
 	"Anomaly_ShroudPickup",
 	"Anomaly_BackFeet",
+	"Anomaly_Shadow",
+	"Anomaly_Relatives",
 	-- "Anomaly_NoUmbrella" ตัดระบบฝนตกแล้ว (2026-11-16)
 }
 LanguageModule.Book = {
@@ -805,6 +818,14 @@ LanguageModule.Book = {
 		th = { "ผีเท้ากลับหลัง", "คนเดินมาซื้อน้ำมันดูเหมือนชาวบ้านทั่วไป แต่พอพนมมือแล้วก้มดูเท้า ปลายเท้าสองข้างชี้ไปข้างหลัง" },
 		en = { "Backward Feet", "The walk-in customer looks like any villager. Pray and look down: both feet point backwards." }, es = { "Pies al Revés", "El cliente que llega a pie parece cualquier aldeano. Reza y mira hacia abajo: los dos pies apuntan hacia atrás." }, pt = { "Pés ao Contrário", "O cliente que chega a pé parece um morador qualquer. Reze e olhe para baixo: os dois pés apontam para trás." }, id = { "Kaki Terbalik", "Pembeli yang datang jalan kaki terlihat seperti warga biasa. Berdoalah dan lihat ke bawah: kedua kakinya menghadap ke belakang." },
 	},
+	Anomaly_Shadow = {
+		th = { "คนเงาดำ", "มองตาเปล่าเป็นลูกค้าธรรมดา แต่พอพนมมือ ร่างทั้งตัวกลายเป็นเงาดำสนิท เหลือเพียงดวงตาสีขาวอมฟ้าสองดวงจ้องมา" },
+		en = { "The Pitch-Black Silhouette", "Looks like an ordinary customer at first, but prayer turns their entire body pitch-black, leaving only two pale glowing eyes staring straight at you." }, es = { "Figura de Sombra", "Parece un cliente común, pero al rezar todo su cuerpo se vuelve negro azabache, dejando solo dos ojos pálidos y brillantes mirándote fijamente." }, pt = { "Vulto Negro", "Parece um cliente comum, mas ao rezar o corpo inteiro fica totalmente negro, sobrando apenas dois olhos claros brilhantes te encarando." }, id = { "Sosok Bayangan Hitam", "Terlihat seperti pembeli biasa, tapi saat berdoa seluruh tubuhnya berubah hitam pekat, menyisakan hanya dua mata pucat menyala yang menatapmu." },
+	},
+	Anomaly_Relatives = {
+		th = { "ญาติมารับ", "ลูกค้าดูเหมือนมาคนเดียว แต่พอพนมมือจะเห็นคนชุดขาวผิวซีดหลายคนยืนเรียงนิ่งอยู่ด้านหลัง จ้องมาที่ร้านเหมือนมารอรับกลับไป" },
+		en = { "Waiting Relatives", "The customer seems alone, but praying reveals pale figures in white standing motionless in a row right behind them, staring at the shop as if waiting to take them home." }, es = { "Familiares Esperando", "El cliente parece estar solo, pero al rezar aparecen figuras pálidas vestidas de blanco inmóviles en fila detrás de él, mirando hacia la tienda como si vinieran a llevárselo." }, pt = { "Parentes à Espera", "O cliente parece estar sozinho, mas ao rezar surgem figuras pálidas de branco paradas em fila logo atrás dele, encarando a loja como se viessem buscá-lo." }, id = { "Kerabat Penjemput", "Pembelinya tampak sendirian, tapi saat berdoa terlihat sosok-sosok pucat berpakaian putih berdiri kaku berbaris di belakangnya, menatap toko seolah datang menjemput." },
+	},
 	Anomaly_NoUmbrella = {
 		th = { "คนตัวแห้งกลางฝน", "เดินฝ่าฝนหนักมาโดยไม่กางร่ม แต่ตัวแห้งสนิท" },
 		en = { "Dry in the Rain", "Walks in through the downpour without an umbrella, yet completely dry." }, es = { "Seco Bajo la Lluvia", "Llega caminando bajo el aguacero sin paraguas, pero completamente seco." }, pt = { "Seco na Chuva", "Chega a pé no meio do temporal sem guarda-chuva, mas completamente seco." }, id = { "Kering di Tengah Hujan", "Berjalan menembus hujan deras tanpa payung, tapi tubuhnya kering sama sekali." },
@@ -821,13 +842,43 @@ function LanguageModule.GetBook(key: string, localeId: string?): (string, string
 	return t[1], t[2]
 end
 
--- ฉากจบทั้ง 4 แบบ (ชื่อ, คำบรรยายท้ายคัทซีน, คำใบ้ก่อนปลดล็อก)
-LanguageModule.EndingOrder = {
+-- สวิตช์ตัวเดียวสำหรับเปิด/ซ่อนฉากจบที่ 5 (ปิดไว้จนกว่าผีใหญ่ตัวที่ 3 จะเข้า BigEvents.Kinds ในเกมจริง)
+-- ใน Studio เปิดดูชั่วคราวได้ด้วย ReplicatedStorage:SetAttribute("EnableBeastEnding", true)
+LanguageModule.BeastEndingEnabled = false
+
+LanguageModule.AllEndingOrder = {
+	"Ending_Bad",
+	"Ending_Normal",
+	"Ending_True",
+	"Ending_Secret",
+	"Ending_Beast",
+}
+
+local BASE_ENDING_ORDER = {
 	"Ending_Bad",
 	"Ending_Normal",
 	"Ending_True",
 	"Ending_Secret",
 }
+
+-- ฉากจบที่เปิดให้ผู้เล่นเก็บในเกมจริงตอนนี้ (4 แบบเมื่อ BeastEndingEnabled = false, 5 แบบเมื่อ true)
+LanguageModule.EndingOrder = if LanguageModule.BeastEndingEnabled then LanguageModule.AllEndingOrder else BASE_ENDING_ORDER
+
+function LanguageModule.IsBeastEndingVisible(): boolean
+	if LanguageModule.BeastEndingEnabled then
+		return true
+	end
+	local rs = game:GetService("RunService")
+	local rep = game:GetService("ReplicatedStorage")
+	return rs:IsStudio() and rep:GetAttribute("EnableBeastEnding") == true
+end
+
+function LanguageModule.ActiveEndingOrder(): { string }
+	if LanguageModule.IsBeastEndingVisible() then
+		return LanguageModule.AllEndingOrder
+	end
+	return BASE_ENDING_ORDER
+end
 
 LanguageModule.Endings = {
 	Ending_Bad = {
@@ -942,12 +993,50 @@ LanguageModule.Endings = {
 			"Apa yang terjadi... jika kamu membiarkan rumah arwah kosong semalaman?",
 		},
 	},
+	Ending_Beast = {
+		label = "LOST ENDING",
+		th = {
+			"เสียงเรียกจากพงไพร",
+			"แสงไฟในเพิงยังคงเปิดสว่างอยู่... จนกระทั่งเงาใหญ่พุ่งทะลุแผงเข้ามาในความมืด\nเช้าวันต่อมา พี่ชายกลับมาถึงปั๊ม พบเพียงแผงสังกะสีที่มีรอยข่วนเปิดค้าง รองเท้าแตะข้างเดียว ไฟฉายที่ยังเปิดอยู่ในพงหญ้า และรอยเท้าขนาดใหญ่ที่ลากหายเข้าไปในป่า\nคืนถัดมา... มีเสียงเรียกชื่อพี่ชายจากริมทุ่ง\nเป็นเสียงที่เขาคุ้นเคยดี... เสียงของคุณเอง",
+			"จะเกิดอะไรขึ้น... ถ้าปล่อยให้ร้านเปิดไฟสว่างและไม่ปิดแผง ตอนมีเสียงเรียกชื่อคุณจากในทุ่ง?",
+		},
+		en = {
+			"The Voice in the Grass",
+			"The shack lights stayed on... until a massive shadow lunged through the front into the dark.\nThe next morning, your brother returns to the pump to find the scratched shutter left open, a single sandal on the ground, a flashlight still lit in the tall grass, and heavy paw prints trailing deep into the woods.\nThe following night... a voice calls your brother's name from the edge of the field.\nA voice he knows all too well... your own.",
+			"What happens... if you leave the lights on and the shutter open when a voice calls your name from the field?",
+		},
+		es = {
+			"La Voz en la Hierba",
+			"Las luces del puesto siguieron encendidas... hasta que una enorme sombra irrumpió en la oscuridad.\nA la mañana siguiente, tu hermano regresa y solo halla la cortina arañada y abierta, una sola sandalia en el suelo, una linterna aún encendida entre la hierba y grandes huellas internándose en el bosque.\nA la noche siguiente... una voz llama a tu hermano por su nombre desde el borde del campo.\nUna voz que él conoce demasiado bien... la tuya.",
+			"¿Qué pasará... si dejas las luces encendidas y la cortina abierta cuando una voz te llama por tu nombre desde el campo?",
+		},
+		pt = {
+			"A Voz no Capim",
+			"As luzes do posto continuaram acesas... até que uma sombra enorme avançou pelo escuro.\nNa manhã seguinte, seu irmão volta e encontra apenas o portão arranhado e aberto, um único chinelo no chão, uma lanterna ainda acesa no capim alto e grandes pegadas sumindo mata adentro.\nNa noite seguinte... uma voz chama o nome do seu irmão da beira do campo.\nUma voz que ele conhece muito bem... a sua própria voz.",
+			"O que acontece... se você deixar as luzes acesas e o portão aberto quando uma voz chama seu nome lá do campo?",
+		},
+		id = {
+			"Suara dari Semak",
+			"Lampu gubuk tetap menyala... hingga bayangan besar menerjang masuk ke dalam gelap.\nKeesokan paginya, kakakmu kembali ke pom dan hanya menemukan pintu seng penuh cakaran yang terbuka, sebelah sandal di tanah, senter yang masih menyala di rerumputan, dan jejak kaki besar yang menghilang ke dalam hutan.\nMalam berikutnya... terdengar suara memanggil nama kakakmu dari tepi sawah.\nSuara yang sangat dikenalnya... suaramu sendiri.",
+			"Apa yang terjadi... jika kamu membiarkan lampu menyala dan pintu seng terbuka saat ada suara memanggil namamu dari sawah?",
+		},
+	},
 }
 
--- คืน (ป้ายเช่น "SECRET ENDING", ชื่อฉากจบ, คำบรรยาย 3 บรรทัด, คำใบ้, ลำดับ 1..4, จำนวนทั้งหมด)
+-- คืน (ป้ายเช่น "SECRET ENDING", ชื่อฉากจบ, คำบรรยาย, คำใบ้, ลำดับ 1..total, จำนวนทั้งหมด)
 function LanguageModule.GetEnding(key: string, localeId: string?): (string, string, string, string, number, number)
-	local total = #LanguageModule.EndingOrder
-	local idx = table.find(LanguageModule.EndingOrder, key) or 0
+	local order = LanguageModule.ActiveEndingOrder()
+	local total = #order
+	local idx = table.find(order, key)
+	if not idx then
+		local fullIdx = table.find(LanguageModule.AllEndingOrder, key)
+		if fullIdx then
+			idx = fullIdx
+			total = math.max(total, fullIdx)
+		else
+			idx = 0
+		end
+	end
 	local entry = LanguageModule.Endings[key]
 	if not entry then
 		return "ENDING", key, "", "", idx, total
@@ -956,10 +1045,20 @@ function LanguageModule.GetEnding(key: string, localeId: string?): (string, stri
 	return entry.label, t[1], t[2], t[3], idx, total
 end
 
--- ข้อความ "ฉากจบ 1/4" (ตามภาษา)
+-- ข้อความ "ฉากจบ 1/4" หรือ "ฉากจบ 5/5" (ตามภาษา)
 function LanguageModule.FormatEndingNumber(key: string, localeId: string?): string
-	local idx = table.find(LanguageModule.EndingOrder, key) or 1
-	local total = #LanguageModule.EndingOrder
+	local order = LanguageModule.ActiveEndingOrder()
+	local total = #order
+	local idx = table.find(order, key)
+	if not idx then
+		local fullIdx = table.find(LanguageModule.AllEndingOrder, key)
+		if fullIdx then
+			idx = fullIdx
+			total = math.max(total, fullIdx)
+		else
+			idx = 1
+		end
+	end
 	local s = LanguageModule.GetUI("EndingNumber", localeId)
 	s = string.gsub(s, "{n}", tostring(idx))
 	s = string.gsub(s, "{total}", tostring(total))

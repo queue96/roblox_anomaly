@@ -1025,6 +1025,7 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 
 	-- ---------------------------------------------------------------- ตรวจกติกา (เหมือน runGiant)
 	local faults: { [Player]: string } = {}
+	local fainted: { [Player]: boolean } = {}
 	local team: string? = nil
 	local caught, checking, over = false, false, false
 	local checkFrom = 0
@@ -1038,11 +1039,16 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 					team = "Shutter"
 				end
 				if team then
-					for _, p in ipairs(h.activePlayers()) do
+					-- ผิดทั้งทีม (เปิดไฟ / ไม่ปิดแผง) = เสือเข้าร้าน ทุกคนในห้องโดนทั้งหมด (รวมคนที่สลบอยู่นอกร้าน)
+					for _, p in ipairs(Players:GetPlayers()) do
 						faults[p] = team
 					end
 					caught = true
 				else
+					-- ปิดแผง + ดับไฟทัน แต่มีคนอยู่นอกร้าน = คนนั้นสลบตามกฎผีใหญ่ ไม่ตาย ไม่จบเกม
+					if h.checkOutside then
+						h.checkOutside(ctx, fainted)
+					end
 					for _, p in ipairs(h.activePlayers()) do
 						local f = h.playerFault(p, plan.rules)
 						if f then
@@ -1736,43 +1742,56 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 		return go(Vector2.new(-46, -70), 6)
 	end
 
-	-- ---------------------------------------------------------------- จับได้: ตะปบ กดลงพื้น ลากออกไปนอนนอกร้าน แล้วปล่อย (ผู้ใช้ 2026-12-08)
-	--   0.0 เสือพุ่งมาหน้าแผง · ฝั่งคนโดน (client sm_catch): ตาพุ่งเข้าจอ -> หน้าเสือคำราม -> รอยเล็บกรีดจอ
-	--   0.9 คนโดนล้มคว่ำ (แบบ CoreLoop collapse) · 1.4 แผงปิดอยู่ = เสือกระชากแผงเปิดจริง (ctx.openShutter)
-	--   2.6 ลากลอดใต้แผงออกไปนอกร้านเป็นจังหวะกระตุก 3 ครั้ง (เสือถอยหลังลากไปพร้อมกัน) เพื่อนในร้านเห็นตัวถูกลากออกไป
-	--   5.0 ปล่อย คำรามแล้ววิ่งหายเข้านา · 6.5 คนโดนลุกขึ้นนอกร้าน เดินกลับเข้าร้านเองได้ (แผงเปิดค้าง)
-	--   บทลงโทษยังเหมือนผีใหญ่ทุกตัว (CoreLoop: ธูปดับ 1 ดอก) ไม่มีเลือด/บาดแผล
+	-- ---------------------------------------------------------------- จับได้ (เส้นทางตาย: ฉากจบที่ 5 "เสียงเรียกจากพงไพร")
+	--   ไม่มีแบบตื่นขึ้นมาอีกแล้ว: ปิดแผง/ดับไฟไม่ทัน = เสือเข้าร้าน ตายทั้งห้อง ได้ฉากจบที่ 5 พร้อมกัน
+	--   1) ตะปบครั้งเดียว จอสะบัด แล้วเงียบกริบทันที (effect หูอื้อใน client/SamingFX)
+	--   2) ลากออกไปในทุ่ง กล้องต่ำติดพื้น เห็นไฟร้านไกลออกไปเรื่อยๆ
+	--   3) หญ้าสูงบังเฟรม เห็นแค่ตาเรืองแสงก้มลงมาใกล้กล้อง
+	--   4) ตัดดำ คำรามต่ำครั้งเดียว แล้วเงียบ -> ส่งต่อคัทซีนเช้า + การ์ดฉากจบที่ 5 (ไม่มีเลือด/แผล/กัดบนจอ)
 	local function catchAndDrag()
 		local victims: { any } = {}
-		for p in pairs(faults) do
+		for _, p in ipairs(Players:GetPlayers()) do
 			local c = p.Character
 			local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local hum = c and c:FindFirstChildOfClass("Humanoid")
-			if root and hum and hum.Health > 0 and not root.Anchored then
+			if root and hum and hum.Health > 0 then
 				table.insert(victims, { p = p, root = root, hum = hum, char = c })
 			end
 		end
 		rear = 0
 		lift = 0
 		local doorZ = doorPos.Z
-		-- ห่างแผงพอให้กล้องช็อตหน้าเสือของคนโดน (client sm_catch) อยู่หน้าแผงได้ ไม่ทะลุเข้าไปในร้าน
 		local front = Vector2.new(doorPos.X, doorZ - (1.9 + (SIZE - 1) * 1.5) - NOSE)
 		guardFront = doorZ - 0.15
-		for _, v in ipairs(victims) do
-			fx:FireClient(v.p, "sm_catch", doorPos)
+		-- แผงปิดอยู่ (เช่น ลืมดับไฟอย่างเดียว): เสือกระชากแผงเปิดค้างพร้อมทิ้งรอยข่วนไว้ให้เห็นตอนเช้า
+		if h.shutterClosed() and ctx.openShutter then
+			fx:FireAllClients("sm_rip", doorPos)
+			ctx.openShutter()
 		end
-		-- 0.0-0.6 เสือพุ่งมาจ่อหน้าแผง
+		if door then
+			batterShutter(door, doorPos.X)
+		end
+		-- 0.0-0.55 เสือพุ่งเข้าหน้าร้าน
 		local from = pos
 		local t0 = os.clock()
-		while os.clock() - t0 < 0.6 do
+		local hitFired = false
+		while os.clock() - t0 < 0.55 do
 			RunService.Heartbeat:Wait()
-			local k = math.min(1, (os.clock() - t0) / 0.6)
+			local el = os.clock() - t0
+			local k = math.min(1, el / 0.55)
 			pos = from:Lerp(front, k * k * (3 - 2 * k))
 			face = Vector2.new(0, 1)
 			put()
+			if not hitFired and el >= 0.38 then
+				hitFired = true
+				-- 1) ตะปบครั้งเดียว จอสะบัด แล้วเงียบกริบทันที
+				fx:FireAllClients("sm_lethal_hit", doorPos)
+			end
 		end
-		task.wait(0.3)
-		-- 0.9 ล้มคว่ำ (ของในมือเก็บ เดินไม่ได้ ตัวยึดอยู่กับที่)
+		if not hitFired then
+			fx:FireAllClients("sm_lethal_hit", doorPos)
+		end
+		-- ล้มลงพื้น (ทุกคนในห้อง)
 		local prayer = script.Parent:FindFirstChild("Prayer")
 		local floorParams = RaycastParams.new()
 		floorParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -1782,8 +1801,8 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 		end
 		floorParams.FilterDescendantsInstances = ignore
 		local function floorY(x: number, z: number, fromY: number): number
-			local hit = Workspace:Raycast(Vector3.new(x, fromY, z), Vector3.new(0, -14, 0), floorParams)
-			return if hit then hit.Position.Y else fromY - 3
+			local hit = Workspace:Raycast(Vector3.new(x, fromY, z), Vector3.new(0, -18, 0), floorParams)
+			return if hit then hit.Position.Y else h.groundAt(x, z)
 		end
 		for _, v in ipairs(victims) do
 			if prayer and prayer:IsA("ModuleScript") then
@@ -1792,7 +1811,6 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 				end)
 			end
 			v.hum:UnequipTools()
-			v.jp0, v.jh0 = v.hum.JumpPower, v.hum.JumpHeight -- คืนค่าเดิมของคนนั้นตอนลุก (เกมนี้ไม่ได้ใช้ค่า StarterPlayer ตรงๆ)
 			v.hum.WalkSpeed = 0
 			v.hum.JumpPower = 0
 			v.hum.JumpHeight = 0
@@ -1800,113 +1818,91 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 			v.root.Anchored = true
 			local p = v.root.Position
 			v.lie = function(x: number, z: number, y: number): CFrame
-				-- คว่ำหน้า หัวชี้ไปทางที่ถูกลาก (ออกหน้าร้าน -Z)
-				return CFrame.new(x, y + 0.6, z) * CFrame.lookAt(Vector3.zero, Vector3.new(0, 0, -1)) * CFrame.Angles(math.rad(-85), 0, 0)
+				-- คว่ำหน้า หัวชี้ไปทางที่ถูกลาก (ออกสู่ทุ่ง -Z)
+				return CFrame.new(x, y + 0.55, z) * CFrame.lookAt(Vector3.zero, Vector3.new(0, 0, -1)) * CFrame.Angles(math.rad(-85), 0, 0)
 			end
-			v.y0 = floorY(p.X, p.Z, p.Y + 1)
-			TweenService:Create(v.root, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = v.lie(p.X, p.Z, v.y0) }):Play()
+			v.y0 = floorY(p.X, p.Z, p.Y + 2)
+			TweenService:Create(v.root, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = v.lie(p.X, p.Z, v.y0) }):Play()
 		end
-		task.wait(0.5)
-		-- 1.4 แผงปิดอยู่: กระชากเปิด (ของจริง) แล้วลากลอดออกไป
-		local ripped = false
-		if not h.shutterClosed() then
-			ripped = false
-		elseif ctx.openShutter then
-			ripped = true
-			fx:FireAllClients("sm_rip", doorPos)
-			ctx.openShutter()
-		end
-		task.wait(if ripped then 1.2 else 0.6)
-		-- 2.6 ลากออก: ทางเดิน คนละแนวกันถ้าโดนหลายคน
+		-- ค้างจังหวะเงียบกริบหลังโดนตะปบก่อนเริ่มลากออกทุ่ง
+		task.wait(1.05)
+
+		-- 2) ลากออกไปในทุ่ง กล้องต่ำติดพื้น เห็นไฟร้านไกลออกไปเรื่อยๆ
+		local fieldTarget = Vector2.new(-14, -30)
 		for i, v in ipairs(victims) do
 			local s = Vector2.new(v.root.Position.X, v.root.Position.Z)
-			local lane = math.clamp(s.X, -11, 11) + (i - (#victims + 1) / 2) * 1.6
-			local w1 = Vector2.new(math.clamp(lane, -12, 12), doorZ + 1.2)
-			local w2 = Vector2.new(w1.X, doorZ - 4.0)
-			v.path = { s, w1, w2 }
-			v.ys = { v.y0, floorY(w1.X, w1.Y, v.y0 + 2), floorY(w2.X, w2.Y, v.y0 + 4) }
-			v.len1 = (w1 - s).Magnitude
-			v.len = v.len1 + (w2 - w1).Magnitude
-			fx:FireClient(v.p, "sm_drag", Vector3.new(w2.X, v.ys[3], w2.Y))
+			local spread = (i - (#victims + 1) / 2) * 1.8
+			local w1 = Vector2.new(math.clamp(doorPos.X + spread, -10, 10), doorZ + 0.8)
+			local w2 = Vector2.new(doorPos.X - 5 + spread, doorZ - 14)
+			local w3 = Vector2.new(fieldTarget.X + spread, fieldTarget.Y)
+			local pts = { s, w1, w2, w3 }
+			local ys = {
+				v.y0,
+				floorY(w1.X, w1.Y, v.y0 + 3),
+				floorY(w2.X, w2.Y, v.y0 + 6),
+				h.groundAt(w3.X, w3.Y),
+			}
+			local lens = { (w1 - s).Magnitude, (w2 - w1).Magnitude, (w3 - w2).Magnitude }
+			v.pts = pts
+			v.ys = ys
+			v.lens = lens
+			v.totalLen = lens[1] + lens[2] + lens[3]
+			fx:FireClient(v.p, "sm_lethal_drag", doorPos, Vector3.new(w3.X, ys[4], w3.Y))
 		end
-		local DRAG = 2.4
+		printing = true
+		lastPrint = pos
+		local DRAG = 4.4
+		local TUGS = 5
+		local tigerStart = pos
+		local tigerEnd = Vector2.new(fieldTarget.X - 1.5, fieldTarget.Y - 4.5)
 		local td = os.clock()
 		while os.clock() - td < DRAG do
 			RunService.Heartbeat:Wait()
 			local el = os.clock() - td
-			-- กระตุก 3 ครั้ง: เร็วช่วงแรกของแต่ละครั้งแล้วค้าง
-			local tug = math.min(2, math.floor(el / (DRAG / 3)))
-			local local01 = math.clamp((el - tug * (DRAG / 3)) / 0.32, 0, 1)
-			local u = (tug + (1 - (1 - local01) ^ 3)) / 3
+			local segDur = DRAG / TUGS
+			local tug = math.min(TUGS - 1, math.floor(el / segDur))
+			local local01 = math.clamp((el - tug * segDur) / (segDur * 0.62), 0, 1)
+			local u = (tug + (1 - (1 - local01) ^ 3)) / TUGS
 			for _, v in ipairs(victims) do
-				if v.root.Parent and v.path then
-					local d = u * v.len
-					local x, z, y
-					if d <= v.len1 or v.len1 <= 0 then
-						local k = if v.len1 > 0 then d / v.len1 else 1
-						local q = v.path[1]:Lerp(v.path[2], k)
-						x, z, y = q.X, q.Y, v.ys[1] + (v.ys[2] - v.ys[1]) * k
-					else
-						local k = (d - v.len1) / math.max(v.len - v.len1, 1e-3)
-						local q = v.path[2]:Lerp(v.path[3], k)
-						x, z, y = q.X, q.Y, v.ys[2] + (v.ys[3] - v.ys[2]) * k
+				if v.root.Parent and v.pts then
+					local rem = u * v.totalLen
+					local idx = 1
+					while idx < 3 and rem > v.lens[idx] do
+						rem -= v.lens[idx]
+						idx += 1
 					end
-					v.root.CFrame = v.lie(x, z, y)
+					local segLen = math.max(v.lens[idx], 1e-3)
+					local k = math.clamp(rem / segLen, 0, 1)
+					local q = v.pts[idx]:Lerp(v.pts[idx + 1], k)
+					local y = v.ys[idx] + (v.ys[idx + 1] - v.ys[idx]) * k
+					v.root.CFrame = v.lie(q.X, q.Y, y)
 				end
 			end
-			pos = Vector2.new(front.X, front.Y - 3.5 * u)
-			face = Vector2.new(0, 1)
+			pos = tigerStart:Lerp(tigerEnd, u)
+			face = (Vector2.new(doorPos.X, doorZ) - pos).Unit
+			stride += 0.14
 			put()
 		end
-		-- 5.0 ปล่อย: คำรามแล้ววิ่งหายเข้านา
-		fx:FireAllClients("sm_growl", Vector3.new(pos.X, 2.5, pos.Y), 1.4, 0.75)
-		task.spawn(function()
-			local a, b = pos, Vector2.new(pos.X - 14, pos.Y - 24)
-			local tr = os.clock()
-			while os.clock() - tr < 1.6 and group.Parent do
-				RunService.Heartbeat:Wait()
-				local k = (os.clock() - tr) / 1.6
-				local np = a:Lerp(b, k)
-				local d = np - pos
-				if d.Magnitude > 1e-3 then
-					face = d.Unit
-				end
-				pos = np
-				put()
-			end
-		end)
-		task.wait(1.5)
-		-- 6.5 ลุกขึ้นนอกร้าน หันหน้าเข้าร้าน
-		local StarterPlayer = game:GetService("StarterPlayer")
-		local RobuxShop = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RobuxShop")) :: any
-		for _, v in ipairs(victims) do
-			if v.root.Parent and v.root.Anchored then
-				local p = v.root.Position
-				local stand = Vector3.new(p.X, p.Y + 2.6, p.Z)
-				v.root.CFrame = CFrame.lookAt(stand, stand + Vector3.new(0, 0, 1))
-				v.root.Anchored = false
-				v.hum.WalkSpeed = RobuxShop.WalkSpeed(v.p)
-				v.hum.JumpPower = v.jp0 or StarterPlayer.CharacterJumpPower
-				v.hum.JumpHeight = v.jh0 or StarterPlayer.CharacterJumpHeight
-				v.hum.AutoRotate = true
-			end
-			fx:FireClient(v.p, "sm_wake")
-		end
+
+		-- 3) หญ้าสูงบังเฟรม เห็นแค่ตาเรืองแสงก้มลงมาใกล้กล้อง
+		fx:FireAllClients("sm_lethal_eyes", Vector3.new(fieldTarget.X, h.groundAt(fieldTarget.X, fieldTarget.Y), fieldTarget.Y))
+		task.wait(2.6)
+
+		-- 4) ตัดดำ คำรามต่ำครั้งเดียว แล้วเงียบ (ไม่มีฟื้น ส่งต่อไปคัทซีนเช้า + ฉากจบที่ 5)
+		fx:FireAllClients("sm_lethal_black")
+		task.wait(2.5)
 	end
 
 	local ok = act()
 	over = true
 	if not ok then
 		group:SetAttribute("Mode", "angry")
-		fx:FireAllClients("sm_caught", Vector3.new(pos.X, 2.8, pos.Y))
 		if speech then
 			speech:FireAllClients(nil)
 		end
 		catchAndDrag()
-		h.fade(group, 1, 1.5)
-		task.delay(1.6, function()
-			group:Destroy()
-		end)
+		group:Destroy()
+		return { ok = false, faults = faults, team = team, group = group, lethal = true, ending = "Ending_Beast" }
 	else
 		h.fade(group, 1, 1.5)
 		task.wait(1.6)

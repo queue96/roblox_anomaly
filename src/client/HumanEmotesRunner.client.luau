@@ -383,6 +383,21 @@ RunService.PreSimulation:Connect(function(dt)
 						end
 					end
 					release(st2, keep2)
+					-- คนเงาดำ (Anomaly_Shadow): ตาเรืองแสงขยับตามกระดูกหัวของร่างซ้อนทุกเฟรม
+					if dbl:GetAttribute("ShadowDouble") == true then
+						local hb2 = st2.bones["head"]
+						if hb2 then
+							local hcf = hb2.TransformedWorldCFrame
+							for _, ch in ipairs(dbl:GetChildren()) do
+								if ch:IsA("BasePart") then
+									local off = ch:GetAttribute("HeadBoneOffset")
+									if typeof(off) == "Vector3" then
+										ch.CFrame = hcf * CFrame.new(off)
+									end
+								end
+							end
+						end
+					end
 				end
 			end
 		end

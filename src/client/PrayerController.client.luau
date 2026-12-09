@@ -322,6 +322,57 @@ CollectionService:GetInstanceRemovedSignal(NORMAL_TAG):Connect(function(d)
 	end
 end)
 
+-- ไฟผีที่ต้องกระพริบ + ฟองเดือด 3D เฉพาะตอนตาทิพย์เปิด (เช่น น้ำมันเลือด tag "GhostFlickerLight" / "GhostBoilBubble")
+do
+	local RunService = game:GetService("RunService")
+	local flickerAcc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		flickerAcc += dt
+		if flickerAcc < 0.05 then
+			return
+		end
+		flickerAcc = 0
+		local list = CollectionService:GetTagged("GhostFlickerLight")
+		local bubbles = CollectionService:GetTagged("GhostBoilBubble")
+		if #list == 0 and #bubbles == 0 then
+			return
+		end
+		local t = os.clock()
+		for i, inst in ipairs(list) do
+			if inst:IsA("Light") and inWorld(inst) then
+				if sightOpen and not locked(inst) then
+					local base = tonumber(inst:GetAttribute("BaseBrightness")) or tonumber(inst:GetAttribute("VeilOrigBrightness")) or 1.2
+					inst.Enabled = true
+					-- จังหวะกระพริบหลอนไม่สม่ำเสมอ: ติดสลับวูบดับสั้นๆ
+					local w = math.sin(t * 11.5 + i * 2.1) * math.sin(t * 4.3 + i * 0.7)
+					local dip = if w < -0.42 then 0.10 elseif w < 0 then 0.50 else 0.92 + 0.30 * w
+					inst.Brightness = base * dip
+				else
+					inst.Brightness = 0
+					inst.Enabled = false
+				end
+			end
+		end
+		if sightOpen then
+			for _, b in ipairs(bubbles) do
+				if b:IsA("BasePart") and inWorld(b) and not locked(b) then
+					local baseCF = b:GetAttribute("BoilBaseCF")
+					local baseSz = tonumber(b:GetAttribute("BoilBaseSize")) or 0.16
+					local phase = tonumber(b:GetAttribute("BoilPhase")) or 0
+					if typeof(baseCF) == "CFrame" then
+						-- ฟองผุดขึ้นจากผิวน้ำมัน พองตัวแล้วแตกวนซ้ำ
+						local cycle = (t * 1.45 + phase) % 1
+						local lift = cycle * 0.34
+						local scale = if cycle < 0.78 then (0.55 + cycle * 0.85) else math.max(0.15, (1 - cycle) / 0.22)
+						b.Size = Vector3.one * (baseSz * scale)
+						b.CFrame = (baseCF :: CFrame) * CFrame.new(0, lift, 0)
+					end
+				end
+			end
+		end
+	end)
+end
+
 -- ---------------------------------------------------------------- จอโทนเย็นซีดตอนตาทิพย์เปิด
 local grade = Instance.new("ColorCorrectionEffect")
 grade.Name = "PrayerSight"

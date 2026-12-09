@@ -1349,6 +1349,420 @@ local function deafen(at: Vector3, dur: number)
 	end)
 end
 
+-- ---------------------------------------------------------------- 9b) เส้นทางตาย: ฉากจบที่ 5 "เสียงเรียกจากพงไพร" (ไม่มีเลือด/แผล/กัดบนจอ)
+--   1) sm_lethal_hit   : ตะปบครั้งเดียว จอสะบัด แล้วเงียบกริบทันที (ใช้ effect หูอื้อ EQ+Blur ตัดเสียงรอบข้าง)
+--   2) sm_lethal_drag  : กล้องต่ำติดพื้นถูกลากออกทุ่ง มองเห็นไฟร้านไกลออกไปเรื่อยๆ
+--   3) sm_lethal_eyes  : หญ้าสูงบังเฟรม เห็นแค่ตาเรืองแสงก้มลงมาใกล้กล้อง
+--   4) sm_lethal_black : ตัดดำสนิท คำรามต่ำครั้งเดียว แล้วเงียบกริบ (รอคัทซีนเช้าช่วงต่อ)
+local lethalDeafEQ: { EqualizerSoundEffect } = {}
+local lethalBlur: BlurEffect? = nil
+local lethalDoorPos = Vector3.new(0, 6, 8)
+local lethalTugAt = 0
+local lethalSeq = 0
+local lethalHiddenGuis: { ScreenGui } = {}
+
+local LETHAL_KEEP_GUI: { [string]: boolean } = {
+	SamingCatch = true,
+	Cutscene = true,
+	DeathScreen = true,
+	BadEndingEpilogue = true,
+	RuralLoadingScreen = true,
+}
+
+local function setLocalBodyHidden(hide: boolean)
+	local char = Players.LocalPlayer and Players.LocalPlayer.Character
+	if not char then
+		return
+	end
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = if hide then 1 else 0
+		end
+	end
+end
+
+local function setLethalHudHidden(hide: boolean)
+	if hide then
+		local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if not pg then
+			return
+		end
+		-- ซ่อนทุก ScreenGui ระหว่างฉากโดนลาก (รวม TouchGui จอยมือถือ / QuickChat / ปุ่มสมุด / HUD)
+		for _, g in ipairs(pg:GetChildren()) do
+			if g:IsA("ScreenGui") and g.Enabled and not LETHAL_KEEP_GUI[g.Name] then
+				g.Enabled = false
+				table.insert(lethalHiddenGuis, g)
+			end
+		end
+	else
+		for _, g in ipairs(lethalHiddenGuis) do
+			if g.Parent then
+				g.Enabled = true
+			end
+		end
+		table.clear(lethalHiddenGuis)
+	end
+end
+
+local function clearLethalAudio()
+	for _, e in ipairs(lethalDeafEQ) do
+		if e.Parent then
+			e:Destroy()
+		end
+	end
+	table.clear(lethalDeafEQ)
+	if lethalBlur then
+		lethalBlur:Destroy()
+		lethalBlur = nil
+	end
+end
+
+local function lethalCleanup(restoreCam: boolean?)
+	lethalSeq += 1
+	pcall(function()
+		RunService:UnbindFromRenderStep("SamingCatchCam")
+	end)
+	catchMode = nil
+	clearLethalAudio()
+	setLocalBodyHidden(false)
+	setLethalHudHidden(false)
+	if heartLoop then
+		heartLoop:Destroy()
+		heartLoop = nil
+	end
+	if catchGui then
+		catchGui:Destroy()
+		catchGui = nil
+	end
+	if restoreCam then
+		local cam = Workspace.CurrentCamera
+		local char = Players.LocalPlayer and Players.LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if cam then
+			cam.CameraType = Enum.CameraType.Custom
+			if hum then
+				cam.CameraSubject = hum
+			end
+		end
+	end
+end
+
+_G.ClearSamingCatch = function()
+	lethalCleanup(false)
+end
+
+local function lethalHit(doorPos: Vector3)
+	if catchGui then
+		lethalCleanup(false)
+	end
+	endedAngry = true
+	stopBeds()
+	lethalDoorPos = doorPos
+	lethalSeq += 1
+	local my = lethalSeq
+
+	local lp = Players.LocalPlayer
+	local pg = lp and lp:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SamingCatch"
+	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 58 -- ต่ำกว่า Cutscene (60) เพื่อให้คัทซีนเช้าทับต่อได้เนียนไม่กะพริบ
+	gui.Parent = pg
+	catchGui = gui
+	catchMode = "lethal_hit"
+	catchT0 = os.clock()
+	setLocalBodyHidden(true)
+	setLethalHudHidden(true)
+
+	-- เงียบกริบทันที (ใช้ effect หูอื้อแบบ deafen: ตัดเสียงเกมทั้งหมดจนอู้อี้เงียบ + เบลอจอ)
+	for _, root in ipairs({ Workspace, SoundService } :: { Instance }) do
+		for _, s in ipairs(root:GetDescendants()) do
+			if s:IsA("Sound") and s.IsPlaying and not s:FindFirstChild("SamingDeaf") then
+				local e = Instance.new("EqualizerSoundEffect")
+				e.Name = "SamingDeaf"
+				e.LowGain, e.MidGain, e.HighGain = -18, -42, -60
+				e.Priority = 12
+				e.Parent = s
+				table.insert(lethalDeafEQ, e)
+			end
+		end
+	end
+	local blur = Instance.new("BlurEffect")
+	blur.Name = "SamingLethalBlur"
+	blur.Size = 0
+	blur.Parent = game:GetService("Lighting")
+	lethalBlur = blur
+	TweenService:Create(blur, TweenInfo.new(0.12), { Size = 16 }):Play()
+
+	-- เสียงตะปบครั้งเดียว + จอสะบัดแรง แล้วเงียบกริบทันที
+	sfx(ID.scrape, SoundService, { volume = 1.9, speed = 1.45, from = 3.2, dur = 0.28 })
+	ShopFX.Shake(Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero, 2.4, 0.45, 1, 12)
+	fovPunch(13)
+	flicker({ 0.25, 0.08, 0.35 })
+
+	local black = uiFrame(gui, "Black", Color3.new(0, 0, 0), 0.72)
+	black.Size = UDim2.fromScale(1, 1)
+	black.ZIndex = 10
+	-- รอยตะปบครั้งเดียว (สีดำเทา ไม่มีสีแดง) ตวัดผ่านหน้าจอแล้วจางหาย
+	local slash = uiFrame(gui, "Swipe", Color3.fromRGB(10, 9, 8), 0.08)
+	slash.AnchorPoint = Vector2.new(0.5, 0.5)
+	slash.Position = UDim2.fromScale(0.52, 0.5)
+	slash.Size = UDim2.fromScale(0.06, 0)
+	slash.Rotation = 31
+	slash.ZIndex = 12
+	Instance.new("UICorner", slash).CornerRadius = UDim.new(1, 0)
+	TweenService:Create(slash, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(0.09, 1.35) }):Play()
+	task.delay(0.16, function()
+		if lethalSeq == my and slash.Parent then
+			TweenService:Create(slash, TweenInfo.new(0.45, Enum.EasingStyle.Sine), { BackgroundTransparency = 1 }):Play()
+		end
+	end)
+	-- ขอบมืดลงนิดหน่อยตอนล้มลงพื้น
+	TweenService:Create(black, TweenInfo.new(0.45), { BackgroundTransparency = 0.42 }):Play()
+
+	-- กล้องเส้นทางตาย: hit สะบัด -> drag ติดพื้นมองย้อนไฟร้านที่ไกลออกไป -> eyes หญ้าสูง + ตาก้มลง
+	RunService:BindToRenderStep("SamingCatchCam", Enum.RenderPriority.Camera.Value + 2, function()
+		local cam = Workspace.CurrentCamera
+		local char = lp.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not (cam and root) then
+			return
+		end
+		setLocalBodyHidden(true)
+		cam.CameraType = Enum.CameraType.Scriptable
+		local p = root.Position
+		local t = os.clock() - catchT0
+		if catchMode == "lethal_hit" then
+			local k = math.clamp(t / 0.35, 0, 1)
+			local roll = math.rad(28 * (1 - k * 0.45)) * math.sin(math.min(1, t / 0.14) * math.pi * 0.5)
+			local eye = Vector3.new(p.X, p.Y + 0.75, p.Z)
+			local look = Vector3.new(lethalDoorPos.X, lethalDoorPos.Y + 2.0, lethalDoorPos.Z + 2.0)
+			cam.CFrame = CFrame.lookAt(eye, look) * CFrame.Angles(0, 0, roll)
+		elseif catchMode == "lethal_drag" then
+			-- กล้องต่ำติดพื้น มองย้อนกลับไปที่ไฟเพิงซึ่งไกลออกไปเรื่อยๆ
+			local tugEl = os.clock() - lethalTugAt
+			local jolt = math.exp(-tugEl * 7) * 0.14
+			local eye = Vector3.new(p.X + math.sin(t * 2.1) * 0.05, p.Y + 0.72 + jolt, p.Z)
+			local shopAim = Vector3.new(lethalDoorPos.X, lethalDoorPos.Y + 2.4, lethalDoorPos.Z + 2.5)
+			local roll = math.rad(math.sin(t * 1.4) * 5 + math.exp(-tugEl * 6) * 7)
+			cam.CFrame = CFrame.lookAt(eye, shopAim) * CFrame.Angles(0, 0, roll)
+		elseif catchMode == "lethal_eyes" or catchMode == "lethal_black" then
+			-- นอนติดพื้นในพงหญ้า มองเงยขึ้นไปในความมืด
+			local eye = Vector3.new(p.X, p.Y + 0.65, p.Z)
+			local sway = Vector3.new(math.sin(t * 0.9) * 0.04, 0, math.cos(t * 0.7) * 0.04)
+			cam.CFrame = CFrame.lookAt(eye + sway, eye + Vector3.new(0.2, 2.2, 2.5))
+		end
+	end)
+end
+
+local function lethalDrag(doorPos: Vector3)
+	if not catchGui then
+		return
+	end
+	lethalDoorPos = doorPos
+	catchMode = "lethal_drag"
+	local my = lethalSeq
+	local black = catchGui:FindFirstChild("Black")
+	if black and black:IsA("Frame") then
+		TweenService:Create(black, TweenInfo.new(0.6), { BackgroundTransparency = 0.62 }):Play()
+	end
+	if lethalBlur then
+		-- คลายเบลอลงเพื่อให้เห็นแสงไฟหน้าร้านไกลออกไปเรื่อยๆ ชัดขึ้น
+		TweenService:Create(lethalBlur, TweenInfo.new(1.0, Enum.EasingStyle.Sine), { Size = 3 }):Play()
+	end
+	-- จังหวะกระตุกลาก 5 ครั้งตลอด 4.4 วิ (เสียงขูดดินอู้อี้เบาๆ + จอกระตุก)
+	local TUGS = 5
+	local segDur = 4.4 / TUGS
+	for i = 0, TUGS - 1 do
+		task.delay(i * segDur, function()
+			if lethalSeq == my and catchMode == "lethal_drag" then
+				lethalTugAt = os.clock()
+				sfx(ID.scrape, SoundService, { volume = 0.65, speed = 0.72 + 0.05 * i, from = 1.4 + i * 0.4, dur = 0.38, low = 4, high = -24 })
+				ShopFX.Shake(Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero, 0.55, 0.22, 1, 10)
+			end
+		end)
+	end
+end
+
+local function lethalEyes()
+	local gui = catchGui
+	if not gui then
+		return
+	end
+	catchMode = "lethal_eyes"
+	local my = lethalSeq
+	local black = gui:FindFirstChild("Black")
+	if black and black:IsA("Frame") then
+		TweenService:Create(black, TweenInfo.new(0.55), { BackgroundTransparency = 0.24 }):Play()
+	end
+	if lethalBlur then
+		TweenService:Create(lethalBlur, TweenInfo.new(0.5), { Size = 6 }):Play()
+	end
+
+	-- หญ้าสูงเรียวคมบังขอบเฟรมรอบด้าน (เงาใบหญ้าสีมืดสลัว พัดไหวช้าๆ)
+	local grass = Instance.new("Frame")
+	grass.Name = "TallGrass"
+	grass.Size = UDim2.fromScale(1, 1)
+	grass.BackgroundTransparency = 1
+	grass.ZIndex = 12
+	grass.Parent = gui
+	local BLADES = {
+		{ 0.02, 1.06, 0.022, 0.92, 9 },
+		{ 0.05, 1.06, 0.015, 0.78, 17 },
+		{ 0.08, 1.06, 0.018, 0.86, 12 },
+		{ 0.11, 1.06, 0.012, 0.68, 22 },
+		{ 0.15, 1.06, 0.016, 0.74, 8 },
+		{ 0.19, 1.06, 0.011, 0.56, -11 },
+		{ 0.24, 1.07, 0.013, 0.48, 14 },
+		{ 0.30, 1.08, 0.010, 0.36, -9 },
+		{ 0.37, 1.08, 0.009, 0.28, 12 },
+		{ 0.46, 1.09, 0.010, 0.24, -7 },
+		{ 0.55, 1.09, 0.009, 0.26, 9 },
+		{ 0.63, 1.08, 0.011, 0.34, -13 },
+		{ 0.70, 1.07, 0.013, 0.46, 11 },
+		{ 0.76, 1.06, 0.014, 0.58, -14 },
+		{ 0.81, 1.06, 0.016, 0.70, -9 },
+		{ 0.85, 1.06, 0.012, 0.64, -21 },
+		{ 0.89, 1.06, 0.018, 0.84, -12 },
+		{ 0.93, 1.06, 0.015, 0.78, -18 },
+		{ 0.97, 1.06, 0.022, 0.94, -8 },
+		-- ใบหญ้าเรียวห้อยลงจากขอบบนซ้าย-ขวา บีบสายตาไปที่คู่ตาในความมืด
+		{ 0.04, -0.06, 0.018, 0.52, 166 },
+		{ 0.10, -0.06, 0.013, 0.42, 155 },
+		{ 0.17, -0.06, 0.010, 0.32, 148 },
+		{ 0.83, -0.06, 0.010, 0.34, -150 },
+		{ 0.90, -0.06, 0.013, 0.44, -158 },
+		{ 0.96, -0.06, 0.018, 0.54, -166 },
+	}
+	for i, b in ipairs(BLADES) do
+		local blade = uiFrame(grass, "Blade" .. i, Color3.fromRGB(5, 8, 6), 1)
+		blade.AnchorPoint = Vector2.new(0.5, 1)
+		blade.Position = UDim2.fromScale(b[1], b[2])
+		blade.Size = UDim2.fromScale(b[3], b[4])
+		blade.Rotation = b[5]
+		blade.ZIndex = 12
+		Instance.new("UICorner", blade).CornerRadius = UDim.new(1, 0)
+		local gr = Instance.new("UIGradient")
+		gr.Rotation = 90
+		gr.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.85),
+			NumberSequenceKeypoint.new(0.22, 0.15),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		gr.Parent = blade
+		TweenService:Create(blade, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.04 }):Play()
+		TweenService:Create(
+			blade,
+			TweenInfo.new(2.2 + (i % 3) * 0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{ Rotation = b[5] + (if i % 2 == 0 then 2.5 else -2.5) }
+		):Play()
+	end
+
+	-- ตาเรืองแสงสีเหลืองอำพันพร้อมม่านตาแนวตั้งแบบเสือ ก้มลงมาใกล้กล้องช้าๆ ในความเงียบ (ล็อกสัดส่วนไม่ให้ยืดแบนบนจอมือถือ 21:9)
+	local eyes = Instance.new("Frame")
+	eyes.Name = "LethalEyes"
+	eyes.AnchorPoint = Vector2.new(0.5, 0.5)
+	eyes.Position = UDim2.fromScale(0.5, 0.25)
+	eyes.Size = UDim2.fromScale(0.14, 0.036)
+	eyes.BackgroundTransparency = 1
+	eyes.ZIndex = 14
+	eyes.Parent = gui
+	local eyeAspect = Instance.new("UIAspectRatioConstraint")
+	eyeAspect.AspectRatio = 3.6
+	eyeAspect.DominantAxis = Enum.DominantAxis.Height
+	eyeAspect.Parent = eyes
+	for i, x in ipairs({ 0, 1 }) do
+		local e = uiFrame(eyes, "Eye", Color3.fromRGB(235, 132, 24), 1)
+		e.AnchorPoint = Vector2.new(x, 0.5)
+		e.Position = UDim2.fromScale(x, 0.5)
+		e.Size = UDim2.fromScale(0.30, 1)
+		e.Rotation = if i == 1 then 10 else -10
+		e.ZIndex = 14
+		Instance.new("UICorner", e).CornerRadius = UDim.new(1, 0)
+		local iris = uiFrame(e, "Iris", Color3.fromRGB(255, 206, 98), 1)
+		iris.AnchorPoint = Vector2.new(0.5, 0.5)
+		iris.Position = UDim2.fromScale(0.5, 0.5)
+		iris.Size = UDim2.fromScale(0.68, 0.72)
+		iris.ZIndex = 15
+		Instance.new("UICorner", iris).CornerRadius = UDim.new(1, 0)
+		local pupil = uiFrame(iris, "Pupil", Color3.fromRGB(12, 8, 5), 1)
+		pupil.AnchorPoint = Vector2.new(0.5, 0.5)
+		pupil.Position = UDim2.fromScale(0.5, 0.5)
+		pupil.Size = UDim2.fromScale(0.14, 0.86)
+		pupil.ZIndex = 16
+		Instance.new("UICorner", pupil).CornerRadius = UDim.new(1, 0)
+		local glint = uiFrame(iris, "Glint", Color3.fromRGB(255, 248, 220), 1)
+		glint.AnchorPoint = Vector2.new(0.5, 0.5)
+		glint.Position = UDim2.fromScale(0.38, 0.36)
+		glint.Size = UDim2.fromScale(0.12, 0.22)
+		glint.ZIndex = 17
+		Instance.new("UICorner", glint).CornerRadius = UDim.new(1, 0)
+		TweenService:Create(e, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.62 }):Play()
+		TweenService:Create(iris, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.08 }):Play()
+		TweenService:Create(pupil, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.05 }):Play()
+		TweenService:Create(glint, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.2 }):Play()
+	end
+	-- ค่อยๆ ก้มต่ำลงและใหญ่ขึ้นชิดกล้อง
+	task.delay(0.15, function()
+		if lethalSeq == my and eyes.Parent then
+			TweenService:Create(
+				eyes,
+				TweenInfo.new(2.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.40, 0.11) }
+			):Play()
+		end
+	end)
+end
+
+local function lethalBlack()
+	local gui = catchGui
+	if not gui then
+		return
+	end
+	catchMode = "lethal_black"
+	local my = lethalSeq
+	-- ตัดดำสนิททันที (ซ่อนตาและหญ้า)
+	local black = gui:FindFirstChild("Black")
+	if black and black:IsA("Frame") then
+		black.ZIndex = 20
+		TweenService:Create(black, TweenInfo.new(0.05), { BackgroundTransparency = 0 }):Play()
+	end
+	local grass = gui:FindFirstChild("TallGrass")
+	if grass then
+		grass:Destroy()
+	end
+	local eyes = gui:FindFirstChild("LethalEyes")
+	if eyes then
+		eyes:Destroy()
+	end
+	-- เว้นนิดเดียว -> คำรามต่ำครั้งเดียว (ไม่มีเสียงเคี้ยว/กระดูก) -> แล้วเงียบกริบ
+	task.delay(0.28, function()
+		if lethalSeq ~= my then
+			return
+		end
+		sfx(ID.roarBig, SoundService, { volume = 1.9, speed = 0.7, low = 8, high = -10, dur = 1.65 })
+	end)
+	task.delay(1.8, function()
+		if lethalSeq == my then
+			clearLethalAudio()
+		end
+	end)
+end
+
+-- เกิดใหม่ = ล้างจอค้าง (กันค้างถ้ากดเริ่มใหม่)
+if Players.LocalPlayer then
+	Players.LocalPlayer.CharacterAdded:Connect(function()
+		if catchMode and string.sub(catchMode, 1, 7) == "lethal_" then
+			lethalCleanup(false)
+		end
+	end)
+end
+
 -- เขย่าของจริงบนชั้นวางใกล้จุดชน (ShelfGoods_Upper/Lower สั่นกึกกักบนเครื่องนี้ ไม่เสกขวดปลอมมาหล่น)
 local shelfRest: { [BasePart]: CFrame } = {}
 local shelfSeq = 0
@@ -2016,6 +2430,16 @@ fxRemote.OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d:
 		catchDrag()
 	elseif kind == "sm_wake" then
 		catchCleanup(true)
+	elseif kind == "sm_lethal_hit" then
+		lethalHit(a)
+	elseif kind == "sm_lethal_drag" then
+		lethalDrag(a)
+	elseif kind == "sm_lethal_eyes" then
+		lethalEyes()
+	elseif kind == "sm_lethal_black" then
+		lethalBlack()
+	elseif kind == "sm_lethal_end" then
+		lethalCleanup(false)
 	elseif kind == "sm_rip" then
 		-- เสือกระชากแผงเปิด (ทุกคนได้ยิน): เหล็กครูดรางดังสุด + คำราม
 		local props = Workspace:FindFirstChild("InteractiveProps")

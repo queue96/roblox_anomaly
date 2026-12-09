@@ -30,11 +30,14 @@ local TEMPLATE_OF: { [string]: string } = {
 	-- เด็กร่าง v2 (assets/models/ChildV2, build_child_v2.py): ร่าง v2 ดัดลงโครงกระดูกเด็กเดิม ท่าเด็กเดิมใช้ได้
 	--   ยังไม่ได้นำเข้า villager_child = ใช้แม่แบบ human_child (v1) แทนอัตโนมัติ (template() หาชื่อตัวละครต่อ)
 	human_child = "villager_child",
+	-- NPC พิเศษ: อาจารย์ดำกีต้าผี (assets/models/villager/upload_ajarn_dam/villager_ajarn_dam.fbx)
+	human_ajarn_dam = "villager_ajarn_dam",
 }
 -- คนแก่ใช้ท่าเดิน/ยืนเดียวกับผู้ใหญ่ปกติ (ข้ามท่าคนแก่ย่องๆ ตามที่ตกลง 2026-11-10)
 local ANIM_CHAR_OF: { [string]: string } = {
 	human_elder_male = "human_base",
 	human_elder_female = "human_female",
+	human_ajarn_dam = "human_base",
 }
 
 -- โทนสีผิวชาวบ้านไทย (ย้อมผ่าน SurfaceAppearance.Color โหมด TintMask เฉพาะส่วนผิว เสื้อผ้าไม่โดนย้อม)
@@ -104,6 +107,9 @@ local OUTFITS_BY: { [string]: { any } } = {
 		{ name = "indigo_scarf", weight = 2, skirt = true, upper = "f_indigo_upper", lowerPart = "LowerSkirt", lower = "f_elder_lower", hat = true },
 		{ name = "sabai", weight = 1, skirt = true, upper = "f_elder_upper", lowerPart = "LowerSkirt", lower = "f_blouse_lower" },
 	},
+	human_ajarn_dam = {
+		{ name = "ajarn_dam", weight = 1, lowerPart = "LowerWide", glasses = true, embeddedTex = true },
+	},
 }
 -- แม่แบบร่างเดิม v1 (ยังไม่ได้นำเข้าร่าง v2 ของตัวนั้น): ชุด / ทรงผมเดิมที่มีเป็นชิ้น Cloth_* / Hair_* ในแม่แบบ
 local OUTFITS_V1: { [string]: { any } } = {
@@ -118,6 +124,7 @@ local HAIRS_BY: { [string]: { string } } = {
 	human_child = { "child_short", "ko", "student", "bob", "ponytail_bow" },
 	human_elder_male = { "bald_grey", "student", "rong_song_sung" },
 	human_elder_female = { "bun_grey", "curly_grey" },
+	human_ajarn_dam = { "long_grey" },
 }
 
 -- ความเร็วเดินที่ท่า walk ตั้งใจไว้ (studs/วินาที) ใช้ปรับความเร็วท่าให้เท้าไม่ไถลพื้น
@@ -133,6 +140,7 @@ local NATURAL: { [string]: { [string]: number } } = {
 	human_child = { walk = 2.88, walk_base = 2.4, walk_skirt = 0.79, run = 10.5, run_skirt = 2.13 },
 	human_elder_male = { walk = 5.33, walk_base = 4.3, walk_skirt = 1.68, run = 14, run_skirt = 4.59 },
 	human_elder_female = { walk = 3.48, walk_base = 4.0, walk_skirt = 1.3, run = 13, run_skirt = 3.59 },
+	human_ajarn_dam = { walk = 5.33, walk_base = 4.3, walk_skirt = 1.68, run = 14, run_skirt = 4.59 },
 }
 -- เลือกท่าแรกที่ต้องเร่งไม่เกินนี้ (เร่งมากกว่านี้ดูซอยเท้าถี่ผิดธรรมชาติ)
 local MAX_CLIP_RATE = 1.9
@@ -285,6 +293,7 @@ local ELDER_HAIR: { [string]: boolean } = {
 	long_white_beard = true,
 	curly_grey = true,
 	bun_grey = true,
+	long_grey = true,
 }
 
 local HEAD_TEX_OF: { [string]: string } = {
@@ -293,6 +302,7 @@ local HEAD_TEX_OF: { [string]: string } = {
 	human_female = "female_head",
 	human_elder_female = "female_elder_head",
 	human_child = "c_child_head",
+	human_ajarn_dam = "male_elder_head",
 }
 
 local function applyVillagerTex(part: MeshPart?, texName: string?, tint: Color3?)
@@ -344,10 +354,12 @@ function HumanNPC.Dress(d: Model, opts: { [string]: any }): { [string]: any }
 					keep = true
 				elseif string.sub(n, 1, 5) == "Hair_" then
 					keep = hair ~= nil and n == "Hair_" .. hair
-					if keep then
-						local isElder = (hair and ELDER_HAIR[hair]) or char == "human_elder_male" or char == "human_elder_female"
+					if keep and c:FindFirstChildOfClass("SurfaceAppearance") == nil then
+						local isElder = (hair and ELDER_HAIR[hair]) or char == "human_elder_male" or char == "human_elder_female" or char == "human_ajarn_dam"
 						c.Color = if isElder then Color3.fromRGB(185, 185, 190) else Color3.fromRGB(28, 24, 22)
 					end
+				elseif string.sub(n, 1, 8) == "Glasses_" then
+					keep = outfit.glasses == true
 				elseif n == "Hat_ngob" then
 					keep = keepHat
 				elseif n == "Sash_pakama" then
@@ -366,8 +378,10 @@ function HumanNPC.Dress(d: Model, opts: { [string]: any }): { [string]: any }
 		if headPart then
 			headPart.CastShadow = false
 		end
-		applyVillagerTex(d:FindFirstChild("BodyUpper") :: MeshPart?, outfit.upper, tint)
-		applyVillagerTex(d:FindFirstChild(lowerPart) :: MeshPart?, outfit.lower, tint)
+		if not outfit.embeddedTex then
+			applyVillagerTex(d:FindFirstChild("BodyUpper") :: MeshPart?, outfit.upper, tint)
+			applyVillagerTex(d:FindFirstChild(lowerPart) :: MeshPart?, outfit.lower, tint)
+		end
 		-- ผ้ายังโหลดไม่เสร็จ (เครื่องผู้เล่นใหม่/เน็ตช้า) Roblox วาดชิ้นด้วยสี MeshPart เทาอ่อน = ตัวผู้หญิงดูเปลือยท่อนบน
 		--   (playtest 2026-11-28) -> พื้นสีผ้าเข้มแทน · โหมด TintMask ไม่ใช้สี MeshPart ตอนโหลดเสร็จแล้ว จึงไม่เปลี่ยนชุดที่เห็นปกติ
 		for _, n in ipairs({ "BodyUpper", lowerPart }) do
@@ -416,7 +430,13 @@ end
 function HumanNPC.Build(opts: { [string]: any }): Model
 	if not HumanNPC.Available(opts.char) then
 		opts = table.clone(opts)
-		opts.char = DEFAULT_CHAR
+		if opts.char == "human_ajarn_dam" then
+			opts.char = "human_elder_male"
+			opts.outfit = nil
+			opts.hair = "bald_grey"
+		else
+			opts.char = DEFAULT_CHAR
+		end
 	end
 	local char = opts.char or DEFAULT_CHAR
 	local tpl = template(char) :: Model
@@ -871,6 +891,7 @@ local GHOST_BODY: { [string]: { string } } = {
 	human_elder_male = { "ghost_funeral_elder_man" },
 	human_elder_female = { "ghost_funeral_elder_woman" },
 	human_child = { "ghost_child" },
+	human_ajarn_dam = { "ghost_funeral_elder_man" },
 	burned = { "ghost_burned" },
 }
 
@@ -924,7 +945,7 @@ end
 
 -- ร่างผีซ้อน (เห็นเฉพาะตอนพนมมือ) เล่นท่าเดียวกับตัวจริง
 --   kind = "ghost" (ร่างผีจริง) | "twist" (ร่างผี + หัวหันกลับ 180°) | "pale" (สำเนาตัวจริง ผิวซีดเขียว)
---        | "burned" (ศพไฟคลอก) | "backfeet" (สำเนาตัวจริง เท้ากลับหลัง)
+--        | "burned" (ศพไฟคลอก) | "backfeet" (สำเนาตัวจริง เท้ากลับหลัง) | "shadow" (เงาดำสนิท + ตาขาวเรืองแสง)
 --   คืนค่า (ร่างผี, รายชื่อชิ้นของตัวจริงที่ต้องซ่อนตอนพนมมือ)
 function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 	local rig = rigs[m]
@@ -1050,7 +1071,7 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 					c.Color = Color3.fromRGB(220, 185, 175)
 					c.Material = Enum.Material.Slate
 					c.Transparency = 0
-				elseif string.sub(c.Name, 1, 7) == "Outfit_" or string.sub(c.Name, 1, 5) == "Hair_" then
+				elseif string.sub(c.Name, 1, 7) == "Outfit_" or string.sub(c.Name, 1, 5) == "Hair_" or string.sub(c.Name, 1, 8) == "Glasses_" then
 					c:Destroy()
 				end
 			end
@@ -1091,6 +1112,63 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 			if fb then
 				local upLocal = fb.WorldCFrame:VectorToObjectSpace(Vector3.yAxis)
 				fb.CFrame = fb.CFrame * CFrame.fromAxisAngle(upLocal, math.pi)
+			end
+		end
+	elseif kind == "shadow" then
+		-- คนเงาดำ (Anomaly_Shadow): เงาดำสนิททั้งตัว (ทึบสนิท Transparency = 0 ไม่โปร่งแสงกันหัวทับผม) + ตาเรืองสีขาวอมฟ้า 2 ดวงยึดตามกระดูกหัว
+		double:SetAttribute("ShadowDouble", true)
+		local shadowColor = Color3.fromRGB(8, 8, 10)
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("MeshPart") and c.Name ~= "RootPart" then
+				for _, sub in ipairs(c:GetChildren()) do
+					if sub:IsA("SurfaceAppearance") then
+						sub:Destroy()
+					end
+				end
+				c.TextureID = ""
+				c.Color = shadowColor
+				c.Material = Enum.Material.SmoothPlastic
+				c.Transparency = 0
+			end
+		end
+		local hb = bone(double, "head")
+		if hb then
+			local bh = double:FindFirstChild("BodyHead") :: BasePart?
+			local eyeY, eyeZ, eyeHalfX = 0.41, -0.39, 0.125
+			if bh then
+				local bhCenter = hb.WorldCFrame:PointToObjectSpace(bh.Position)
+				local bhSize = bh.Size
+				eyeY = bhCenter.Y + bhSize.Y * 0.10
+				eyeZ = bhCenter.Z - bhSize.Z * 0.42
+				eyeHalfX = math.clamp(bhSize.X * 0.20, 0.10, 0.16)
+			end
+			local eyeColor = Color3.fromRGB(220, 238, 255)
+			local hcf = hb.WorldCFrame
+			for _, spec in ipairs({ { name = "ShadowEyeL", side = -1 }, { name = "ShadowEyeR", side = 1 } }) do
+				local off = Vector3.new(spec.side * eyeHalfX, eyeY, eyeZ)
+				local eye = Instance.new("Part")
+				eye.Name = spec.name
+				eye.Shape = Enum.PartType.Ball
+				eye.Size = Vector3.one * 0.135
+				eye.Material = Enum.Material.Neon
+				eye.Color = eyeColor
+				eye.Transparency = 0
+				eye.Anchored = true
+				eye.CanCollide = false
+				eye.CanTouch = false
+				eye.CanQuery = false
+				eye.CastShadow = false
+				eye:SetAttribute("HeadBoneOffset", off)
+				eye.CFrame = hcf * CFrame.new(off)
+				if spec.side == -1 then
+					local light = Instance.new("PointLight")
+					light.Color = Color3.fromRGB(205, 230, 255)
+					light.Range = 4.5
+					light.Brightness = 0.45
+					light.Shadows = false
+					light.Parent = eye
+				end
+				eye.Parent = double
 			end
 		end
 	elseif kind == "pale" then

@@ -9,7 +9,9 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local LeaderboardStats = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LeaderboardStats"))
+local LanguageModule = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LanguageModule")) :: any
 
 local AnomalyBook = {}
 
@@ -49,9 +51,18 @@ local function save(player: Player)
 	if not store or not loaded[player] then
 		return
 	end
+	-- ห้ามเขียน DataStore จริงตอนทดสอบใน Studio หรือเปิด TestMode
+	if RunService:IsStudio() or ReplicatedStorage:GetAttribute("TestMode") == true then
+		dirty[player] = nil
+		return
+	end
 	dirty[player] = nil
 	local key = keyFor(player)
 	local snapshot = table.clone(books[player] or {})
+	-- ยังไม่เปิดฉากจบที่ 5 ในเกมจริง: ไม่บันทึก Ending_Beast ลง DataStore จริง
+	if not LanguageModule.BeastEndingEnabled then
+		snapshot["Ending_Beast"] = nil
+	end
 	inFlight += 1
 	task.spawn(function()
 		local ok, err
@@ -129,7 +140,7 @@ function AnomalyBook.Survived(key: string)
 	end
 end
 
--- ปลดล็อกฉากจบ (Ending_Bad / Ending_Normal / Ending_True / Ending_Secret) — ไม่นับรวมในยอดผีบนกระดาน
+-- ปลดล็อกฉากจบ (Ending_Bad / Ending_Normal / Ending_True / Ending_Secret / Ending_Beast) — ไม่นับรวมในยอดผีบนกระดาน
 -- คืนตาราง { [UserId] = true } เฉพาะคนที่เพิ่งปลดฉากจบนี้ครั้งแรก (ไว้ขึ้นป้าย "ฉากจบใหม่!" บนจอสรุป)
 function AnomalyBook.UnlockEnding(key: string): { [number]: boolean }
 	local firstFor: { [number]: boolean } = {}
@@ -162,10 +173,11 @@ end
 
 -- ล้างสมุด (ทดสอบ)
 function AnomalyBook.Reset()
+	local dryRun = RunService:IsStudio() or ReplicatedStorage:GetAttribute("TestMode") == true
 	for _, p in ipairs(Players:GetPlayers()) do
 		books[p] = {}
 		publish(p)
-		if store then
+		if store and not dryRun then
 			pcall(function()
 				store:RemoveAsync(keyFor(p))
 			end)

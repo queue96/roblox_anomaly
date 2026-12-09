@@ -18,7 +18,7 @@ local ADMINS = {
 
 -- คำสั่งที่กดได้ (ชื่อตรงกับที่ CoreLoop รับใน DevDecision)
 local ALLOWED = {
-	walker = true, car = true, tuktuk = true, bicycle = true, spawn = true,
+	walker = true, car = true, tuktuk = true, bicycle = true, spawn = true, ajarndam = true,
 	racer = true, party = true, parade = true,
 	powercut = true,
 	lose = true, -- ทุกคนตาย (แพ้ทั้งร้าน: ธูปหมด)

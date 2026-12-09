@@ -1705,6 +1705,410 @@ local function outroBody(t: number, endingKey: string)
 	end
 end
 
+-- ---------------------------------------------------------------- ฉากจบที่ 5 (เสียงเรียกจากพงไพร): คัทซีนเช้าหลังเสือบุกร้าน
+-- พี่ชายขี่รถกลับมาถึงปั๊มตอนเช้าแล้วลงเดินมามองร้าน: แผงสังกะสีมีรอยข่วนเปิดค้างครึ่งบาน รองเท้าแตะข้างเดียวตกอยู่
+-- ไฟฉายเปิดค้างในกอหญ้า รอยเท้าเสือ+รอยลากยาวเข้าป่า (ไม่มีเลือด/แผล/ศพบนจอ ผู้เล่นหายตัวไปทั้งหมด)
+local function buildBeastMorningProps(_P: any): Model
+	local model = Instance.new("Model")
+	model.Name = "BeastMorningProps"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	model.Parent = Workspace
+
+	local function part(name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material, transp: number?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = mat
+		p.Transparency = transp or 0
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.CastShadow = false
+		p.Parent = model
+		return p
+	end
+
+	-- 1) แผงสังกะสีเปิดค้างครึ่งบาน (เห็นทั้งรอยข่วนใหญ่บนสังกะสีและเคาน์เตอร์ว่างเปล่าข้างล่างชัดเจน)
+	local door = D.shutterDoor
+	local origDoorPos: Vector3? = nil
+	if door and door:IsA("BasePart") then
+		origDoorPos = door.Position
+		local closedY = tonumber(door:GetAttribute("ClosedY")) or 6.0
+		door.Position = Vector3.new(door.Position.X, closedY + 4.4, door.Position.Z)
+		local dCF = door.CFrame
+		local frontZ = -door.Size.Z / 2 - 0.05
+		local lowY = -door.Size.Y / 2 + 1.55
+		-- รอยข่วน 3 เส้นเรียวโค้งปลายแหลมแบบรอยกรงเล็บจริง (แบ่งเป็นปล้องโค้ง + ปลาย Wedge แหลม ไม่มีสีแดง)
+		local GASH_SPECS = {
+			{ x = -1.85, y = 0.08, len = 2.65, tilt = 25, w = 0.10 },
+			{ x = -1.18, y = 0.22, len = 3.15, tilt = 22, w = 0.13 },
+			{ x = -0.52, y = 0.02, len = 2.55, tilt = 19, w = 0.095 },
+		}
+		for gi, gs in ipairs(GASH_SPECS) do
+			local segs = 5
+			local baseCF = dCF * CFrame.new(gs.x, lowY + gs.y, frontZ) * CFrame.Angles(0, 0, math.rad(gs.tilt))
+			for si = 1, segs do
+				local u = (si - 0.5) / segs - 0.5 -- -0.4..0.4
+				local taper = math.sin(((si - 0.5) / segs) * math.pi)
+				local curveX = (u * u) * 0.42
+				local segH = gs.len / segs * 1.12
+				local segW = gs.w * (0.28 + 0.72 * taper)
+				local segAng = math.rad(u * 26)
+				local sCF = baseCF * CFrame.new(curveX, u * gs.len, 0) * CFrame.Angles(0, 0, segAng)
+				local dark = part("ShutterGash" .. gi .. "_" .. si, Vector3.new(segW, segH, 0.04), sCF, Color3.fromRGB(16, 14, 12), Enum.Material.Metal)
+				if si == 1 or si == segs then
+					dark.Shape = Enum.PartType.Wedge
+				end
+				-- ขอบเหล็กถลอกบางๆ ด้านข้าง (ไม่เป็นแท่งขาวหนา)
+				if si >= 2 and si <= segs - 1 then
+					part("ShutterRim" .. gi .. "_" .. si, Vector3.new(0.028, segH * 0.9, 0.02), sCF * CFrame.new(segW * 0.55, 0, -0.012), Color3.fromRGB(132, 125, 115), Enum.Material.Metal, 0.15)
+				end
+			end
+		end
+	end
+	if origDoorPos then
+		model:SetAttribute("OrigDoorPos", origDoorPos)
+	end
+
+	local doorPos = if door then door.Position else Vector3.new(0, 6, 8)
+	local function groundY(x: number, z: number): number
+		return D.groundAt(Vector3.new(x, 0, z))
+	end
+
+	-- 2) รองเท้าแตะข้างเดียวทรงโค้งมนสมจริง (ส้นเรียว หน้าเท้ากว้าง + สายหูคีบโค้ง ไม่มีโลโก้แบรนด์จริง) ตกอยู่บนลานลูกรังโล่งๆ
+	local sandalXZ = Vector3.new(3.2, 0, -3.2)
+	local sandalY = groundY(sandalXZ.X, sandalXZ.Z)
+	local sandalCF = CFrame.new(sandalXZ.X, sandalY + 0.05, sandalXZ.Z) * CFrame.Angles(0, math.rad(145), math.rad(4))
+	local cream = Color3.fromRGB(224, 218, 200)
+	local strapBlue = Color3.fromRGB(46, 86, 138)
+	local function ovalPart(name: string, size: Vector3, cf: CFrame, col: Color3, shadow: boolean?): Part
+		local p = part(name, size, cf, col, Enum.Material.SmoothPlastic)
+		p.CastShadow = shadow == true
+		local sm = Instance.new("SpecialMesh")
+		sm.MeshType = Enum.MeshType.Sphere
+		sm.Parent = p
+		return p
+	end
+	-- พื้นรองเท้าทรงเท้าจริง: หน้าเท้ากว้างโค้ง + ช่วงกลางเว้า + ส้นเท้าแคบโค้ง (ซ้อน 2 ชั้น: ยางครีมด้านล่าง + พื้นฟ้าด้านบน)
+	ovalPart("SandalForeBase", Vector3.new(0.56, 0.11, 0.78), sandalCF * CFrame.new(0, 0.02, -0.22), cream, true)
+	ovalPart("SandalMidBase", Vector3.new(0.42, 0.10, 0.56), sandalCF * CFrame.new(0, 0.02, 0.12), cream, true)
+	ovalPart("SandalHeelBase", Vector3.new(0.45, 0.11, 0.52), sandalCF * CFrame.new(0, 0.02, 0.36), cream, true)
+	ovalPart("SandalForeTop", Vector3.new(0.51, 0.04, 0.72), sandalCF * CFrame.new(0, 0.065, -0.22), strapBlue)
+	ovalPart("SandalMidTop", Vector3.new(0.38, 0.04, 0.52), sandalCF * CFrame.new(0, 0.065, 0.12), strapBlue)
+	ovalPart("SandalHeelTop", Vector3.new(0.41, 0.04, 0.47), sandalCF * CFrame.new(0, 0.065, 0.36), strapBlue)
+	-- สายหูคีบตัว Y (Cylinder แกน X คือความยาว: สร้างสายซ้าย-ขวา + แกนคีบนิ้วแนวตั้ง)
+	local sL = part("SandalStrapL", Vector3.new(0.46, 0.055, 0.055), sandalCF * CFrame.new(-0.11, 0.14, -0.14) * CFrame.Angles(0, math.rad(68), math.rad(14)), strapBlue, Enum.Material.SmoothPlastic)
+	sL.Shape = Enum.PartType.Cylinder
+	local sR = part("SandalStrapR", Vector3.new(0.46, 0.055, 0.055), sandalCF * CFrame.new(0.11, 0.14, -0.14) * CFrame.Angles(0, math.rad(-68), math.rad(-14)), strapBlue, Enum.Material.SmoothPlastic)
+	sR.Shape = Enum.PartType.Cylinder
+	local sPost = part("SandalPost", Vector3.new(0.14, 0.055, 0.055), sandalCF * CFrame.new(0, 0.12, -0.34) * CFrame.Angles(0, 0, math.rad(90)), strapBlue, Enum.Material.SmoothPlastic)
+	sPost.Shape = Enum.PartType.Cylinder
+
+	-- 3) ไฟฉายกบของจริง (โคลนจาก StarterPack.FrogFlashlight) เปิดค้างในพงหญ้าจริงริมทุ่งฝั่งตรงข้ามถนน (เอียงข้างให้เห็นหน้ากระจกเรืองแสง + ลำแสงชัด)
+	local flashXZ = Vector3.new(-9.5, 0, -23.0)
+	local flashY = groundY(flashXZ.X, flashXZ.Z)
+	local flashAim = Vector3.new(-16.5, flashY + 0.45, -24.5)
+	local flashCF = CFrame.lookAt(Vector3.new(flashXZ.X, flashY + 0.30, flashXZ.Z), flashAim)
+	local builtRealFlash = false
+	local tplFlash = game:GetService("StarterPack"):FindFirstChild("FrogFlashlight")
+	if tplFlash then
+		local fc = Instance.new("Model")
+		fc.Name = "AbandonedFrogFlashlight"
+		local handleRef = tplFlash:FindFirstChild("Handle")
+		local baseCF = if handleRef and handleRef:IsA("BasePart") then handleRef.CFrame else CFrame.new()
+		for _, d in ipairs(tplFlash:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name ~= "Handle" then
+				local cl = d:Clone()
+				for _, ch in ipairs(cl:GetChildren()) do
+					if ch:IsA("JointInstance") or ch:IsA("WeldConstraint") or ch:IsA("Script") or ch:IsA("LocalScript") then
+						ch:Destroy()
+					end
+				end
+				local rel = baseCF:ToObjectSpace(d.CFrame)
+				cl.Anchored = true
+				cl.CanCollide = false
+				cl.CanQuery = false
+				cl.CanTouch = false
+				cl.Size = d.Size * 1.3
+				cl.CFrame = flashCF * CFrame.new(rel.Position * 1.3) * (rel - rel.Position)
+				if cl.Name == "FlashlightLens" then
+					cl.Material = Enum.Material.Neon
+					cl.Color = Color3.fromRGB(255, 242, 200)
+				end
+				cl.Parent = fc
+				builtRealFlash = true
+			end
+		end
+		fc.Parent = model
+	end
+	if not builtRealFlash then
+		local fb = part("AbandonedFlashlight", Vector3.new(0.4, 0.4, 1.3), flashCF * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(92, 34, 28), Enum.Material.SmoothPlastic)
+		fb.Shape = Enum.PartType.Cylinder
+		local fl = part("AbandonedFlashlightLens", Vector3.new(0.46, 0.46, 0.08), flashCF * CFrame.new(0, 0, -0.68) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(255, 242, 200), Enum.Material.Neon)
+		fl.Shape = Enum.PartType.Cylinder
+	end
+	local beamHolder = part("AbandonedFlashlightBeam", Vector3.new(0.1, 0.1, 0.1), flashCF * CFrame.new(0, 0, -0.82), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Front
+	spot.Color = Color3.fromRGB(255, 234, 176)
+	spot.Brightness = 8.5
+	spot.Range = 30
+	spot.Angle = 50
+	spot.Shadows = false
+	spot.Parent = beamHolder
+	-- ลำแสงจางๆ จากหน้าไฟฉายส่องทะลุพงหญ้าจริง (เห็นชัดในหมอกเช้าตรู่)
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.zero
+	a0.Parent = beamHolder
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 0, -9.5)
+	a1.Parent = beamHolder
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Width0 = 0.45
+	beam.Width1 = 4.2
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.Color = ColorSequence.new(Color3.fromRGB(255, 236, 185))
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(0.55, 0.78),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beam.Parent = beamHolder
+
+	-- 4) รอยเท้าเสือขนาดใหญ่ + รอยดินครูดลากยาวจากหน้าร้านผ่านรองเท้าข้ามถนนเข้าพงหญ้าข้างไฟฉายหายไปในป่า (ไม่มีเลือด)
+	local groundParams = RaycastParams.new()
+	groundParams.FilterType = Enum.RaycastFilterType.Include
+	groundParams.FilterDescendantsInstances = { Workspace.Terrain }
+	local function addPawPrint(x: number, z: number, yaw: number, rightFoot: boolean)
+		local hit = Workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -80, 0), groundParams)
+		local y = if hit then hit.Position.Y else groundY(x, z)
+		local n = if hit and hit.Normal.Y > 0.65 then hit.Normal else Vector3.yAxis
+		local fwd = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+		local fProj = fwd - n * fwd:Dot(n)
+		fProj = if fProj.Magnitude > 1e-3 then fProj.Unit else fwd
+		local right = fProj:Cross(n).Unit
+		local base = CFrame.fromMatrix(Vector3.new(x, y + 0.03, z), right, n, -fProj)
+		local col = Color3.fromRGB(28, 22, 16)
+		local function pad(dx: number, dz: number, rx: number, rz: number, rotDeg: number)
+			local p = part("TrailPad", Vector3.new(rx * 2, 0.045, rz * 2), base * CFrame.new(dx, 0, dz) * CFrame.Angles(0, math.rad(rotDeg), 0), col, Enum.Material.Mud, 0.1)
+			local sm = Instance.new("SpecialMesh")
+			sm.MeshType = Enum.MeshType.Sphere
+			sm.Parent = p
+		end
+		pad(0, 0.25, 0.40, 0.33, 0)
+		local s = if rightFoot then 1 else -1
+		pad(-0.40 * s, -0.20, 0.14, 0.19, 16 * s)
+		pad(-0.14 * s, -0.39, 0.15, 0.21, 5 * s)
+		pad(0.15 * s, -0.39, 0.15, 0.21, -5 * s)
+		pad(0.41 * s, -0.19, 0.14, 0.19, -16 * s)
+	end
+
+	local trailStart = Vector2.new(3.6, 1.2)
+	local trailMid = Vector2.new(-4.5, -15.5)
+	local trailEnd = Vector2.new(-20.0, -38.0)
+	local STEPS = 24
+	for i = 0, STEPS do
+		local u = i / STEPS
+		local a = trailStart:Lerp(trailMid, u)
+		local b = trailMid:Lerp(trailEnd, u)
+		local q = a:Lerp(b, u)
+		local u2 = math.min(1, u + 0.035)
+		local q2 = trailStart:Lerp(trailMid, u2):Lerp(trailMid:Lerp(trailEnd, u2), u2)
+		local dir = q2 - q
+		local yaw = if dir.Magnitude > 1e-3 then math.atan2(-dir.X, -dir.Y) else 0
+		local sideSign = if i % 2 == 0 then 1 else -1
+		local side = Vector2.new(-math.cos(yaw), math.sin(yaw)) * (0.68 * sideSign)
+		addPawPrint(q.X + side.X, q.Y + side.Y, yaw, sideSign > 0)
+		-- รอยดินครูดจางๆ ตรงกลางแนวรอยเท้า
+		if i % 2 == 0 then
+			local dy = groundY(q.X, q.Y)
+			local dragP = part("TrailDragMark", Vector3.new(0.7, 0.03, 1.6), CFrame.new(q.X, dy + 0.02, q.Y) * CFrame.Angles(0, yaw, 0), Color3.fromRGB(38, 31, 23), Enum.Material.Mud, 0.42)
+			local sm = Instance.new("SpecialMesh")
+			sm.MeshType = Enum.MeshType.Sphere
+			sm.Parent = dragP
+		end
+	end
+
+	model:SetAttribute("SandalPos", Vector3.new(sandalXZ.X, sandalY + 0.12, sandalXZ.Z))
+	model:SetAttribute("FlashPos", Vector3.new(flashXZ.X, flashY + 0.30, flashXZ.Z))
+	model:SetAttribute("TrailMid", Vector3.new(trailMid.X, groundY(trailMid.X, trailMid.Y) + 0.15, trailMid.Y))
+	model:SetAttribute("TrailEnd", Vector3.new(trailEnd.X, groundY(trailEnd.X, trailEnd.Y) + 0.8, trailEnd.Y))
+	return model
+end
+
+local function beastMorningBody(t: number): (Model?, Model?, Model?)
+	local P = points()
+	local propsModel = buildBeastMorningProps(P)
+
+	-- ซ่อนผู้เล่นไว้ใกล้ร้านใต้พื้น (ไม่ให้หลุดระยะ stream และไม่มีร่าง/ศพในคัทซีนเช้า)
+	for _, p in ipairs(active()) do
+		pin(p, nil, CFrame.new(0, -24, 8), false)
+	end
+
+	-- รถพี่ชาย + ร่างพี่ชายตอนเดิน (สร้างล่วงหน้าและ preload ให้ครบทุกเครื่องก่อนเปิดภาพ)
+	local startPos = ground(D.spawnPoint.Position)
+	local stopPos = ground(P.stop + P.shopDir * 0.5)
+	local v = buildVehicle(1, CFrame.lookAt(startPos, startPos + P.road))
+	if not v then
+		return nil, nil, propsModel
+	end
+	local bro = walkerAt(CFrame.new(stopPos - Vector3.new(0, 120, 0)))
+	local doorPos = if D.shutterDoor then D.shutterDoor.Position else Vector3.new(0, 6, 8)
+	preloadScene(t, { v, bro, propsModel }, { startPos, stopPos, doorPos })
+
+	fire("start", "beast", "Ending_Beast")
+
+	-- ช็อต 1: พี่ชายขี่รถกลับมาถึงปั๊มในแสงเช้าตรู่หมอกลง จอดรถแล้วลงเดินไปมองร้านที่เงียบสนิท
+	local shot = roadsideShot(P, stopPos, v)
+	shot.smooth = 6
+	shot.target = v
+	shot.look = Vector3.new(0, 2.4, 0)
+	shot.fallbackLook = stopPos + Vector3.new(0, 2.4, 0)
+	fire("cam", shot)
+	if not run(t, function()
+		D.driveTo(v, stopPos - P.road * 9, false, 16)
+		D.driveTo(v, stopPos, true, 16)
+	end) then
+		return v, bro, propsModel
+	end
+	-- พี่ชายลงจากรถ เดินเข้ามาหน้าร้านช้าๆ หยุดนิ่งมองแผงที่ถูกข่วนเปิดค้าง
+	local drv = driverOf(v)
+	if drv then
+		for _, d in ipairs(drv:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then
+				d.Transparency = 1
+			end
+		end
+	end
+	local broStart = ground(stopPos + P.shopDir * 2.2 - P.road * 1.2)
+	local broEnd = ground(stopPos + P.shopDir * 5.2 - P.road * 0.6)
+	local faceShop = CFrame.lookAt(broStart, Vector3.new(doorPos.X, broStart.Y, doorPos.Z))
+	bro:PivotTo(faceShop)
+	HumanNPC.SetMoving(bro, true)
+	local wt0 = os.clock()
+	while os.clock() - wt0 < 1.7 do
+		if not alive(t) then
+			return v, bro, propsModel
+		end
+		local k = math.min(1, (os.clock() - wt0) / 1.7)
+		local bp = broStart:Lerp(broEnd, k)
+		bro:PivotTo(CFrame.lookAt(Vector3.new(bp.X, ground(bp).Y, bp.Z), Vector3.new(doorPos.X, ground(bp).Y, doorPos.Z)))
+		RunService.Heartbeat:Wait()
+	end
+	HumanNPC.SetMoving(bro, false)
+	if not wait_(t, 1.1) then
+		return v, bro, propsModel
+	end
+
+	-- ช็อต 2: แผงสังกะสีที่มีรอยข่วนเปิดค้างครึ่งบาน ข้างในร้านว่างเปล่า
+	local shutterCamPos = ground(Vector3.new(doorPos.X + 4.4, 0, doorPos.Z - 11.4)) + Vector3.new(0, 3.6, 0)
+	fire("cam", {
+		mode = "fixed",
+		pos = shutterCamPos,
+		look = Vector3.new(doorPos.X - 0.8, 5.8, doorPos.Z + 0.5),
+		fov = 44,
+	})
+	if not wait_(t, 2.8) then
+		return v, bro, propsModel
+	end
+
+	-- ช็อต 3: รองเท้าแตะข้างเดียวตกอยู่บนลูกรังโล่งๆ ข้างรอยเท้าเสือ (หลบเสาขวาและตู้ปั๊มซ้าย)
+	local sandalPos = propsModel:GetAttribute("SandalPos") :: Vector3
+	local flashPos = propsModel:GetAttribute("FlashPos") :: Vector3
+	local cam3XZ = sandalPos + Vector3.new(0.7, 0, 2.9)
+	fire("cam", {
+		mode = "fixed",
+		pos = ground(cam3XZ) + Vector3.new(0, 2.0, 0),
+		look = sandalPos + Vector3.new(-0.2, 0.05, -0.5),
+		fov = 40,
+	})
+	if not wait_(t, 2.8) then
+		return v, bro, propsModel
+	end
+
+	-- ช็อต 4: ไฟฉายเปิดค้างในพงหญ้าจริงริมทุ่ง เห็นหน้ากระจกเรืองแสงและลำแสงส่องทะลุหญ้า
+	local cam4XZ = flashPos + Vector3.new(2.2, 0, 3.6)
+	fire("cam", {
+		mode = "fixed",
+		pos = ground(cam4XZ) + Vector3.new(0, 2.0, 0),
+		look = flashPos + Vector3.new(-1.5, 0.15, -0.6),
+		fov = 42,
+	})
+	if not wait_(t, 2.8) then
+		return v, bro, propsModel
+	end
+
+	-- ช็อต 5: รอยเท้าเสือขนาดใหญ่และรอยครูดลากยาวข้ามถนนผ่านไฟฉายหายเข้าไปในป่า
+	local trailMid = propsModel:GetAttribute("TrailMid") :: Vector3
+	local trailEnd = propsModel:GetAttribute("TrailEnd") :: Vector3
+	local cam5XZ = Vector3.new(-3.2, 0, -12.5)
+	fire("cam", {
+		mode = "fixed",
+		pos = ground(cam5XZ) + Vector3.new(0, 4.4, 0),
+		look = trailMid:Lerp(trailEnd, 0.58) + Vector3.new(0, 0.25, 0),
+		fov = 48,
+	})
+	if not wait_(t, 3.2) then
+		return v, bro, propsModel
+	end
+
+	fire("fade", true, 1.2)
+	wait_(t, 1.4)
+	return v, bro, propsModel
+end
+
+-- คัทซีนเช้าของฉากจบที่ 5: บล็อกจนจบหรือข้ามครบ แล้วส่งต่อไปการ์ดฉากจบ + จอตาย (ไม่ปล่อยผู้เล่นกลับมาเดินในร้าน)
+function Cutscene.BeastMorning()
+	local t = begin("beast")
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			participants[p] = true
+		end
+	end
+	if next(participants) == nil then
+		setRunning(nil)
+		return
+	end
+	local ok, v, bro, propsModel = pcall(beastMorningBody, t)
+	if not ok then
+		warn("[Cutscene] BeastMorning error:", v)
+	end
+	-- คืนตำแหน่งแผงสังกะสีกลับค่าเดิมก่อนลบพร็อพ
+	if typeof(propsModel) == "Instance" and propsModel.Parent then
+		local origPos = propsModel:GetAttribute("OrigDoorPos")
+		if typeof(origPos) == "Vector3" and D.shutterDoor and D.shutterDoor:IsA("BasePart") then
+			D.shutterDoor.Position = origPos
+		end
+		propsModel:Destroy()
+	end
+	if typeof(v) == "Instance" and v.Parent then
+		v:Destroy()
+	end
+	if typeof(bro) == "Instance" and bro.Parent then
+		bro:Destroy()
+	end
+	for _, d in ipairs(Workspace:GetChildren()) do
+		if d.Name == "BrotherVehicle" or d.Name == "BrotherWalker" or d.Name == "BeastMorningProps" then
+			d:Destroy()
+		end
+	end
+	-- จบคัทซีนโดยไม่ปล่อยผู้เล่นเดิน (DeathScreen รับช่วงต่อทันที)
+	for _, p in ipairs(active()) do
+		send(p, "end", "beast")
+	end
+	table.clear(follow)
+	table.clear(participants)
+	setRunning(nil)
+	clearFakes()
+	token += 1
+end
+
 -- คัทซีนจบคืน (ชนะ): บล็อกจนจบหรือข้ามครบ แล้วผู้เล่นกลับมายืนในร้าน (ร้านปิด) — หน้าสรุปผลขึ้นฝั่ง Client
 function Cutscene.Outro(summary: { [string]: any })
 	local endingKey = tostring(summary.ending or "Ending_Normal")
@@ -1774,8 +2178,10 @@ checkSkipVotes = function()
 	for _, p in ipairs(viewers) do
 		skipped[p] = true
 		remote:FireClient(p, "end", kind)
-		-- จุดยืนในร้านไม่ซ้ำกัน (Outro เดิมใช้จุดที่ 1 ทุกคน = ยืนทับกัน)
-		release(p, nextShopSpot())
+		-- ฉากจบที่ 5 (beast): ไม่ปล่อยผู้เล่นกลับเข้าในร้าน ให้ DeathScreen รับช่วงต่อเลย
+		if kind ~= "beast" then
+			release(p, nextShopSpot())
+		end
 	end
 	-- หุ่นทดสอบ: ข้ามไปด้วย (ไม่มีใครดูต่อแล้ว)
 	for _, f in ipairs(fakes) do

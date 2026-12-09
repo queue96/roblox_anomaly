@@ -177,6 +177,12 @@ local PRESETS = {
 		atmo = { Density = 0.36, Color = Color3.fromRGB(210, 190, 205), Decay = Color3.fromRGB(170, 125, 115), Haze = 2.2, Glare = 0.55, Offset = 0.12 },
 		grade = { TintColor = Color3.fromRGB(248, 236, 238), Saturation = -0.02, Brightness = 0.01, Contrast = 0.06 },
 	},
+	-- ฉากจบที่ 5 (เสียงเรียกจากพงไพร): เช้าตรู่หมอกลงจัด เย็นซีด หม่นเงียบ (ไฟฉายในหญ้ายังเห็นแสงชัด)
+	beastDawn = {
+		light = { ClockTime = 5.95, Brightness = 1.15, Ambient = Color3.fromRGB(58, 64, 76), OutdoorAmbient = Color3.fromRGB(96, 102, 118), ExposureCompensation = -0.15 },
+		atmo = { Density = 0.46, Color = Color3.fromRGB(132, 142, 158), Decay = Color3.fromRGB(84, 88, 98), Haze = 2.8, Glare = 0.2, Offset = 0.08 },
+		grade = { TintColor = Color3.fromRGB(214, 222, 232), Saturation = -0.24, Brightness = -0.02, Contrast = 0.12 },
+	},
 	-- ฉากจบลับ (กะดึกตลอดกาล): เช้าหม่นหมอกจัด ฟ้าไม่ยอมสว่าง
 	secretDawn = {
 		light = { ClockTime = 5.45, Brightness = 0.55, Ambient = Color3.fromRGB(38, 42, 52), OutdoorAmbient = Color3.fromRGB(58, 62, 74), ExposureCompensation = -0.35 },
@@ -409,11 +415,13 @@ local function update(dt: number)
 		local yaw = CFrame.lookAt(Vector3.zero, Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z))
 		local base = CFrame.new(piv.Position) * yaw
 		cf = CFrame.lookAt(base:PointToWorldSpace(cam.offset or Vector3.new(-8, 4, 6)), base:PointToWorldSpace(cam.look or Vector3.zero))
-	elseif cam.mode == "lookat" and cam.pos and cam.target and cam.target.Parent then
-		-- กล้องนิ่ง หันตามเป้า: เป้าเลื่อนนุ่มๆ (ตำแหน่งรถ/คนจาก server มาเป็นช่วงๆ ถ้าหันตามตรงๆ ภาพจะกระตุก)
-		local want = cam.target:GetPivot().Position + (cam.look or Vector3.zero)
-		lookSmooth = if lookSmooth then lookSmooth:Lerp(want, math.clamp(dt * (cam.smooth or 5), 0, 1)) else want
-		cf = CFrame.lookAt(cam.pos, lookSmooth :: Vector3)
+	elseif cam.mode == "lookat" and cam.pos then
+		-- กล้องนิ่ง หันตามเป้า: เป้าเลื่อนนุ่มๆ (ถ้า target ยัง stream ไม่ถึงเครื่อง ใช้ fallbackLook แทน ไม่ปล่อยกล้องค้างที่เดิม)
+		local targetPos: Vector3? = if cam.target and cam.target.Parent then cam.target:GetPivot().Position + (cam.look or Vector3.zero) else cam.fallbackLook
+		if targetPos then
+			lookSmooth = if lookSmooth then lookSmooth:Lerp(targetPos, math.clamp(dt * (cam.smooth or 5), 0, 1)) else targetPos
+			cf = CFrame.lookAt(cam.pos, lookSmooth :: Vector3)
+		end
 	end
 	if cf then
 		if smoothCF and cam.smooth and cam.mode ~= "lookat" then
@@ -519,6 +527,7 @@ local ENDING_COLOR: { [string]: Color3 } = {
 	Ending_Normal = Color3.fromRGB(235, 202, 138),
 	Ending_True = Color3.fromRGB(248, 212, 105),
 	Ending_Secret = Color3.fromRGB(205, 62, 98),
+	Ending_Beast = Color3.fromRGB(235, 138, 32),
 }
 
 local function clearSecretLight()
@@ -1023,11 +1032,17 @@ local function startCutscene(kind: string, endingKey: string?)
 	end
 	setSkipText()
 	snapshot()
-	local preset = if kind == "outro" then (if endingKey == "Ending_Secret" then PRESETS.secretDawn else PRESETS.dawn) else PRESETS.dusk
+	local preset = if kind == "beast"
+		then PRESETS.beastDawn
+		elseif kind == "outro" then (if endingKey == "Ending_Secret" then PRESETS.secretDawn else PRESETS.dawn)
+		else PRESETS.dusk
 	apply(preset, 0)
 	hideOtherGuis(true)
 	gui.Enabled = true
 	fade.BackgroundTransparency = 0
+	if _G.ClearSamingCatch then
+		_G.ClearSamingCatch()
+	end
 	-- มุมมองบุคคลที่ 1 บังคับให้ตัวหันตามกล้อง: กล้องคัทซีนอยู่ไกล ตัวเลยหันผิดทาง (เดินถอยหลัง)
 	-- -> ระหว่างคัทซีนใช้ Classic ตัวหันตามทิศเดินเอง (คืน LockFirstPerson ตอนจบ)
 	player.CameraMode = Enum.CameraMode.Classic
@@ -1089,6 +1104,18 @@ local function endCutscene(kind: string)
 	-- จอดำแวบ คืนกล้อง/แสงกลางคืน แล้วค่อยสว่าง
 	fade.BackgroundTransparency = 0
 	restoreNight()
+	if kind == "beast" then
+		-- ฉากจบที่ 5: คืน CameraMode + GUI อื่น (ให้ DeathScreen.hideHud เป็นคนคุมการซ่อน HUD/TouchGui แทน ไม่ค้างหลังกดเริ่มใหม่)
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+		hideOtherGuis(false)
+		task.delay(0.55, function()
+			if not active then
+				gui.Enabled = false
+				fade.BackgroundTransparency = 1
+			end
+		end)
+		return
+	end
 	local c = Workspace.CurrentCamera
 	if c then
 		c.CameraType = Enum.CameraType.Custom

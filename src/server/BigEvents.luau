@@ -311,6 +311,25 @@ local function flashlightOn(p: Player): boolean
 	return false
 end
 
+-- คนที่อยู่นอกร้านตอนผีใหญ่มา (แผงปิด + ไฟดับแล้ว): สลบค้างจนผีใหญ่ไป ไม่นับเป็นผิดทั้งทีม ไม่ตาย
+local function checkOutside(ctx: any, fainted: { [Player]: boolean })
+	if not (ctx and ctx.insideShop and ctx.faintOutside) then
+		return
+	end
+	for _, p in ipairs(activePlayers()) do
+		if fainted[p] then
+			continue
+		end
+		local c = p.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and not ctx.insideShop(root.Position) then
+			fainted[p] = true
+			ctx.faintOutside(p)
+			ctx.notice("Big_Fail_Outside", 4, { p })
+		end
+	end
+end
+
 -- คนนี้ทำผิดอะไร (nil = ไม่ผิด)
 local function playerFault(p: Player, rules: any): string?
 	local c = p.Character
@@ -495,6 +514,7 @@ local function runGiant(kind: string, plan: Plan, ctx: any, group: Model, m: Mod
 
 	-- ตรวจกติกาข้างๆ กันไปตลอด: ผิดครั้งแรก = จบ
 	local faults: { [Player]: string } = {}
+	local fainted: { [Player]: boolean } = {}
 	local team: string? = nil
 	local caught, checking, over = false, false, false
 	local checkFrom = 0
@@ -513,6 +533,7 @@ local function runGiant(kind: string, plan: Plan, ctx: any, group: Model, m: Mod
 					end
 					caught = true
 				else
+					checkOutside(ctx, fainted)
 					for _, p in ipairs(activePlayers()) do
 						local f = playerFault(p, plan.rules)
 						if f then
@@ -746,7 +767,7 @@ end
 
 -- ---------------------------------------------------------------- รัน
 -- ctx.notice(key, seconds, players?) ข้อความล่างจอ · คืน { ok, faults = { [Player] = เหตุผล }, team = เหตุผลรวม?, group }
-function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?) -> () }): { [string]: any }
+function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?) -> (), openShutter: (() -> ())?, insideShop: ((Vector3) -> boolean)?, faintOutside: ((Player) -> ())? }): { [string]: any }
 	local plan = plans()[kind]
 	if not plan then
 		return { ok = true, faults = {} }
@@ -762,6 +783,7 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 			shutterClosed = shutterClosed,
 			activePlayers = activePlayers,
 			playerFault = playerFault,
+			checkOutside = checkOutside,
 			lightsOn = Power.LightsOn,
 			grace = cfg.Grace,
 			fade = fade,
@@ -1010,6 +1032,7 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 
 	-- ตรวจกติกา: ผิดครั้งแรก = จบ (ผิดทั้งทีม: ไฟ / แผง -> ทุกคนโดน)
 	local faults: { [Player]: string } = {}
+	local fainted: { [Player]: boolean } = {}
 	local team: string? = nil
 	local function check(seconds: number, grace: number)
 		local tc = os.clock()
@@ -1029,6 +1052,7 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 				end
 				return
 			end
+			checkOutside(ctx, fainted)
 			for _, p in ipairs(activePlayers()) do
 				local f = playerFault(p, plan.rules)
 				if f then

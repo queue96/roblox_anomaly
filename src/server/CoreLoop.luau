@@ -595,7 +595,7 @@ local Power = require(script.Parent:WaitForChild("Power"))
 local AnomalyBook = require(script.Parent:WaitForChild("AnomalyBook"))
 -- ผีใหญ่ (server/BigEvents) เก็บในตารางเดียว: ไฟล์นี้ใช้ local ระดับบนสุดเต็มขีดจำกัด 200 ตัวของ Luau แล้ว
 -- quietUntil = os.clock() ที่ปล่อยลูกค้าได้อีกครั้งหลังผีใหญ่จบ (CONFIG.BigCustomerPause)
-CoreLoop.Big = { mod = require(script.Parent:WaitForChild("BigEvents")), running = false, count = 0, quietUntil = 0 } :: any
+CoreLoop.Big = { mod = require(script.Parent:WaitForChild("BigEvents")), running = false, count = 0, quietUntil = 0, fainted = {}, lethalEnding = nil } :: any
 CoreLoop.Linger = require(script.Parent:WaitForChild("GhostLinger")) :: any
 -- คืนนี้: ใครเจอศพห่อผ้าตอนไฟดับไปแล้ว (นับ 1 อีเวนต์ต่อคืน)
 CoreLoop.Night = { sawSwarm = {}, roadKinds = {} } :: any -- roadKinds = ขาจรที่ออกไปแล้วคืนนี้ (ล้างตอนเริ่มคืน)
@@ -1570,6 +1570,9 @@ devDecision.Event:Connect(function(choice: string)
 		devSpawn("vehicle") -- เสกลูกค้าเพิ่ม 1 คันทันที (ทดสอบคิว)
 	elseif choice == "walker" or choice == "car" or choice == "tuktuk" or choice == "bicycle" or choice == "ghost" then
 		devSpawn(choice) -- ลูกค้าแต่ละแบบ
+	elseif choice == "ajarndam" then
+		devDecision:SetAttribute("ForceAjarnDam", true)
+		devSpawn("walker") -- เสก NPC พิเศษ อาจารย์ดำกีต้าผี เดินมาซื้อน้ำมันทันที
 	elseif choice == "racer" or choice == "party" or choice == "parade" then
 		devRoadEvent(choice) -- ขาจรบนถนน
 	elseif choice == "shelter" then
@@ -2140,11 +2143,20 @@ local function spawnCustomer(kind: string?)
 		elseif k == "bicycle" then BICYCLE_ORDERS
 		else nil
 	local who = pickCharacter(if k == "car" or k == "tuktuk" then "M" else nil, nil, orderList)
-	local look = { char = who.char, teen = who.teen, outfit = who.outfit }
+	-- NPC พิเศษ: อาจารย์ดำกีต้าผี (สุ่มเดินมาเท่านั้น และเกิดได้ไม่เกินคืนละ 1 ครั้ง)
+	local forceAjarn = devDecision:GetAttribute("ForceAjarnDam") == true
+	if forceAjarn then
+		devDecision:SetAttribute("ForceAjarnDam", nil)
+	end
+	if k == "walker" and (forceAjarn or (not CoreLoop.Night.ajarnDamSpawned and math.random() < 0.35)) then
+		CoreLoop.Night.ajarnDamSpawned = true
+		who = CoreLoop.AJARN_DAM
+	end
+	local look = { char = who.char, teen = who.teen, outfit = who.outfit, hair = who.hair, skinTint = who.skinTint }
 	local v: Model
 	local service = "petrol"
 	if k == "walker" then
-		v = Pedestrian.Build({ umbrella = raining, gallon = true, char = who.char, outfit = who.outfit })
+		v = Pedestrian.Build({ umbrella = raining, gallon = true, char = who.char, outfit = who.outfit, hair = who.hair, skinTint = who.skinTint })
 	elseif k == "bicycle" then
 		-- จักรยานยางแบน: คนเดินเข็นจักรยานมาด้วย (จักรยานอยู่ข้างขวา)
 		v = Pedestrian.Build({ umbrella = raining, gallon = false, char = who.char, outfit = who.outfit })
@@ -2176,8 +2188,8 @@ local function spawnCustomer(kind: string?)
 	if ghost then
 		local anomalyKind = if k == "vehicle" then "vehicle" elseif walking then "walker" elseif carName == "ThaiPickupOld" then "pickup" else "car"
 		anomaly = if forced then forced else AnomalyManager.RandomFor(anomalyKind, raining)
-		-- ผีบางตัวไม่แปลงร่าง: เดินมาซื้อทั้งร่างผีเลย (คนเดินเท่านั้น)
-		if k == "walker" and (forced == "Anomaly_GhostWalkIn" or (not forced and math.random() < CONFIG.WalkInChance)) then
+		-- ผีบางตัวไม่แปลงร่าง: เดินมาซื้อทั้งร่างผีเลย (คนเดินเท่านั้น, ยกเว้นอาจารย์ดำเพื่อให้เห็นร่างพิเศษชัด)
+		if k == "walker" and who ~= CoreLoop.AJARN_DAM and (forced == "Anomaly_GhostWalkIn" or (not forced and math.random() < CONFIG.WalkInChance)) then
 			local g = AnomalyManager.BuildWalkIn()
 			if g then
 				v:Destroy()
@@ -3290,12 +3302,14 @@ local function serveCustomer(c: Customer)
 			task.wait(0.25)
 		end
 	elseif c.kind == "walker" or c.kind == "bicycle" then
+		AnomalyManager.ClearRelatives(v)
 		AnomalyManager.WalkInMoving(v, true)
 		if not AnomalyManager.FloatTo(v, stopPoint.Position - backDir() * 55, CONFIG.WalkSpeed) then
 			Pedestrian.WalkTo(v, stopPoint.Position - backDir() * 55, CONFIG.WalkSpeed)
 		end
 		v:Destroy()
 	else
+		AnomalyManager.ClearRelatives(v)
 		local exit = exitPoint.Position
 		driveTo(v, Vector3.new(exit.X, exit.Y, exit.Z), false)
 		v:Destroy()
@@ -3478,6 +3492,19 @@ function CoreLoop.Big.roll()
 	remotes:SetAttribute("BigNext", if CoreLoop.Big.count < CONFIG.BigMax then CoreLoop.Big.nextKind else nil)
 end
 
+function CoreLoop.Big.wakeOutside()
+	local held = CoreLoop.Big.fainted
+	CoreLoop.Big.fainted = {}
+	for q, ch in pairs(held) do
+		if q.Parent then
+			Curse:FireClient(q, "wake")
+			if q.Character == ch and not losePending and not soloDead[q] then
+				standUp(q)
+			end
+		end
+	end
+end
+
 function CoreLoop.Big.run(kind: string?)
 	-- เรียกจากสมุดหมอผี (server/GhostBook ตั้งไว้ก่อนเรียก): ไม่นับโควตาคืนนั้น / รอดแล้วไม่ได้เงิน ไม่นับสถิติ
 	local fromBook = CoreLoop.Big.fromBook == true
@@ -3525,6 +3552,7 @@ function CoreLoop.Big.run(kind: string?)
 	remotes:SetAttribute("BigEvent", k) -- client/SceneryGhosts ไม่ปล่อยผีฉากระหว่างนี้
 	print("🌑 ผีใหญ่บุกประชิด: " .. k)
 	-- a throw inside must not leave Big.running / BigEvent set (that would stop big events and scenery ghosts for good)
+	CoreLoop.Big.fainted = {}
 	local okRun, r = pcall(CoreLoop.Big.mod.Run, k, {
 		notice = function(key: string, seconds: number, list: { Player }?)
 			if list then
@@ -3535,22 +3563,45 @@ function CoreLoop.Big.run(kind: string?)
 				Notice:FireAllClients(key, seconds)
 			end
 		end,
-		-- เสือสมิงจับได้ (server/SamingEvent): กระชากแผงเปิดแล้วลากคนออกไปนอนนอกร้าน (ผู้ใช้ 2026-12-08)
-		--   แผงต้องเปิดจริง ไม่งั้นคนที่ถูกลากออกไปกลับเข้าร้านไม่ได้ (เชือกดึงแผงอยู่ในร้าน)
+		-- เสือสมิงจับได้ (server/SamingEvent): กระชากแผงเปิดค้างไว้ให้เห็นตอนเช้า
 		openShutter = function()
 			if not isShutterOpen and shopOpened then
 				toggleShutter(true, "Saming")
 			end
 		end,
+		-- ตรวจคนอยู่นอกร้านตอนผีใหญ่บุก (แผงปิด+ไฟดับแล้ว): คนนั้นสลบค้างจนผีใหญ่ไป ไม่ตาย ไม่จบเกม
+		insideShop = Items.insideShop,
+		faintOutside = function(p: Player)
+			local ch = p.Character
+			if not ch or CoreLoop.Big.fainted[p] then
+				return
+			end
+			CoreLoop.Big.fainted[p] = ch
+			collapse(p)
+			Curse:FireClient(p, "downed")
+			print("😵 [" .. p.Name .. "] เข้าร้านไม่ทันตอนผีใหญ่มา (" .. k .. ") -> สลบจนผีไป")
+		end,
 	})
 	if not okRun then
 		warn("🌑 ผีใหญ่ error: " .. tostring(r))
+		CoreLoop.Big.wakeOutside()
 		CoreLoop.Big.running = false
 		remotes:SetAttribute("BigEvent", nil)
 		remotes:SetAttribute("BigOmen", nil)
 		if not kind then
 			CoreLoop.Big.roll()
 		end
+		return
+	end
+	if r.lethal then
+		-- เสือสมิงเข้าร้าน: ตายทั้งห้อง ได้ฉากจบที่ 5 ทันที (ไม่หักธูป ไม่ปลุกคนสลบ)
+		CoreLoop.Big.fainted = {}
+		CoreLoop.Big.lethalEnding = r.ending or "Ending_Beast"
+		gameOver = true
+		CoreLoop.Big.running = false
+		remotes:SetAttribute("BigEvent", nil)
+		remotes:SetAttribute("BigOmen", nil)
+		print("🐅 ผีใหญ่จับได้ (ตายทั้งห้อง -> " .. tostring(CoreLoop.Big.lethalEnding) .. ")")
 		return
 	end
 	if r.ok then
@@ -3581,6 +3632,7 @@ function CoreLoop.Big.run(kind: string?)
 		end
 		print("👻 ผีใหญ่จับได้ (" .. tostring(r.team or "player") .. ") ธูปเหลือ " .. incense)
 	end
+	CoreLoop.Big.wakeOutside()
 	CoreLoop.Big.running = false
 	CoreLoop.Big.quietUntil = os.clock() + CONFIG.BigCustomerPause -- ร้านเงียบสักพักก่อนลูกค้าคันต่อไป (spawnerLoop รอ)
 	remotes:SetAttribute("BigEvent", nil)
@@ -3648,6 +3700,8 @@ local function resetGame()
 	money = 0
 	incense = CONFIG.StartIncense
 	gameOver = false
+	CoreLoop.Big.lethalEnding = nil
+	CoreLoop.Big.fainted = {}
 	forceGhostNext = false
 	summoned = nil
 	AnomalyManager.NewNight() -- คืนใหม่: ผีลูกค้าทุกตัวกลับมาสุ่มได้อีก (ในคืนเดียวไม่ออกซ้ำ)
@@ -3657,6 +3711,7 @@ local function resetGame()
 	refreshIncense()
 	-- เริ่มคืน: มีน้ำมันติดตู้ไว้ครึ่งหลอด (เติมได้ 2 ครั้ง) ให้มือใหม่รับลูกค้าได้เลย พอหมดค่อยไปตักจากถังหลังร้านมาเติม
 	CoreLoop.Night.customerIndex = 0
+	CoreLoop.Night.ajarnDamSpawned = false
 	petrolLevel, dieselLevel = CONFIG.StartFuelLevel, CONFIG.StartFuelLevel
 	setFuelLevel(petrolLevel, 0.5)
 	setDieselLevel(dieselLevel, 0.5)
@@ -3985,7 +4040,39 @@ function CoreLoop.Start()
 				end
 			end
 			Weather.Reset() -- จบคืน: ฝนไม่ตกค้างเข้าคัทซีนเช้าหรือจอตาย
-			if incense <= 0 then
+			if CoreLoop.Big.lethalEnding then
+				-- ฉากจบที่ 5 (เสียงเรียกจากพงไพร): คัทซีนเช้าพี่ชายมาถึงปั๊ม -> การ์ดฉากจบสีอำพัน -> จอสรุป/เริ่มใหม่เหมือน Bad Ending
+				local endKey = CoreLoop.Big.lethalEnding
+				CoreLoop.Big.lethalEnding = nil
+				losePending = true
+				restartBy = nil
+				clearQueue()
+				for _, p in ipairs(Players:GetPlayers()) do
+					Prayer.Stop(p)
+				end
+				ServiceMinigame:FireAllClients("close")
+				CustomerSpeech:FireAllClients(nil)
+				remotes:SetAttribute("Cursed", false)
+				local okCut, errCut = pcall(Cutscene.BeastMorning)
+				if not okCut then
+					warn("[CoreLoop] BeastMorning ล้ม:", errCut)
+				end
+				local beastNewFor = AnomalyBook.UnlockEnding(endKey)
+				local loseRecap = CoreLoop.Recap()
+				loseRecap.ending = endKey
+				loseRecap.newFor = beastNewFor
+				GameState:FireAllClients("Lose", loseRecap)
+				while not restartBy do
+					task.wait(0.3)
+				end
+				task.wait(1.2)
+				losePending = false
+				table.clear(soloDead)
+				for _, p in ipairs(Players:GetPlayers()) do
+					p:LoadCharacter()
+				end
+				task.wait(1)
+			elseif incense <= 0 then
 				-- แพ้: ทุกคนล้มนอนตาย จอแดง ถามว่าจะเริ่มใหม่ไหม รอจนมีคนกด
 				losePending = true
 				restartBy = nil
@@ -4016,6 +4103,18 @@ function CoreLoop.Start()
 		end
 	end)
 end
+
+CoreLoop.AJARN_DAM = {
+	name = "Name_AjarnDam",
+	greet = "Greet_Uncle",
+	order = "Normal_Uncle",
+	voice = "M",
+	cast = "elder_m",
+	char = "human_ajarn_dam",
+	outfit = "ajarn_dam",
+	hair = "long_grey",
+	skinTint = Color3.fromRGB(214, 186, 163),
+}
 
 CoreLoop.Config = CONFIG
 return CoreLoop

@@ -71,6 +71,8 @@ local FX = {
 	Anomaly_ShoulderChild = { focus = "passenger", tint = Color3.fromRGB(110, 15, 35) },
 	Anomaly_ShroudPickup = { focus = "passenger", tint = Color3.fromRGB(190, 190, 180), extra = "grey" }, -- ศพห่อผ้าท้ายกระบะ (GhostPassengerModel)
 	Anomaly_BackFeet = { focus = "head", tint = Color3.fromRGB(95, 10, 10) }, -- ผีเท้ากลับหลัง (หน้าหลอนของลูกค้า)
+	Anomaly_Shadow = { focus = "shadow_driver", tint = Color3.fromRGB(24, 42, 68) }, -- คนเงาดำ (ร่างดำสนิท + ตาขาวอมฟ้าเรืองแสง)
+	Anomaly_Relatives = { focus = "relative", tint = Color3.fromRGB(72, 84, 88), extra = "grey" }, -- ญาติมารับ (หน้าผีชุดขาวผิวซีด)
 	Anomaly_NoUmbrella = { focus = "head", tint = Color3.fromRGB(200, 210, 255), extra = "lightning" },
 }
 local DEFAULT_FX = { focus = "head", tint = Color3.fromRGB(120, 0, 0) }
@@ -134,11 +136,12 @@ grey.Parent = Lighting
 --   ป้ายมรณะ / วิทยุสวดศพ / น้ำมันเลือด / เท้ากลับหลัง / คอหมุน ไม่มีร่างผีของตัวเอง เดิมจอหลอกเลยเป็นหน้าลูกค้าธรรมดา
 --   ร่างผีจาก ReplicatedStorage.GhostModels (กระดูกชุดเดียวกับชาวบ้าน วางทับตัวจริงได้พอดี) เลือกตามตัวละครลูกค้า (attribute Char)
 local FACE_SWAP: { [string]: { [string]: string } } = {
-	Anomaly_Cemetery = { human_base = "ghost_funeral_elder_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child" },
-	Anomaly_MonkRadio = { human_base = "ghost_shroud", human_female = "ghost_funeral_woman", human_elder_male = "ghost_shroud", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child" },
-	Anomaly_BloodFuel = { human_base = "ghost_funeral_elder_man", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_mirror", human_child = "ghost_child" },
-	Anomaly_BackFeet = { human_base = "ghost_shroud", human_female = "ghost_mirror", human_elder_male = "ghost_shroud", human_elder_female = "ghost_mirror", human_child = "ghost_child" },
-	Anomaly_NeckTwist = { human_base = "ghost_funeral_elder_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child" },
+	Anomaly_Cemetery = { human_base = "ghost_funeral_elder_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
+	Anomaly_MonkRadio = { human_base = "ghost_shroud", human_female = "ghost_funeral_woman", human_elder_male = "ghost_shroud", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
+	Anomaly_BloodFuel = { human_base = "ghost_funeral_elder_man", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_mirror", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
+	Anomaly_BackFeet = { human_base = "ghost_shroud", human_female = "ghost_mirror", human_elder_male = "ghost_shroud", human_elder_female = "ghost_mirror", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
+	Anomaly_Relatives = { human_base = "ghost_funeral_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_funeral_woman", human_ajarn_dam = "ghost_funeral_elder_man" },
+	Anomaly_NeckTwist = { human_base = "ghost_funeral_elder_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
 }
 local function swapBody(key: string?, driver: Instance): Model?
 	local set = key and FACE_SWAP[key]
@@ -356,6 +359,75 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 		if focus == "rider" and source:FindFirstChild("GhostRiderModel") then
 			local c = addClone(source.GhostRiderModel)
 			focusPart = boneFocus(c, "head")
+		elseif focus == "shadow_driver" then
+			local driver = source:FindFirstChild("DriverNPC")
+			if driver then
+				local c = addClone(driver)
+				local dbl = c:FindFirstChild("GhostDouble")
+				local rig: Instance = if dbl and dbl:IsA("Model") then dbl else c
+				local gRoot = rig:FindFirstChild("RootPart") :: BasePart?
+				local chain: { Bone } = {}
+				for _, d in ipairs(rig:GetDescendants()) do
+					if d:IsA("Bone") and string.lower(d.Name) == "head" then
+						local b: Instance? = d
+						while b and b:IsA("Bone") do
+							table.insert(chain, 1, b)
+							b = b.Parent
+						end
+						break
+					end
+				end
+				if gRoot and #chain > 0 then
+					local rest, posed = CFrame.identity, CFrame.identity
+					for _, b in ipairs(chain) do
+						rest = rest * b.CFrame
+						posed = posed * b.CFrame * b.Transform
+					end
+					local headCF = gRoot.CFrame * posed
+					-- วางลูกตาเรืองแสงให้ตรงกับท่าหัวของร่างโคลน (ใน ViewportFrame กระดูกไม่อัปเดต TransformedWorldCFrame เอง)
+					for _, ch in ipairs(rig:GetChildren()) do
+						if ch:IsA("BasePart") then
+							local off = ch:GetAttribute("HeadBoneOffset")
+							if typeof(off) == "Vector3" then
+								ch.CFrame = headCF * CFrame.new(off)
+							end
+						end
+					end
+					local toLocal = (gRoot.CFrame * rest).Rotation:Inverse()
+					local rigPivot = (rig :: Model):GetPivot()
+					local look = headCF.Rotation * (toLocal * rigPivot.LookVector)
+					local up = headCF.Rotation * (toLocal * rigPivot.UpVector)
+					local at = headCF.Position + up * 0.36
+					local p = Instance.new("Part")
+					p.Name = "FocusMarker"
+					p.Size = Vector3.new(0.6, 0.6, 0.6)
+					p.Transparency = 1
+					p.Anchored = true
+					p.CanCollide = false
+					p.CanQuery = false
+					p.CFrame = CFrame.lookAt(at, at + look)
+					p.Parent = rig
+					focusPart = p
+				else
+					focusPart = boneFocus(rig, "head") or (c:FindFirstChild("Head") :: BasePart?)
+				end
+			end
+		elseif focus == "relative" then
+			local grp = source:FindFirstChild("RelativesGroup")
+			if grp then
+				local rels: { Model } = {}
+				for _, ch in ipairs(grp:GetChildren()) do
+					if ch:IsA("Model") then
+						table.insert(rels, ch)
+					end
+				end
+				if #rels > 0 then
+					local chosen = rels[math.ceil(#rels / 2)]
+					local c = addClone(chosen)
+					c:SetAttribute("LookAtCamera", false)
+					focusPart = boneFocus(c, "head")
+				end
+			end
 		elseif focus == "passenger" and source:FindFirstChild("GhostPassengerModel") then
 			local c = addClone(source.GhostPassengerModel)
 			local fb = source.GhostPassengerModel:GetAttribute("FocusBone")
@@ -366,7 +438,7 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 		end
 		if not focusPart then
 			local driver = source:FindFirstChild("DriverNPC")
-			local ghost = if driver and focus == "head" then swapBody(key, driver) else nil
+			local ghost = if driver and (focus == "head" or focus == "relative") then swapBody(key, driver) else nil
 			if driver and ghost then
 				table.insert(roots, driver) -- ตอนเผยร่างผีในฉาก: ซ่อนลูกค้าตัวจริง
 				ghost.Parent = m
@@ -996,6 +1068,31 @@ local function revealGhost(key: string?, source: Instance?, plan: { [string]: an
 	elseif style == "side" then
 		startMove(movers, cam.CFrame.RightVector * side, 1.2)
 	end
+	local function syncShadowEyes()
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("Model") and d:GetAttribute("ShadowDouble") == true then
+				local hb: Bone? = nil
+				for _, b in ipairs(d:GetDescendants()) do
+					if b:IsA("Bone") and string.lower(b.Name) == "head" then
+						hb = b
+						break
+					end
+				end
+				if hb then
+					local hcf = hb.TransformedWorldCFrame
+					for _, ch in ipairs(d:GetChildren()) do
+						if ch:IsA("BasePart") then
+							local off = ch:GetAttribute("HeadBoneOffset")
+							if typeof(off) == "Vector3" then
+								ch.CFrame = hcf * CFrame.new(off)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
 	local start = model:GetPivot()
 	if style == "lunge" then
 		-- พุ่งเข้าหากล้อง (หยุดห่างราว 3 studs แล้วตัดเข้าจอผีหลอก)
@@ -1005,6 +1102,7 @@ local function revealGhost(key: string?, source: Instance?, plan: { [string]: an
 		while true do
 			local k = math.clamp((os.clock() - t1) / pause, 0, 1)
 			model:PivotTo(start + travel * (k * (0.6 + 0.4 * k)))
+			syncShadowEyes()
 			if k >= 1 then
 				break
 			end
@@ -1021,6 +1119,7 @@ local function revealGhost(key: string?, source: Instance?, plan: { [string]: an
 		while true do
 			local k = math.clamp((os.clock() - t1) / dash, 0, 1)
 			model:PivotTo(start + dir * 11 * k)
+			syncShadowEyes()
 			-- วิ่งออกไปเห็นชัดก่อน แล้วค่อยจางช่วงท้าย
 			setAlpha(1 - math.max(0, k - 0.7) / 0.3)
 			if k >= 1 then

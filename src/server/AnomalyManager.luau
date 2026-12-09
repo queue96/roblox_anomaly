@@ -579,6 +579,8 @@ local function copyRiderIK(driver: Model, ghost: Model)
 	end
 end
 
+local activeRelatives: Model? = nil
+
 AnomalyManager.Anomalies = {
 	-- 1. ผีไม่มีหัวซ้อนท้าย
 	Anomaly_Headless = {
@@ -630,7 +632,7 @@ AnomalyManager.Anomalies = {
 					local d = os.date("!*t", os.time() + 7 * 3600)
 					local dateTH = string.format("%d %s %d", d.day, TH_MONTHS[d.month], d.year + 543)
 					local dateEN = string.format("%d %s %d", d.day, EN_MONTHS[d.month], d.year)
-					ghostGui.Brightness = 1 -- เดิม 2 (ตัวหนังสือแดงเรือง): ป้ายกระดาษขาวไม่ต้องเรือง แค่อ่านออกในที่มืด
+					ghostGui.Brightness = 0.95 -- ไม่ขาวฟุ้งเกินตอนตาทิพย์เร่งแสง (PRAY_EXPOSURE=1.2) ตัวหนังสือชื่อ+วันมรณะอ่านคมชัดบนมือถือ
 					frame.BackgroundColor3 = Color3.fromRGB(226, 222, 208)
 					local ink = Color3.fromRGB(18, 16, 16)
 					for _, t in ipairs(frame:GetChildren()) do
@@ -656,10 +658,217 @@ AnomalyManager.Anomalies = {
 						local stroke = Instance.new("UIStroke")
 						stroke.Name = "MourningBorder"
 						stroke.Color = ink
-						stroke.Thickness = 5
+						stroke.Thickness = 7
 						stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 						stroke.Parent = frame
 					end
+				end
+				-- ของไว้ทุกข์ท้ายรถ (เห็นเฉพาะตอนพนมมือ): พวงมาลัยดอกดาวเรืองปั้นกลีบซ้อน + โบว์ผ้าขาวดำพลิ้วปลายตัดแฉก + กระถางธูปทรงถ้วยขาตั้งมีหูจับ
+				if plate:IsA("BasePart") and not v:FindFirstChild("CemeteryMourningDecor") then
+					local decor = Instance.new("Model")
+					decor.Name = "CemeteryMourningDecor"
+					local pcf = plate.CFrame
+					local ps = plate.Size
+					local halfW, halfH = ps.X * 0.5, ps.Y * 0.5
+					local backZ = ps.Z * 0.5 + 0.035 -- ฝั่งด้านหลังป้าย (NormalId.Back = +Z ของป้าย)
+
+					local function mkPart(name: string, shape: Enum.PartType, size: Vector3, cf: CFrame, col: Color3, mat: Enum.Material?): Part
+						local p = Instance.new("Part")
+						p.Name = name
+						p.Shape = shape
+						p.Size = size
+						p.CFrame = cf
+						p.Color = col
+						p.Material = mat or Enum.Material.SmoothPlastic
+						p.Anchored = true
+						p.CanCollide = false
+						p.CanTouch = false
+						p.CanQuery = false
+						p.CastShadow = false
+						p.Parent = decor
+						return p
+					end
+
+					-- วงรี/ทรงกลมยืดได้ (Roblox PartType.Ball บังคับทรงกลมเท่ากันทุกแกน -> ใช้ SpecialMesh Sphere สำหรับกลีบดอก/ตัวถ้วย/ปมผ้า)
+					local function mkEllipsoid(name: string, size: Vector3, cf: CFrame, col: Color3, mat: Enum.Material?): Part
+						local p = mkPart(name, Enum.PartType.Block, size, cf, col, mat)
+						local sm = Instance.new("SpecialMesh")
+						sm.MeshType = Enum.MeshType.Sphere
+						sm.Parent = p
+						return p
+					end
+
+					-- ดอกดาวเรืองปั้นกลีบซ้อน 3 ชั้น + กลีบเลี้ยงสีเขียว (แทนลูกกลมเรียบๆ)
+					local marigoldDeep = Color3.fromRGB(216, 108, 14)
+					local marigoldMid = Color3.fromRGB(244, 168, 20)
+					local marigoldBright = Color3.fromRGB(255, 204, 46)
+					local jasmineCol = Color3.fromRGB(238, 236, 228)
+					local leafCol = Color3.fromRGB(50, 84, 40)
+					local stemCol = Color3.fromRGB(46, 74, 38)
+
+					local function addMarigold(tag: string, cf: CFrame, scale: number)
+						-- กลีบเลี้ยงสีเขียวด้านหลัง
+						mkEllipsoid(tag .. "_Calyx", Vector3.new(0.085, 0.085, 0.045) * scale, cf * CFrame.new(0, 0, -0.025 * scale), leafCol)
+						-- กลีบชั้นนอก 2 กลีบไขว้ (สีส้มเข้ม)
+						mkEllipsoid(tag .. "_OutA", Vector3.new(0.135, 0.095, 0.075) * scale, cf * CFrame.Angles(0, 0, 0.35), marigoldDeep)
+						mkEllipsoid(tag .. "_OutB", Vector3.new(0.095, 0.135, 0.075) * scale, cf * CFrame.Angles(0, 0, -0.35), marigoldDeep)
+						-- กลีบชั้นกลาง (สีทองดาวเรือง)
+						mkEllipsoid(tag .. "_MidA", Vector3.new(0.108, 0.082, 0.068) * scale, cf * CFrame.new(0, 0, 0.022 * scale) * CFrame.Angles(0, 0, 0.9), marigoldMid)
+						mkEllipsoid(tag .. "_MidB", Vector3.new(0.082, 0.108, 0.068) * scale, cf * CFrame.new(0, 0, 0.022 * scale) * CFrame.Angles(0, 0, 0.15), marigoldMid)
+						-- เกสรยอดกลาง (เหลืองสว่าง)
+						mkEllipsoid(tag .. "_Crown", Vector3.new(0.065, 0.065, 0.055) * scale, cf * CFrame.new(0, 0, 0.042 * scale), marigoldBright)
+					end
+
+					-- 1) พวงมาลัยดอกดาวเรือง + ดอกมะลิคล้องโค้งธรรมชาติตามขอบบนป้าย + อุบะห้อย 2 ชั้นสองข้าง
+					local topPoints = 11
+					for i = 0, topPoints - 1 do
+						local u = (i / (topPoints - 1)) * 2 - 1 -- -1 .. +1
+						local x = u * (halfW + 0.09)
+						-- โค้งคล้องหย่อนกลางนิดๆ เหมือนพวงมาลัยพาดบนกรอบป้ายจริง
+						local archY = halfH + 0.07 + (1 - u * u) * 0.075 - (1 - math.abs(u)) * 0.025
+						local zOff = backZ + 0.025 + (1 - u * u) * 0.02
+						local tilt = CFrame.Angles(0.08, -u * 0.18, -u * 0.25)
+						if i % 2 == 0 then
+							addMarigold("GarlandTop_" .. i, pcf * CFrame.new(x, archY, zOff) * tilt, 0.92)
+						else
+							-- ดอกมะลิขาวแซมระหว่างดอกดาวเรือง
+							mkEllipsoid("GarlandJas_" .. i, Vector3.new(0.068, 0.082, 0.062), pcf * CFrame.new(x, archY, zOff + 0.01) * tilt, jasmineCol)
+							mkEllipsoid("GarlandLeaf_" .. i, Vector3.new(0.085, 0.038, 0.03), pcf * CFrame.new(x, archY + 0.04, zOff - 0.01) * CFrame.Angles(0, 0, u * 0.5), leafCol)
+						end
+					end
+
+					-- อุบะดอกมะลิ+ดาวเรืองห้อยข้างป้ายสองข้าง (สายหลัก + สายสั้นซ้อนด้านใน พลิ้วโค้งเข้าหาตัวป้ายนิดๆ)
+					for _, side in ipairs({ -1, 1 }) do
+						local baseX = side * (halfW + 0.085)
+						-- ก้านสีเขียวบาง
+						mkPart("UbaStem_" .. side, Enum.PartType.Cylinder, Vector3.new(0.56, 0.016, 0.016), pcf * CFrame.new(baseX, halfH - 0.25, backZ + 0.025) * CFrame.Angles(0, 0, math.pi / 2 + side * 0.04), stemCol)
+						-- เม็ดดอกมะลิขาวร้อยเรียงถี่ 5 เม็ด
+						for k = 1, 5 do
+							local t = (k - 1) / 4
+							local dx = baseX - side * (t * 0.025)
+							local dy = halfH - 0.04 - k * 0.088
+							mkEllipsoid("UbaBud_" .. side .. "_" .. k, Vector3.new(0.056, 0.072, 0.056), pcf * CFrame.new(dx, dy, backZ + 0.032) * CFrame.Angles(0, 0, side * 0.12), jasmineCol)
+						end
+						-- ดอกดาวเรืองตูมใหญ่ที่ปลายอุบะ
+						addMarigold("UbaEnd_" .. side, pcf * CFrame.new(baseX - side * 0.03, halfH - 0.56, backZ + 0.038) * CFrame.Angles(0.1, side * -0.15, 0), 0.95)
+						-- อุบะเส้นสั้นด้านใน (เพิ่มมิติพวงมาลัยไทยแท้)
+						for k = 1, 3 do
+							local dy = halfH - 0.06 - k * 0.08
+							mkEllipsoid("UbaIn_" .. side .. "_" .. k, Vector3.new(0.048, 0.062, 0.048), pcf * CFrame.new(baseX - side * 0.07, dy, backZ + 0.02) * CFrame.Angles(0, 0, side * -0.15), jasmineCol)
+						end
+						addMarigold("UbaInEnd_" .. side, pcf * CFrame.new(baseX - side * 0.08, halfH - 0.36, backZ + 0.025), 0.72)
+					end
+
+					-- 2) โบว์ผ้าขาวดำไว้ทุกข์ปั้นหูโบว์โค้ง 2 ชั้น + ชายผ้าพลิ้วโค้งปลายตัดแฉกตัว V (ไม่แข็งเป็นแผ่นตรง)
+					local clothWhite = Color3.fromRGB(228, 226, 218)
+					local clothBlack = Color3.fromRGB(22, 22, 25)
+					local bowY = halfH + 0.14
+					local bowZ = backZ + 0.075
+					-- ปมผ้าตรงกลางโบว์ + แถบขาวคาดปม
+					mkEllipsoid("MourningKnot", Vector3.new(0.11, 0.095, 0.075), pcf * CFrame.new(0, bowY, bowZ), clothBlack, Enum.Material.Fabric)
+					mkEllipsoid("MourningKnotTrim", Vector3.new(0.055, 0.098, 0.078), pcf * CFrame.new(0, bowY, bowZ + 0.004), clothWhite, Enum.Material.Fabric)
+					for _, side in ipairs({ -1, 1 }) do
+						-- หูโบว์สีดำ (มีมิติโค้งพอง) + หูโบว์สีขาวซ้อนด้านหน้า
+						mkEllipsoid("BowLoopB_" .. side, Vector3.new(0.24, 0.105, 0.055), pcf * CFrame.new(side * 0.135, bowY + 0.015, bowZ - 0.005) * CFrame.Angles(0, side * 0.22, side * -0.22), clothBlack, Enum.Material.Fabric)
+						mkEllipsoid("BowLoopW_" .. side, Vector3.new(0.19, 0.072, 0.052), pcf * CFrame.new(side * 0.125, bowY - 0.01, bowZ + 0.014) * CFrame.Angles(0, side * 0.22, side * -0.14), clothWhite, Enum.Material.Fabric)
+						-- ชายผ้าไว้ทุกข์ขาว-ดำห้อยพาดข้างกรอบป้ายแบบพลิ้ว S-wave 4 ท่อน + ปลายตัดแฉก V
+						local rx0 = side * (halfW + 0.175)
+						local wave = {
+							{ x = 0.00, y = 0.12, z = 0.00, rz = side * 0.09, rx = 0.05 },
+							{ x = side * 0.022, y = -0.06, z = 0.012, rz = side * -0.05, rx = -0.06 },
+							{ x = side * 0.012, y = -0.24, z = 0.004, rz = side * 0.07, rx = 0.07 },
+							{ x = side * 0.032, y = -0.41, z = 0.016, rz = side * -0.04, rx = -0.04 },
+						}
+						for sIdx, seg in ipairs(wave) do
+							local segCF = pcf * CFrame.new(rx0 + seg.x, seg.y, backZ + 0.01 + seg.z) * CFrame.Angles(seg.rx, side * -0.18, seg.rz)
+							mkPart("RibB_" .. side .. "_" .. sIdx, Enum.PartType.Block, Vector3.new(0.088, 0.20, 0.016), segCF, clothBlack, Enum.Material.Fabric)
+							mkPart("RibW_" .. side .. "_" .. sIdx, Enum.PartType.Block, Vector3.new(0.044, 0.195, 0.018), segCF * CFrame.new(side * 0.01, 0, 0.006), clothWhite, Enum.Material.Fabric)
+						end
+						-- ปลายตัดแฉกตัว V (swallowtail) ที่ปลายชายผ้า
+						local tipBase = pcf * CFrame.new(rx0 + side * 0.035, -0.52, backZ + 0.025) * CFrame.Angles(0, side * -0.18, 0)
+						mkPart("RibTipL_" .. side, Enum.PartType.Block, Vector3.new(0.038, 0.085, 0.016), tipBase * CFrame.new(-0.024, 0, 0) * CFrame.Angles(0, 0, -0.22), clothBlack, Enum.Material.Fabric)
+						mkPart("RibTipR_" .. side, Enum.PartType.Block, Vector3.new(0.038, 0.085, 0.016), tipBase * CFrame.new(0.024, 0, 0) * CFrame.Angles(0, 0, 0.22), clothBlack, Enum.Material.Fabric)
+					end
+
+					-- 3) กระถางธูปทองเหลือง/เซรามิกทรงถ้วยขาตั้งมีหูจับ (วางแนบบังโคลนเหนือป้าย ไม่เป็นกระป๋องตรงๆ) + ธูปเรียวสมจริง 3 ดอก
+					local brassBody = Color3.fromRGB(128, 98, 56)
+					local brassDark = Color3.fromRGB(88, 66, 38)
+					local brassRim = Color3.fromRGB(154, 120, 72)
+					local ashCol = Color3.fromRGB(170, 166, 158)
+					local potBaseCF = pcf * CFrame.new(0, halfH + 0.24, -0.10)
+					-- ฐานขาตั้งบาน -> คอคอด -> ตัวถ้วยป่องกลม -> คอบน -> ปากขอบม้วน
+					mkPart("UrnFoot", Enum.PartType.Cylinder, Vector3.new(0.045, 0.30, 0.30), potBaseCF * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, 0, math.pi / 2), brassDark, Enum.Material.Metal)
+					mkPart("UrnFootStep", Enum.PartType.Cylinder, Vector3.new(0.04, 0.22, 0.22), potBaseCF * CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.pi / 2), brassBody, Enum.Material.Metal)
+					mkPart("UrnStem", Enum.PartType.Cylinder, Vector3.new(0.05, 0.16, 0.16), potBaseCF * CFrame.new(0, 0.10, 0) * CFrame.Angles(0, 0, math.pi / 2), brassDark, Enum.Material.Metal)
+					mkEllipsoid("UrnBelly", Vector3.new(0.38, 0.23, 0.38), potBaseCF * CFrame.new(0, 0.21, 0), brassBody, Enum.Material.Metal)
+					mkPart("UrnBand", Enum.PartType.Cylinder, Vector3.new(0.025, 0.385, 0.385), potBaseCF * CFrame.new(0, 0.22, 0) * CFrame.Angles(0, 0, math.pi / 2), brassRim, Enum.Material.Metal)
+					mkPart("UrnNeck", Enum.PartType.Cylinder, Vector3.new(0.055, 0.29, 0.29), potBaseCF * CFrame.new(0, 0.31, 0) * CFrame.Angles(0, 0, math.pi / 2), brassDark, Enum.Material.Metal)
+					mkPart("UrnRim", Enum.PartType.Cylinder, Vector3.new(0.045, 0.35, 0.35), potBaseCF * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.pi / 2), brassRim, Enum.Material.Metal)
+					-- หูจับโค้งสองข้างกระถางธูป
+					for _, side in ipairs({ -1, 1 }) do
+						mkEllipsoid("UrnEar_" .. side, Vector3.new(0.075, 0.12, 0.05), potBaseCF * CFrame.new(side * 0.20, 0.23, 0) * CFrame.Angles(0, 0, side * 0.2), brassRim, Enum.Material.Metal)
+					end
+					-- ขี้เถ้าธูปนูนกลางถ้วย
+					mkEllipsoid("UrnAsh", Vector3.new(0.28, 0.075, 0.28), potBaseCF * CFrame.new(0, 0.355, 0), ashCol, Enum.Material.Sand)
+
+					-- ธูป 3 ดอกเรียวสมจริง (ก้านไม้แดง + ตัวธูปสีน้ำตาลอ่อน + เถ้าปลายธูปสีเทา + ปลายไฟแดงเล็กพอดีตา)
+					local tipHost: Part? = nil
+					local stickSpecs = {
+						{ x = -0.055, z = 0.01, rz = 0.11, rx = -0.04, h = 0.56 },
+						{ x = 0.0, z = -0.015, rz = 0.0, rx = 0.03, h = 0.62 },
+						{ x = 0.055, z = 0.015, rz = -0.11, rx = -0.03, h = 0.54 },
+					}
+					for idx, sp in ipairs(stickSpecs) do
+						local sBase = potBaseCF * CFrame.new(sp.x, 0.37, sp.z) * CFrame.Angles(sp.rx, 0, sp.rz)
+						-- ก้านไม้แดงด้านล่าง
+						mkPart("IncenseRed_" .. idx, Enum.PartType.Cylinder, Vector3.new(0.14, 0.014, 0.014), sBase * CFrame.new(0, 0.07, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(148, 42, 36), Enum.Material.Wood)
+						-- เนื้อธูปสีน้ำตาลอ่อน
+						local bodyLen = sp.h - 0.20
+						mkPart("IncenseBody_" .. idx, Enum.PartType.Cylinder, Vector3.new(bodyLen, 0.020, 0.020), sBase * CFrame.new(0, 0.14 + bodyLen * 0.5, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(178, 148, 102), Enum.Material.Sand)
+						-- ขี้เถ้าปลายธูปสีเทาเข้ม
+						mkPart("IncenseChar_" .. idx, Enum.PartType.Cylinder, Vector3.new(0.055, 0.019, 0.019), sBase * CFrame.new(0, sp.h - 0.03, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(68, 66, 64), Enum.Material.Sand)
+						-- ปลายไฟธูปสีส้มแดงขนาดเล็กสมจริง (ไม่โตเป็นลูกแก้ว)
+						local ember = mkPart("IncenseEmber_" .. idx, Enum.PartType.Ball, Vector3.one * 0.026, sBase * CFrame.new(0, sp.h, 0), Color3.fromRGB(255, 112, 28), Enum.Material.Neon)
+						if idx == 2 then
+							tipHost = ember
+						end
+					end
+					if tipHost then
+						-- แสงธูปอุ่นๆ นวลตา ส่องพวงมาลัยและป้ายมรณะให้ชัดโดยไม่ฟุ้งขาว
+						local glow = Instance.new("PointLight")
+						glow.Name = "MourningGlow"
+						glow.Color = Color3.fromRGB(255, 178, 108)
+						glow.Range = 5.0
+						glow.Brightness = 0.48
+						glow.Shadows = false
+						glow.Parent = tipHost
+
+						-- ควันธูปลอยสูง ~3.5-4.5 studs ให้สังเกตเห็นได้ทันทีตั้งแต่ยืนคุยอยู่หน้าเคาน์เตอร์ร้าน
+						local smoke = Instance.new("ParticleEmitter")
+						smoke.Name = "IncenseSmoke"
+						smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+						smoke.Color = ColorSequence.new(Color3.fromRGB(228, 232, 236), Color3.fromRGB(185, 192, 198))
+						smoke.Size = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.14),
+							NumberSequenceKeypoint.new(0.45, 0.52),
+							NumberSequenceKeypoint.new(1, 1.10),
+						})
+						smoke.Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.74),
+							NumberSequenceKeypoint.new(0.25, 0.44),
+							NumberSequenceKeypoint.new(1, 1),
+						})
+						smoke.Lifetime = NumberRange.new(2.2, 3.2)
+						smoke.Rate = 12
+						smoke.Speed = NumberRange.new(1.1, 1.7)
+						smoke.SpreadAngle = Vector2.new(14, 14)
+						smoke.RotSpeed = NumberRange.new(-28, 28)
+						smoke.LightInfluence = 0.35
+						smoke.Parent = tipHost
+					end
+
+					decor.Parent = v
+					ghostOnly(decor)
 				end
 				normalOnly((plate :: any).NormalPlate)
 				veil((plate :: any).GhostPlate, GHOST_TAG, "Enabled", true, false)
@@ -789,9 +998,8 @@ AnomalyManager.Anomalies = {
 				local pump = group:FindFirstChild(pumpName)
 				local liquid = pump and pump:FindFirstChild("FuelLiquid") :: BasePart?
 				if pump and liquid and not pump:FindFirstChild("BloodFuel") then
-					-- ค่อยๆ แดง: สลับเป็นชิ้นเลือดทันที (หน้าตาเหมือนน้ำมันเดิมเป๊ะ วัสดุเดิม) แล้ว Client ไล่สีไปแดงใน BLOOD_TINT วิ
-					-- (เดิมเฟดความโปร่งข้ามกัน 2 ชิ้น 3 วิ -> ช่วงกลางทั้งคู่โปร่งจนหลอดดูว่างเปล่า ผู้ใช้ 2026-11-08)
-					local BLOOD_TINT = 3
+					-- ค่อยๆ แดงไวขึ้น (1.1 วิ แทน 3 วิ) + เดือดปุดๆ + ควัน/ไอดำลอย + ไฟตู้ปั๊มกระพริบ (สู้ฟิลเตอร์ Saturation=-0.55 ตอนพนมมือ)
+					local BLOOD_TINT = 1.1
 					local blood = apparition(liquid, "BloodFuel") :: BasePart
 					local red = Color3.fromRGB(110, 8, 12)
 					blood:SetAttribute("VeilTintFrom", liquid.Color)
@@ -808,8 +1016,130 @@ AnomalyManager.Anomalies = {
 						blood:SetAttribute("VeilTintSATo", saRed)
 						sa.Color = saRed
 					end
+
+					-- 1) ฟองเดือดปุดๆ แบบ 3D ทึบ (Transparency = 0 เพื่อให้มองทะลุ GlassTube ของ Roblox ได้จริงบนทุกกราฟิก/มือถือ!)
+					--    PrayerController ขยับฟองขึ้นลง-ขยายยุบตาม tag "GhostBoilBubble" เฉพาะตอนตาทิพย์เปิด
+					local topY = math.max(0.35, blood.Size.Y * 0.48)
+					local bubColors = { Color3.fromRGB(145, 22, 24), Color3.fromRGB(95, 14, 18), Color3.fromRGB(175, 42, 36) }
+					for i = 1, 8 do
+						local ang = (i / 8) * math.pi * 2 + (i % 2) * 0.25
+						local rad = if i % 2 == 0 then 0.18 else 0.31
+						local bx, bz = math.cos(ang) * rad, math.sin(ang) * rad
+						local bub = Instance.new("Part")
+						bub.Name = "BoilBubble_" .. i
+						bub.Shape = Enum.PartType.Ball
+						local sz = 0.13 + (i % 3) * 0.045
+						bub.Size = Vector3.one * sz
+						bub.Color = bubColors[((i - 1) % #bubColors) + 1]
+						bub.Material = Enum.Material.SmoothPlastic
+						bub.Reflectance = 0.25
+						bub.Transparency = 0
+						bub.Anchored = true
+						bub.CanCollide = false
+						bub.CanTouch = false
+						bub.CanQuery = false
+						bub.CastShadow = false
+						local baseCF = blood.CFrame * CFrame.new(bx, topY - 0.04, bz)
+						bub.CFrame = baseCF
+						bub:SetAttribute("BoilBaseCF", baseCF)
+						bub:SetAttribute("BoilBaseSize", sz)
+						bub:SetAttribute("BoilPhase", i * 0.85)
+						bub.Parent = blood
+						CollectionService:AddTag(bub, "GhostBoilBubble")
+					end
+
+					-- จุดปล่อยควัน/ไอดำเหนือฝาครอบหลอดแก้ว (นอก GlassTube ไม่โดนวัสดุ Glass บัง ParticleEmitter)
+					local topAtt = Instance.new("Attachment")
+					topAtt.Name = "BoilTop"
+					topAtt.Position = Vector3.new(0, topY + 0.55, 0)
+					topAtt.Parent = blood
+
+					local boilSparks = Instance.new("ParticleEmitter")
+					boilSparks.Name = "BoilVapor"
+					boilSparks.Color = ColorSequence.new(Color3.fromRGB(165, 42, 38), Color3.fromRGB(65, 18, 22))
+					boilSparks.Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.14),
+						NumberSequenceKeypoint.new(0.5, 0.24),
+						NumberSequenceKeypoint.new(1, 0.04),
+					})
+					boilSparks.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.15),
+						NumberSequenceKeypoint.new(0.7, 0.35),
+						NumberSequenceKeypoint.new(1, 1),
+					})
+					boilSparks.Lifetime = NumberRange.new(0.45, 0.85)
+					boilSparks.Rate = 22
+					boilSparks.Speed = NumberRange.new(0.7, 1.5)
+					boilSparks.EmissionDirection = Enum.NormalId.Top
+					boilSparks.SpreadAngle = Vector2.new(34, 34)
+					boilSparks.LightInfluence = 0.25
+					boilSparks.Parent = topAtt
+
+					-- 2) ควัน/ไอดำ-เทาเข้มลอยพวยพุ่งเหนือหลอดแก้ว เห็นชัดทันทีแม้จอมือถือและฟิลเตอร์สีซีด
+					local mist = Instance.new("ParticleEmitter")
+					mist.Name = "DarkMist"
+					mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+					mist.Color = ColorSequence.new(Color3.fromRGB(96, 78, 82), Color3.fromRGB(26, 20, 22))
+					mist.Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.55),
+						NumberSequenceKeypoint.new(0.45, 1.25),
+						NumberSequenceKeypoint.new(1, 2.05),
+					})
+					mist.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.68),
+						NumberSequenceKeypoint.new(0.25, 0.24),
+						NumberSequenceKeypoint.new(1, 1),
+					})
+					mist.Lifetime = NumberRange.new(1.6, 2.6)
+					mist.Rate = 18
+					mist.Speed = NumberRange.new(1.05, 1.95)
+					mist.SpreadAngle = Vector2.new(28, 28)
+					mist.RotSpeed = NumberRange.new(-40, 40)
+					mist.LightInfluence = 0.25
+					mist.Parent = topAtt
+
+					-- 3) ไฟตู้ปั๊มกระพริบวางชิดด้านหน้านอกหลอดแก้ว สาดแสงกระพริบลงตัวตู้และพื้นหน้าร้านให้เห็นชัดจากหางตา
+					local lampAtt = Instance.new("Attachment")
+					lampAtt.Name = "PumpFlickerAtt"
+					lampAtt.Position = Vector3.new(0, 0.35, 0.72)
+					lampAtt.Parent = blood
+					local flickerLight = Instance.new("PointLight")
+					flickerLight.Name = "BloodPumpFlicker"
+					flickerLight.Color = Color3.fromRGB(205, 58, 42)
+					flickerLight.Range = 14
+					flickerLight.Brightness = 2.4
+					flickerLight.Shadows = false
+					flickerLight:SetAttribute("BaseBrightness", 2.4)
+					flickerLight.Parent = lampAtt
+					CollectionService:AddTag(flickerLight, "GhostFlickerLight")
+
+					-- เสียงน้ำมันเดือดปุดๆ 3D เบาๆ (ใช้เสียง FuelGlugLoop ที่มีอยู่แล้วปรับช้าลง — ได้ยินเฉพาะตอนพนมมือ)
+					local glugPreset = SoundBank.Presets and SoundBank.Presets.FuelGlugLoop
+					if glugPreset then
+						local boilId = SoundBank.ResolveId(glugPreset :: any)
+						if type(boilId) == "string" and boilId ~= "" then
+							local boilSnd = Instance.new("Sound")
+							boilSnd.Name = "BloodBoilSound"
+							boilSnd.SoundId = boilId
+							boilSnd.Volume = 0.42
+							boilSnd.PlaybackSpeed = 0.66
+							boilSnd.Looped = true
+							boilSnd.RollOffMode = Enum.RollOffMode.InverseTapered
+							boilSnd.RollOffMinDistance = 4
+							boilSnd.RollOffMaxDistance = 26
+							local eq = Instance.new("EqualizerSoundEffect")
+							eq.LowGain = 2
+							eq.MidGain = 0
+							eq.HighGain = -12
+							eq.Parent = boilSnd
+							boilSnd.Parent = blood
+							boilSnd:Play()
+						end
+					end
+
 					blood.Parent = pump
 					ghostOnly(blood, nil, nil, 0)
+					flickerLight:SetAttribute("VeilFade", 0.35)
 					normalOnly(liquid)
 					liquid:SetAttribute("VeilFade", 0)
 				end
@@ -932,7 +1262,228 @@ AnomalyManager.Anomalies = {
 			humanGhost(v, "backfeet")
 		end,
 	},
+	-- 15. คนเงาดำ (2026-12-09): มองปกติเป็นลูกค้าธรรมดา พอพนมมือตัวลูกค้ากลายเป็นเงาดำสนิททั้งตัว เหลือแค่ตาขาวอมฟ้าเรืองแสง 2 จุดจ้องมา
+	--   เกิดได้กับลูกค้าทุกแบบ (มอไซค์ ซาเล้ง ตุ๊กตุ๊ก เก๋ง กระบะ คนเดิน/จักรยาน)
+	Anomaly_Shadow = {
+		apply = function(v)
+			humanGhost(v, "shadow")
+		end,
+	},
+	-- 16. ญาติมารับ (2026-12-09): มองปกติเป็นลูกค้าธรรมดา พอพนมมือมีคนชุดขาวผิวซีด 3–4 คนยืนนิ่งเรียงแถวอยู่หลังรถ/หลังลูกค้า จ้องมาที่ร้าน
+	--   เกิดได้กับลูกค้าทุกแบบ · มี reset() -> IsWorld = true -> CoreLoop วางตอนลูกค้าจอดที่ตู้แล้ว (ไม่ลากตามรถตอนขับเข้า)
+	--   และลบออกทันทีตอนลูกค้าเริ่มออกจากร้าน (CoreLoop เรียก AnomalyManager.ClearRelatives)
+	Anomaly_Relatives = {
+		apply = function(v)
+			if not (v and v.Parent) then
+				return
+			end
+			AnomalyManager.ClearRelatives(v)
+			v:SetAttribute("RelativesCancelled", nil)
+			-- หน่วง 0.75 วิ (ระหว่างที่ VeilLock ยังล็อกอยู่ 2-5 วิ) ให้ NetSmooth / SmoothDrive ฝั่ง Client หมุนและหยุดรถ/คนเดินเสร็จสมบูรณ์ก่อน
+			-- ไม่งั้นตอน Client หันตัวคนเดิน (Pedestrian.Face) ย้อนหลัง จะเหวี่ยง RelativesGroup ที่อยู่ใต้ v หมุนตามไปด้วย 90°
+			task.delay(0.75, function()
+				if not (v and v.Parent) or v:GetAttribute("RelativesCancelled") == true then
+					return
+				end
+				local pool = {}
+				for _, name in ipairs({ "ghost_funeral_man", "ghost_funeral_woman", "ghost_funeral_elder_man", "ghost_funeral_elder_woman" }) do
+					if GhostNPC.Has(name) then
+						table.insert(pool, name)
+					end
+				end
+				if #pool == 0 then
+					return
+				end
+				-- สุ่มสลับไม่ซ้ำหน้าตา
+				for i = #pool, 2, -1 do
+					local j = math.random(i)
+					pool[i], pool[j] = pool[j], pool[i]
+				end
+
+				local bbCF, bbSize = v:GetBoundingBox()
+				local piv = v:GetPivot()
+				local fwd = Vector3.new(piv.LookVector.X, 0, piv.LookVector.Z)
+				fwd = if fwd.Magnitude > 0.01 then fwd.Unit else Vector3.new(1, 0, 0)
+				local rearDir = -fwd
+				local sideDir = Vector3.new(-rearDir.Z, 0, rearDir.X).Unit
+
+				local rearHalf = math.abs(rearDir:Dot(bbCF.RightVector)) * (bbSize.X * 0.5)
+					+ math.abs(rearDir:Dot(bbCF.UpVector)) * (bbSize.Y * 0.5)
+					+ math.abs(rearDir:Dot(bbCF.LookVector)) * (bbSize.Z * 0.5)
+
+				local centerXZ = Vector3.new(bbCF.Position.X, 0, bbCF.Position.Z)
+				local REAR_GAP = 2.6
+				local SPACING = 2.35
+
+				-- จุดอ้างอิงหน้าร้านสำหรับหันหน้าจ้องเข้าหาร้าน และจัดแนวแถวไม่ให้ยืนบังกันเองหรือหลบหลังตู้ปั๊ม
+				local shutter = interactive:FindFirstChild("ShutterDoor")
+				local env = Workspace:FindFirstChild("MapEnvironment")
+				local shack = env and env:FindFirstChild("ShackStructure") :: Model?
+				local shopPos = if shutter and shutter:IsA("BasePart")
+					then shutter.Position
+					elseif shack then shack:GetPivot().Position
+					elseif gasPump then (gasPump :: Model):GetPivot().Position
+					else Vector3.new(0, 0, 10)
+				local shopXZ = Vector3.new(shopPos.X, 0, shopPos.Z)
+				local awayVec = centerXZ - shopXZ
+				local awayShop = if awayVec.Magnitude > 0.1 then awayVec.Unit else Vector3.new(0, 0, -1)
+
+				-- คนเดิน/จักรยานหันหน้าร้านอยู่แล้ว -> เรียงแถวขวางด้านหลังตรงๆ (sideDir)
+				-- รถจอดขวางถนน -> เรียงแนวขนานถนนต่อท้ายรถ (rearDir) เพื่อให้มองจากหน้าร้านเห็นครบทุกตัวเรียงหน้ากระดาน ไม่ยืนซ้อนหลังกันและไม่บังตู้ปั๊ม
+				local facingShop = rearDir:Dot(awayShop) > 0.6
+				local rowDir = if facingShop then sideDir else rearDir
+				local rowAnchor = if facingShop
+					then centerXZ + rearDir * (rearHalf + REAR_GAP)
+					else centerXZ + rearDir * (rearHalf + REAR_GAP) + awayShop * 0.5
+
+				local group = Instance.new("Model")
+				group.Name = "RelativesGroup"
+				group.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+				group.Parent = v
+				activeRelatives = group
+
+				local overlap = OverlapParams.new()
+				overlap.FilterType = Enum.RaycastFilterType.Exclude
+				local exclude: { Instance } = { Workspace.Terrain, group }
+				for _, pl in ipairs(game:GetService("Players"):GetPlayers()) do
+					if pl.Character then
+						table.insert(exclude, pl.Character)
+					end
+				end
+				overlap.FilterDescendantsInstances = exclude
+
+				local function isClear(posXZ: Vector3, gy: number): boolean
+					local hits = Workspace:GetPartBoundsInBox(CFrame.new(posXZ.X, gy + 3.0, posXZ.Z), Vector3.new(1.6, 4.8, 1.6), overlap)
+					for _, p in ipairs(hits) do
+						if p:IsDescendantOf(v) or (p.CanCollide and p.Transparency < 1) then
+							return false
+						end
+					end
+					return true
+				end
+
+				local count = if math.random() < 0.35 then 4 else 3
+				local spawned: { Model } = {}
+				for i = 1, count do
+					local along = if facingShop then (i - (count + 1) / 2) * SPACING else (i - 1) * SPACING
+					local chosenPos: Vector3? = nil
+					local chosenY = bbCF.Position.Y
+					for _, tryOff in ipairs({
+						Vector3.zero,
+						awayShop * 1.6,
+						rearDir * 2.0,
+						rearDir * 2.0 + awayShop * 1.6,
+					}) do
+						local cand = rowAnchor + rowDir * along + tryOff
+						local gy = groundAt(Vector3.new(cand.X, bbCF.Position.Y, cand.Z))
+						if isClear(cand, gy) then
+							chosenPos = cand
+							chosenY = gy
+							break
+						end
+					end
+					if chosenPos then
+						local tplName = pool[((i - 1) % #pool) + 1]
+						local feet = Vector3.new(chosenPos.X, chosenY, chosenPos.Z)
+						local look = Vector3.new(shopPos.X, chosenY, shopPos.Z)
+						local cf = if (look - feet).Magnitude > 0.1 then CFrame.lookAt(feet, look) else CFrame.new(feet)
+						local m = GhostNPC.Spawn(tplName, cf, "ghost_idle")
+						if m then
+							CollectionService:RemoveTag(m, "NetSmooth") -- ยืนนิ่ง ไม่ต้องเกลี่ยตำแหน่ง
+							m.Name = "Relative_" .. i
+							m:SetAttribute("FocusBone", "head")
+							m:SetAttribute("LookAtCamera", true)
+							-- ยืนตรงนิ่งสนิท แขนห้อยข้างลำตัว มีแค่หัวที่ค่อยๆ หันมองตามคนสวด (ไม่ค่อมแขนแบบท่าซอมบี้)
+							m:SetAttribute("StillBones", "hips,spine,chest,thigh.L,shin.L,foot.L,thigh.R,shin.R,foot.R,upper_arm.L,forearm.L,hand.L,upper_arm.R,forearm.R,hand.R")
+							m:SetAttribute("ArmsDown", 0.88)
+							for _, ch in ipairs(m:GetChildren()) do
+								if ch:IsA("MeshPart") and ch.Name ~= "RootPart" then
+									ch.Transparency = 0
+									if ch.Name == "BodyHead" or ch.Name == "Body" or string.sub(ch.Name, 1, 5) == "Skin_" then
+										local sa = ch:FindFirstChildOfClass("SurfaceAppearance")
+										if sa then
+											pcall(function()
+												(sa :: any).Color = Color3.fromRGB(168, 188, 178)
+											end)
+										else
+											ch.Color = Color3.fromRGB(168, 188, 178)
+										end
+									elseif string.sub(ch.Name, 1, 7) == "Outfit_" or string.sub(ch.Name, 1, 6) == "Cloth_" then
+										for _, sub in ipairs(ch:GetChildren()) do
+											if sub:IsA("SurfaceAppearance") then
+												sub:Destroy()
+											end
+										end
+										ch.TextureID = ""
+										ch.Color = Color3.fromRGB(230, 228, 220)
+										ch.Material = Enum.Material.SmoothPlastic
+									elseif ch.Name == "BodyUpper" or ch.Name == "BodyLower" or ch.Name == "LowerWide" or ch.Name == "LowerSkirt" then
+										local sa = ch:FindFirstChildOfClass("SurfaceAppearance")
+										if sa then
+											pcall(function()
+												(sa :: any).Color = Color3.fromRGB(238, 240, 236)
+											end)
+										else
+											ch.Color = Color3.fromRGB(230, 228, 220)
+										end
+									end
+								end
+							end
+							m.Parent = group
+							table.insert(spawned, m)
+						end
+					end
+				end
+
+				if #spawned == 0 then
+					group:Destroy()
+					if activeRelatives == group then
+						activeRelatives = nil
+					end
+					return
+				end
+
+				-- แสงเย็นอ่อนๆ ที่คนกลางให้เห็นชุดขาวชัดแม้ยืนห่างหลังท้ายกระบะ
+				local mid = spawned[math.ceil(#spawned / 2)]
+				local midRoot = mid:FindFirstChild("RootPart") :: BasePart?
+				if midRoot then
+					local a = Instance.new("Attachment")
+					a.Position = Vector3.new(0, 3.6, 0)
+					a.Parent = midRoot
+					local l = Instance.new("PointLight")
+					l.Color = Color3.fromRGB(185, 215, 210)
+					l.Range = 10
+					l.Brightness = 0.55
+					l.Shadows = false
+					l.Parent = a
+				end
+				ghostOnly(group)
+			end)
+		end,
+		reset = function()
+			AnomalyManager.ClearRelatives(nil)
+		end,
+	},
 } :: { [string]: Anomaly }
+
+function AnomalyManager.ClearRelatives(v: Model?)
+	if v then
+		v:SetAttribute("RelativesCancelled", true)
+		local grp = v:FindFirstChild("RelativesGroup")
+		if grp then
+			unveil(grp)
+			grp:Destroy()
+		end
+	end
+	local active = activeRelatives
+	if active and (not v or active.Parent == v or not active.Parent) then
+		activeRelatives = nil
+		if active.Parent then
+			unveil(active)
+			active:Destroy()
+		end
+	end
+end
 
 -- ---------------------------------------------------------------- ผีฉาก (ไม่เกี่ยวกับลูกค้า / งานในร้าน)
 -- โผล่นานๆ ครั้ง (CoreLoop.sceneryLoop) ให้เห็นเฉยๆ ทุกคนเห็นได้โดยไม่ต้องพนมมือ ปกติซ่อนไว้ ไม่ค้างในฉาก
