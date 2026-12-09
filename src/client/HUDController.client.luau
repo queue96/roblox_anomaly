@@ -1763,6 +1763,9 @@ end)
 
 -- ---------------------------------------------------------------- ผีหลอก (เติมน้ำมันให้ผี)
 TriggerJumpscare.OnClientEvent:Connect(function(_anomalyKey: string?, _source: Instance?, reason: string?)
+	if _anomalyKey == "Big_Saming" then
+		return -- เสือสมิงมีฉากจับของตัวเอง (client/SamingFX) ไม่แฟลชขาวซ้ำหลังฟื้น
+	end
 	flash.BackgroundTransparency = 0.1
 	TweenService:Create(flash, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
 	-- reason "chased" = วิ่งตามผีที่ไล่ไปแล้ว (ไม่ได้เติมน้ำมันให้)

@@ -107,6 +107,7 @@ type Plan = {
 	coffin: boolean?, -- แบกโลง (ServerStorage.GhostProps.Coffin) ด้วยกำปั้นขวาของผีตัวแรก
 	giant: boolean?, -- เปรต: บทของตัวเอง (runGiant) แทนเดินตามผัง
 	knock: boolean?, -- เสียงเคาะแผงสังกะสีเป็นจังหวะตลอดช่วง Danger (ปอบเคาะแผง: เดิมเงียบ มีแค่ท่า 2026-11-08)
+	saming: boolean?, -- เสือสมิง (ต้นแบบ 2026-12-07): บทของตัวเองใน server/SamingEvent ตัวเสือชั่วคราวสร้างในโค้ด
 }
 
 -- ขบวนแห่ศพ: แบกโลง 2 คาน คานละ 2 คน (หน้า/หลัง ห่างกัน COFFIN_GAP) ศพห่อผ้าลอยตามหลัง
@@ -214,6 +215,12 @@ local function plans(): { [string]: Plan }
 			},
 			rules = SHUT_DARK,
 			giant = true,
+		},
+		-- เสือสมิง (ต้นแบบ ผู้ใช้ 2026-12-07): ไม่อยู่ใน Kinds = ไม่สุ่มในเกมจริง เรียกได้จากแผง admin เท่านั้น
+		Saming = {
+			ghosts = {},
+			rules = SHUT_DARK,
+			saming = true,
 		},
 		Funeral = {
 			ghosts = procession(),
@@ -748,6 +755,18 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 	local group = Instance.new("Model")
 	group.Name = "BigEvent_" .. kind
 	group:SetAttribute("FocusBone", plan.focus or "head")
+	if plan.saming then
+		group.Parent = Workspace:FindFirstChild("AnomalyProps") or Workspace
+		return require(script.Parent:WaitForChild("SamingEvent")).Run(kind, plan, ctx, group, {
+			groundAt = groundAt,
+			shutterClosed = shutterClosed,
+			activePlayers = activePlayers,
+			playerFault = playerFault,
+			lightsOn = Power.LightsOn,
+			grace = cfg.Grace,
+			fade = fade,
+		})
+	end
 	local live: { Live } = {}
 	for _, g in ipairs(plan.ghosts) do
 		local m = GhostNPC.Spawn(g.name, CFrame.new(), g.clips[1] or nil)

@@ -56,6 +56,7 @@ local FX = {
 	-- ผีใหญ่บุกประชิด (server/BigEvents): source = กลุ่มผีที่กำลังเดินอยู่
 	Big_Krasue = { focus = "rigged", tint = Color3.fromRGB(170, 20, 0) },
 	Big_Pret = { focus = "rigged", tint = Color3.fromRGB(50, 40, 30) },
+	Big_Saming = { focus = "rigged", tint = Color3.fromRGB(60, 45, 20) }, -- เสือสมิง (ต้นแบบ: กล่องดำ + ตาเรือง)
 	-- ป้ายผี (server/RobuxShop): มีคนซื้อแกล้ง กระสือโผล่หลอกทุกคนในห้อง (source = แม่แบบ GhostModels.Krasue)
 	Prank_Poster = { focus = "rigged", tint = Color3.fromRGB(170, 20, 0) },
 	Big_Funeral = { focus = "rigged", tint = Color3.fromRGB(200, 200, 190), extra = "grey" },
@@ -1129,6 +1130,9 @@ local function runScare(key: string?, source: Instance?, reason: string?, plan: 
 	busy = false
 end
 TriggerJumpscare.OnClientEvent:Connect(function(key: string?, source: Instance?, reason: string?, plan: any?)
+	if key == "Big_Saming" then
+		return -- เสือสมิงมีฉากจับของตัวเอง (client/SamingFX: ตะปบ กดลงพื้น ลากออกไปนอกร้าน)
+	end
 	runScare(key, source, reason, plan)
 end)
 -- ผีหลอกเฉพาะเครื่องนี้ (ผีฉาก: client/SceneryGhostWatch) ไม่ผ่านเซิร์ฟเวอร์ คนอื่นไม่เห็น

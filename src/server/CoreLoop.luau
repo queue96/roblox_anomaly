@@ -3535,6 +3535,13 @@ function CoreLoop.Big.run(kind: string?)
 				Notice:FireAllClients(key, seconds)
 			end
 		end,
+		-- เสือสมิงจับได้ (server/SamingEvent): กระชากแผงเปิดแล้วลากคนออกไปนอนนอกร้าน (ผู้ใช้ 2026-12-08)
+		--   แผงต้องเปิดจริง ไม่งั้นคนที่ถูกลากออกไปกลับเข้าร้านไม่ได้ (เชือกดึงแผงอยู่ในร้าน)
+		openShutter = function()
+			if not isShutterOpen and shopOpened then
+				toggleShutter(true, "Saming")
+			end
+		end,
 	})
 	if not okRun then
 		warn("🌑 ผีใหญ่ error: " .. tostring(r))

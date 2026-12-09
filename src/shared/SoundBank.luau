@@ -285,6 +285,8 @@ SoundBank.DialogueUploadedIds = {
 	-- คัทซีนจบคืน (พี่ชาย)
 	Outro_Brother_1 = "rbxassetid://80629008908529",
 	Outro_Brother_2 = "rbxassetid://78129365473445",
+	-- เสือสมิงเลียนเสียงพี่ชายจากผนังหลังกลางดึก (ต้นแบบ 2026-12-07): ไฟล์เดียวกับ Outro_Brother_2 "ฮ่าๆ ขึ้นรถ ไปกินข้าวต้มกัน"
+	Saming_Mimic = "rbxassetid://78129365473445",
 	-- ฉากจบแท้ / ฉากจบลับ (บทอีสาน อัดโดยผู้พัฒนา 2026-11-28)
 	Outro_True_1 = "rbxassetid://106468161562598",
 	Outro_True_2 = "rbxassetid://87542475964114",

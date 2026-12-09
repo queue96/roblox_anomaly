@@ -1112,6 +1112,11 @@ end
 -- เริ่มคืนใหม่: ลืมว่าผีตัวไหนออกไปแล้ว (CoreLoop.resetGame)
 function AnomalyManager.NewNight()
 	table.clear(usedTonight)
+	-- ร่องรอยเสือสมิงค้างทั้งคืน (ผนังฉีก รูหลังคา รอยตีน): ล้างตอนเริ่มคืนใหม่
+	local saming = script.Parent:FindFirstChild("SamingEvent")
+	if saming then
+		(require(saming) :: any).ResetNight()
+	end
 end
 
 -- ผีตัวนี้ออกไปแล้วในคืนนี้ (สุ่มได้ / admin บังคับ / สวดเรียกมา)

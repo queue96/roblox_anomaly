@@ -37,7 +37,7 @@ local ALLOWED = {
 }
 
 -- ผีใหญ่ (เดิมปุ่มบนแผงส่งไปแต่ไม่อยู่ใน ALLOWED จึงกดแล้วไม่มีอะไรเกิดขึ้น)
-local BIG = { ["big:Krasue"] = true, ["big:Pret"] = true, ["big:Pret:leave"] = true, ["big:Pret:fake"] = true, ["big:Funeral"] = true, ["big:Pop"] = true }
+local BIG = { ["big:Krasue"] = true, ["big:Pret"] = true, ["big:Pret:leave"] = true, ["big:Pret:fake"] = true, ["big:Saming"] = true,["big:Funeral"] = true, ["big:Pop"] = true }
 
 local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 remotes.Name = "Remotes"

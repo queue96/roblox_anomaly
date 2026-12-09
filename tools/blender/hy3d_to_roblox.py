@@ -1,10 +1,14 @@
 # Hunyuan3D (ComfyUI Hy3D) .glb -> Roblox-ready FBX with fewer polygons
 #
-#   blender.exe --background --factory-startup --python hy3d_to_roblox.py -- <src.glb> <Name> <height_m> <target_tris> [flat|wet] [mute]
+#   blender.exe --background --factory-startup --python hy3d_to_roblox.py -- <src.glb> <Name> <height_m> <target_tris> [flat|wet] [mute|brown|none] [rotz=<deg>]
 #
 #   used so far:
 #     Hy3D_textured_00010_.glb PretV2   4.0  14000 flat
 #     Hy3D_textured_00009_.glb KrasueV2 0.75 12000 wet mute
+#     Hy3D_textured_00015_.glb Saming   1.0  9000  flat brown rotz=-90   (เสือสมิง 2026-12-07: ปลอกคอแดงมีปมห้อยดูเหมือนเลือดหยด)
+#
+#   brown = แดงเข้ม (เขียวต่ำกว่า 30% ของแดง) -> น้ำตาลเข้ม ทั้งผืน: ปลอกคอ ขอบปาก ลายขนแดงเข้ม (ขนส้มไม่โดน)
+#   rotz  = หมุนรอบแกนตั้งก่อนทุกอย่าง (Hy3D เสือหันหัวไป +X: -90 = หันหน้า -Y เหมือนตัวอื่น)
 #
 # Steps
 #   1. import the glb (one mesh, one 4K base-colour texture), stand it on z=0, scale to <height_m>
@@ -26,6 +30,11 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, NAME, HEIGHT, TARGET = argv[0], argv[1], float(argv[2]), int(argv[3])
 ROUGH = argv[4] if len(argv) > 4 else "flat"
 MUTE = len(argv) > 5 and argv[5] == "mute"
+BROWN = len(argv) > 5 and argv[5] == "brown"
+ROTZ = 0.0
+for a in argv[6:]:
+    if a.startswith("rotz="):
+        ROTZ = float(a[5:])
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "models", NAME))
 UP = os.path.join(ROOT, "upload")
@@ -54,6 +63,10 @@ high.name = NAME + "_high"
 bpy.context.view_layer.objects.active = high
 high.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+if ROTZ:
+    high.rotation_mode = "XYZ" # glTF นำเข้าเป็น QUATERNION: ตั้ง rotation_euler เฉยๆ ไม่มีผล
+    high.rotation_euler = (0, 0, math.radians(ROTZ))
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 
 me = high.data
 co = np.empty(len(me.vertices) * 3, np.float32)
@@ -251,6 +264,17 @@ if MUTE:
     muted = tone * np.array([0.92, 0.80, 0.96], np.float32)
     c[..., :3] = rgb * (1 - m[..., None]) + muted * m[..., None]
     log(f"muted {float((m > 0.5).mean()) * 100:.1f}% of the colour map")
+# "brown": แดงเข้มคล้ายเลือด (เขียว < 30% ของแดง, น้ำเงินต่ำ) -> น้ำตาลเข้มความสว่างใกล้เดิม ขอบนุ่ม (ไล่ 0.30-0.40)
+#   เสือสมิง: ปลอกคอแดงมีปมห้อย + ขอบปากแดง = ดูเหมือนเลือดหยด (กฎบัญชี GEMINI.md หัวข้อ 0) · ขนส้ม (เขียว ~50% ของแดง) ไม่โดน
+if BROWN:
+    rgb = c[..., :3]
+    R, G, B = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    ratio = G / np.maximum(R, 1e-4)
+    m = np.clip((0.40 - ratio) / 0.10, 0, 1) * np.clip((R - 0.06) / 0.08, 0, 1) * (B < 0.7 * R)
+    lum = rgb @ np.array([0.30, 0.55, 0.15], np.float32)
+    brown = np.clip(lum[..., None] * 1.05, 0, 0.5) * np.array([1.0, 0.74, 0.52], np.float32)
+    c[..., :3] = rgb * (1 - m[..., None]) + brown * m[..., None]
+    log(f"browned {float((m > 0.5).mean()) * 100:.1f}% of the colour map")
 img_c = save(c, NAME + "_Color", False)
 
 # low material for preview / fbx
