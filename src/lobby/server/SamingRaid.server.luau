@@ -16,7 +16,7 @@ local ENABLED = true
 -- โปสเตอร์อัปเดต "เงาร้ายในพงไพร" (ผู้ใช้ 2026-12-09 ทำมาเอง ภาษาไทยอย่างเดียว ไม่บอกตรงๆ ว่าเป็นสมิง)
 --   ใส่ "rbxassetid://<รหัสรูป>" ทีละใบ · ว่าง = ใบนั้นไม่ขึ้น (ไม่มีกระดาษเปล่า)
 --   newspaper = หนังสือพิมพ์ "สยามวิกาล" (บอร์ดข้างป้ายเตือนหน้ากรง)
---   notice    = ประกาศอำเภอแบบมีเนื้อความ (เสาไฟซ้ายบน PlazaPole_4 ใกล้โบสถ์)
+--   notice    = ประกาศอำเภอแบบมีเนื้อความ (เสาไฟขวาบน PlazaPole_7 ใกล้โบสถ์)
 --   notice2   = ประกาศอำเภอแบบรูปใหญ่ (เสาไฟซ้ายล่าง PlazaPole_5 หันหาจุดเกิด)
 local POSTERS = { -- ผู้ใช้อัปโหลดเอง 2026-12-09 (Image, queue966) · ไฟล์ต้นฉบับ assets/posters/ngaraai_update/
 	newspaper = "rbxassetid://95153257071615",
@@ -632,9 +632,10 @@ do
 		pg.Face = Enum.NormalId.Front
 		pg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		pg.PixelsPerStud = 90
-		-- 0.45 ดูเป็นจอเรืองแสงกลางคืน (ทดสอบ 2026-12-09) -> รับแสงฉากมากขึ้นให้เป็นกระดาษ แต่ยังอ่านออกใต้ไฟเสา
-		pg.LightInfluence = 0.75
-		pg.Brightness = 1.3
+		-- เดิม 0.75 / 1.3: ใต้โคมเสาไฟขาวจ้าจนอ่านไม่ออก (ผู้ใช้ 2026-12-10 ลดเฉพาะโปสเตอร์ ไม่แตะหลอดไฟ)
+		--   รับแสงฉากน้อย + ย้อมรูปเป็นกระดาษเก่า (ImageColor3) = สว่างเท่ากันทุกใบ ไม่ขึ้นกับว่าอยู่ใกล้โคมแค่ไหน
+		pg.LightInfluence = 0.25
+		pg.Brightness = 1
 		pg.Parent = part
 		local img = Instance.new("ImageLabel")
 		img.Name = "Poster"
@@ -643,6 +644,7 @@ do
 		img.Size = UDim2.fromScale(1 - inset * 2, 1 - inset * 1.5)
 		img.ScaleType = Enum.ScaleType.Fit
 		img.Image = image
+		img.ImageColor3 = Color3.fromRGB(182, 164, 128)
 		img.Parent = pg
 	end
 	-- หนังสือพิมพ์บนบอร์ดไม้ข้างป้ายเตือน (โปสเตอร์ 3:4)
@@ -687,15 +689,15 @@ do
 		end
 		local c = hit.Position + f * 0.04
 		local cf = CFrame.lookAt(c, c + f) * CFrame.Angles(0, 0, math.rad(-3))
-		local paper = plain("PolePoster", Vector3.new(2.7, 3.6, 0.03), cf, Color3.fromRGB(232, 222, 196), Enum.Material.SmoothPlastic)
+		local paper = plain("PolePoster", Vector3.new(2.7, 3.6, 0.03), cf, Color3.fromRGB(96, 84, 62), Enum.Material.SmoothPlastic)
 		paper:SetAttribute("PosterKind", "notice")
 		posterImage(paper, image, 0)
 		for _, sx in ipairs({ -1.15, 1.15 }) do
 			plain("PosterStaple", Vector3.new(0.14, 0.04, 0.05), cf * CFrame.new(sx, 1.68, -0.02), Color3.fromRGB(150, 150, 150), Enum.Material.Metal)
 		end
 	end
-	-- สองใบอยู่เสาไฟฝั่งซ้าย (มองจากจุดเกิดไปทางโบสถ์) ห่างกันคนละต้น ไม่ให้เห็นติดกัน
-	onPole("PlazaPole_4", POSTERS.notice, Vector3.new(1, 0, 0)) -- ซ้ายบน (-18.8,-6) ใกล้โบสถ์ หันขวาเข้ากลางลาน
+	-- สองใบอยู่คนละฝั่ง (มองจากจุดเกิดไปทางโบสถ์) ไม่ให้เห็นติดกัน · ใบใกล้โบสถ์ย้ายจากเสาซ้ายมาเสาขวา (ผู้ใช้ 2026-12-10)
+	onPole("PlazaPole_7", POSTERS.notice, Vector3.new(0, 0, 1)) -- ขวาบน (18.8,-6) ใกล้โบสถ์ หันหาคนที่เดินจากลานมาโบสถ์ (ผู้ใช้ 2026-12-10)
 	onPole("PlazaPole_5", POSTERS.notice2, Vector3.new(1, 0, 0)) -- ซ้ายล่าง (-18.8,32.5) หันตรงหาจุดเกิด (14,32.5)
 end
 

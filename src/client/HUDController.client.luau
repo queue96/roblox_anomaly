@@ -1713,6 +1713,16 @@ NoticeRemote.OnClientEvent:Connect(function(key: string, seconds: number?, vars:
 	if SHRINE_NAG[key] and bigActive() then
 		return
 	end
+	if key == "Kongkoi_Hint" then
+		-- ไม่รีบ: รอลูกค้าพูด / ข้อความอื่นจบก่อน (ไม่ทับออร์เดอร์) นานสุด 12 วิ · ผีใหญ่มาระหว่างรอ = ไม่ขึ้นแล้ว
+		local t0 = os.clock()
+		while (bubbleKey or narrationKey) and os.clock() - t0 < 12 do
+			task.wait(0.2)
+		end
+		if bigActive() then
+			return
+		end
+	end
 	showNarration(key, seconds or 4, if type(vars) == "table" then vars else nil)
 end)
 -- ลางผีใหญ่เริ่มตอนข้อความศาลค้างอยู่: ปิดข้อความศาลทันที
@@ -1746,7 +1756,11 @@ CustomerSpeech.OnClientEvent:Connect(function(key: string?, head: BasePart?, who
 		t:Play()
 		task.delay(0.4, function()
 			if not bubbleKey then
-				dialog.Visible = false
+				-- ข้อความบรรยายขึ้นมาระหว่างกล่องกำลังจาง: ไม่ปิดทิ้ง (เดิมข้อความหายใน 0.4 วิ ทดสอบ 2026-12-10)
+				if not narrationKey then
+					dialog.Visible = false
+				end
+				t:Cancel()
 				dialog.BackgroundTransparency = DIALOG_BG_TRANSPARENCY
 			end
 		end)

@@ -42,6 +42,8 @@ local FX = {
 	-- เงาหลังต้นไทรเป็นร่างมีกระดูก (ghost_shadow) แล้ว: rigged = โคลนตัวที่โผล่อยู่ (ท่าเดียวกัน) · ยังเป็นเงาเดิม (Part) = shadow
 	Scenery_Shadow = { focus = "rigged", tint = SCENERY_RED },
 	Scenery_HutShadow = { focus = "rigged", tint = SCENERY_RED },
+	-- กองกอย (server/Kongkoi เห็นกันทุกคน): ร่างชั่วคราวเป็น Part มีกระดูก "head" ในหัวให้เล็งหน้า
+	Scenery_Kongkoi = { focus = "rigged", tint = SCENERY_RED },
 	-- ผีฉากแบบมีกระดูก (AnomalyManager.RIGGED_SCENERY): ตัวผีที่โผล่อยู่ส่งมาเป็น source
 	Scenery_Dancer = { focus = "rigged", tint = SCENERY_RED },
 	Scenery_MaeNak = { focus = "rigged", tint = SCENERY_RED },
@@ -216,6 +218,13 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 			twisted.Name = "Head"
 		end
 		for _, d in ipairs(c:GetDescendants()) do
+			-- ตากองกอยโตตามระยะในฉาก (client/KongkoiAnim placeEyes): ในจอหลอกเห็นหน้าชิด ย่อกลับขนาดปกติ
+			local eyeBase = d:GetAttribute("EyeBase")
+			if d:IsA("BasePart") and type(eyeBase) == "number" then
+				local grow = d.Size.X - eyeBase
+				d.CFrame *= CFrame.new(-((d:GetAttribute("EyeSide") :: number?) or 0) * grow * 0.3, 0, grow * 0.4)
+				d.Size = Vector3.one * eyeBase
+			end
 			if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") or d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Light") then
 				d:Destroy()
 			elseif d:HasTag("GhostOnly") or d:HasTag("NormalOnly") then

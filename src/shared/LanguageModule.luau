@@ -432,6 +432,14 @@ LanguageModule.UI = {
 	SandalsName = { th = "รองเท้าแตะติดปีก", en = "Winged Sandals", id = "Sandal Bersayap", pt = "Chinelo Alado", es = "Sandalias Aladas" },
 	SandalsSign = { th = "รองเท้าแตะติดปีก\nเดินเร็วขึ้น\nได้ตลอดไป · \u{E002}39", en = "Winged Sandals\nWalk faster\nYours forever · \u{E002}39", id = "Sandal Bersayap\nJalan lebih cepat\nMilikmu selamanya · \u{E002}39", pt = "Chinelo Alado\nAnde mais rápido\nSeu para sempre · \u{E002}39", es = "Sandalias Aladas\nCamina más rápido\nTuyas para siempre · \u{E002}39" },
 	PassStallTitle = { th = "ของวิเศษ · ซื้อครั้งเดียวใช้ได้ทุกคืน", en = "Lucky Charms · Buy once, use every night", id = "Barang Ajaib · Beli sekali, pakai tiap malam", pt = "Amuletos · Compre uma vez, use toda noite", es = "Amuletos · Compra una vez, úsalo cada noche" },
+	-- บอร์ดเข้าร่วมกลุ่มใน Lobby (lobby/client/GroupBoard) ผู้ใช้ 2026-12-10
+	Group_Title = { th = "กระดานประกาศ", en = "Notice Board", id = "Papan Pengumuman", pt = "Quadro de Avisos", es = "Tablón de Anuncios" },
+	Group_Head = { th = "ขอเชิญญาติโยม", en = "To All Villagers", id = "Untuk Semua Warga", pt = "A Todos da Vila", es = "A Todo el Pueblo" },
+	Group_Sub = { th = "เข้าร่วมกลุ่มปั๊มหลอดท้ายทุ่ง\nมีข่าวคราวอะไรในหมู่บ้าน\nจะติดประกาศให้รู้ก่อนใคร", en = "Join the Pump Lot community.\nWhatever stirs in the village, you will hear it here first.", id = "Gabung komunitas Pump Lot.\nApa pun kabar dari desa, kamu yang pertama tahu.", pt = "Entre na comunidade Pump Lot.\nO que acontecer na vila, você saberá primeiro.", es = "Únete a la comunidad Pump Lot.\nLo que pase en el pueblo, lo sabrás primero." },
+	Group_Sign = { th = "— วัดท้ายทุ่ง", en = "— Wat Thai Thung", id = "— Wat Thai Thung", pt = "— Wat Thai Thung", es = "— Wat Thai Thung" },
+	Group_Join = { th = "เข้าร่วมกลุ่ม", en = "Join Community", id = "Gabung Komunitas", pt = "Entrar na Comunidade", es = "Unirse a la Comunidad" },
+	Group_Joined = { th = "เข้าร่วมแล้ว ✓", en = "Joined ✓", id = "Sudah gabung ✓", pt = "Já entrou ✓", es = "Ya te uniste ✓" },
+	Group_Pending = { th = "ส่งคำขอแล้ว", en = "Request sent", id = "Permintaan terkirim", pt = "Pedido enviado", es = "Solicitud enviada" },
 	-- เมนู SHOP ซ้ายจอใน Lobby (lobby/client/ShopMenu) + ตู้ร่วมทำบุญ Robux (lobby/server/TempleMerit) ผู้ใช้ 2026-11-23
 	Shop_OwnedShort = { th = "มีแล้ว ✓", en = "Owned ✓", id = "Sudah punya ✓", pt = "Já tem ✓", es = "Ya lo tienes ✓" },
 	ShopTitle = { th = "ร้านค้า", en = "Shop", id = "Toko", pt = "Loja", es = "Tienda" },
@@ -577,6 +585,8 @@ LanguageModule.UI = {
 	SpiritHouseName = { th = "ศาลพระภูมิ", en = "Spirit House", es = "Casa de los Espíritus", pt = "Casa dos Espíritos", id = "Rumah Arwah" },
 	ShrineHungry = { th = "ศาลพระภูมิยังไม่ได้รับของถวาย... รีบเอาขนมไปถวายก่อนจะมีเรื่อง", en = "The spirit house has no offering... bring sweets before something happens.", es = "La casa de los espíritus no tiene ofrenda... lleva dulces antes de que pase algo.", pt = "A casa dos espíritos está sem oferenda... leve doces antes que algo aconteça.", id = "Rumah arwah tidak punya sesaji... bawa kue sebelum sesuatu terjadi." },
 	ShrineCursed = { th = "ศาลไม่คุ้มครองแล้ว... เอาขนมไปถวายเดี๋ยวนี้!", en = "The shrine no longer protects you... offer sweets now!", es = "El santuario ya no te protege... ¡ofrece dulces ahora!", pt = "O santuário não te protege mais... ofereça doces agora!", id = "Rumah arwah tidak melindungimu lagi... persembahkan kue sekarang!" },
+	-- กองกอย (server/Kongkoi): ใบ้แค่เสียงกับนิสัยของมัน ไม่บอกทิศหรือเรื่องไฟฉาย ให้ผู้เล่นค้นพบเอง (ผู้ใช้เลือกข้อความ 2026-12-10)
+	Kongkoi_Hint = { th = "ก๊อย... ก๊อย... มันขยับตอนไม่มีใครมอง", en = "Koi... koi... It moves when no one is looking.", es = "Koi... koi... Se mueve cuando nadie mira.", pt = "Koi... koi... Ele se move quando ninguém está olhando.", id = "Koi... koi... Ia bergerak saat tak ada yang melihat." },
 	PrepOver = { th = "หมดเวลาเตรียมร้าน ลูกค้าเริ่มมาแล้ว!", en = "Prep time is over - customers are coming!", es = "Se acabó el tiempo de preparación - ¡ya vienen los clientes!", pt = "O tempo de preparo acabou - os clientes estão chegando!", id = "Waktu persiapan habis - pembeli mulai datang!" },
 	ShrineTimer = { th = "ศาลคุ้มครองอีก", en = "Shrine protects for", es = "El santuario protege por", pt = "O santuário protege por", id = "Rumah arwah melindungi selama" },
 	ShrineTimerSoon = { th = "ใกล้หมด! ไปถวายขนม", en = "Running out! Offer sweets", es = "¡Se acaba! Ofrece dulces", pt = "Acabando! Ofereça doces", id = "Hampir habis! Persembahkan kue" },

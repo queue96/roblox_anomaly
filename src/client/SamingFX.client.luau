@@ -23,6 +23,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ShopFX = require(Shared:WaitForChild("ShopFX")) :: any
 local SoundBank = require(Shared:WaitForChild("SoundBank")) :: any
+local LightQuality = require(Shared:WaitForChild("LightQuality")) :: any
+local WallSlits = require(Shared:WaitForChild("WallSlits")) :: any
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local fxRemote = remotes:WaitForChild("BigFX") :: RemoteEvent
 
@@ -179,8 +181,55 @@ local MOON_SPOTS = {
 	{ Vector3.new(0, 3.2, -11), Vector3.new(0, 3.6, 17.5) },
 }
 local MOON_BRIGHT = 2.6
+local MOON_FLAT = 0.06 -- กราฟิกต่ำไม่มีเงาผนังบัง แสงทะลุเข้ามาทั้งห้อง: เหลือแค่พอเห็นเค้าลางๆ (shared/LightQuality)
 local moon: { SpotLight } = {}
 local moonFolder: Folder? = nil
+-- ไม่มีเงา (แถบต่ำกว่า 7 / Automatic): วาดเส้นแสงจันทร์ลอดร่องเอง (shared/WallSlits) ต้นแสงสูงกว่าไฟจริง เส้นจึงพาดบนพื้นด้วย
+--   เสือเดินผ่านระหว่างแสงกับร่องไหน เส้นของร่องนั้นดับไป = เห็นว่ามันอยู่ตรงไหนเหมือนเงาจริง
+local moonLines = WallSlits.new("SamingMoonLines", MOON, 0.58)
+local moonLinesConn: RBXScriptConnection? = nil
+local function moonLinesRun()
+	if moonLinesConn then
+		return
+	end
+	local FROM = { L = Vector3.new(-34, 14, 17.5), R = Vector3.new(34, 14, 17.5), B = Vector3.new(1, 14, 46) }
+	local level = 0
+	moonLinesConn = RunService.RenderStepped:Connect(function(dt)
+		level = math.clamp(level + (if moonFolder then dt / 4 else -dt / 3), 0, 1)
+		if level <= 0 and not moonFolder then
+			moonLines:Clear()
+			if moonLinesConn then
+				moonLinesConn:Disconnect()
+				moonLinesConn = nil
+			end
+			return
+		end
+		if LightQuality.Shadows() then
+			moonLines:Clear()
+			return
+		end
+		local _, root = tiger()
+		local block = nil
+		if root and root.Position.Y < 9 then -- อยู่บนหลังคา = ไม่บัง
+			local size = tigerScale()
+			local look = root.CFrame.LookVector
+			local ahead = Vector3.new(look.X, 0, look.Z) * 2 * size
+			local at = Vector3.new(root.Position.X, 0, root.Position.Z)
+			block = function(from: Vector3, slit: Vector3): number
+				local a = Vector3.new(from.X, 0, from.Z)
+				local ray = Vector3.new(slit.X, 0, slit.Z) - a
+				local near = math.huge
+				for i = -1, 1 do -- หัว กลางตัว สะโพก
+					local p = at + ahead * i
+					local t = math.clamp((p - a):Dot(ray) / ray:Dot(ray), 0, 1)
+					near = math.min(near, (a + ray * t - p).Magnitude)
+				end
+				return math.clamp((near / size - 0.8) / 0.9, 0, 1)
+			end
+		end
+		moonLines:Update(FROM, level, block)
+	end)
+end
 local function moonOn()
 	if moonFolder then
 		return
@@ -207,11 +256,17 @@ local function moonOn()
 		l.Brightness = 0
 		l.Parent = p
 		table.insert(moon, l)
-		TweenService:Create(l, TweenInfo.new(4, Enum.EasingStyle.Sine), { Brightness = MOON_BRIGHT }):Play()
+		TweenService:Create(l, TweenInfo.new(4, Enum.EasingStyle.Sine), { Brightness = if LightQuality.Shadows() then MOON_BRIGHT else MOON_FLAT }):Play()
 	end
 	f.Parent = Workspace
 	moonFolder = f
+	moonLinesRun()
 end
+LightQuality.Changed(function() -- เลื่อนแถบกราฟิกระหว่างเสืออยู่
+	for _, l in ipairs(moon) do
+		TweenService:Create(l, TweenInfo.new(0.3), { Brightness = if LightQuality.Shadows() then MOON_BRIGHT else MOON_FLAT }):Play()
+	end
+end)
 local function moonOff()
 	local f = moonFolder
 	if not f then
@@ -366,7 +421,7 @@ local function eyesScene(at: Vector3, inward: Vector3, my: number)
 			l.Face = Enum.NormalId.Front
 			l.Color = Color3.fromRGB(175, 192, 225)
 			l.Shadows = true
-			l.Range = 22
+			l.Range = if LightQuality.Shadows() then 22 else 12 -- ไม่มีเงา: ไฟถึงแค่ตัวเสือ (ห่าง ~10) ไม่ทะลุผนังเข้าร้าน
 			l.Angle = 40
 			l.Brightness = 0
 			l.Parent = p
@@ -670,7 +725,7 @@ local function assault(doorPos: Vector3, my: number)
 			sl.Angle = 38
 			sl.Brightness = 0
 			sl.Parent = shadowSrc
-			TweenService:Create(sl, TweenInfo.new(0.2), { Brightness = 7 }):Play()
+			TweenService:Create(sl, TweenInfo.new(0.2), { Brightness = if LightQuality.Shadows() then 7 else 0.8 }):Play() -- ไม่มีเงา = ทะลุแผงทั้งบาน
 			-- (หน้าตัวเสือจริงอยู่ชิดแผง server/SamingEvent: ตาเหลืองและหัวมันโผล่ให้เห็นในช่องใต้แผงเอง ไม่ใช้ตาปลอมแล้ว)
 			-- อุ้งเท้า 3D จริงตะกุยพื้นเข้ามาลอดใต้แผง
 			local paw0 = CFrame.new(doorPos.X - 1.4, floorY + 0.35 * cs, doorPos.Z - 1.4)

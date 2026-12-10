@@ -15,7 +15,7 @@ local player = Players.LocalPlayer
 
 local TAG = "RaidPoster"
 local PROMPT_NAME = "ReadPosterPrompt"
-local READ_RANGE = 8
+local READ_RANGE = 4.5 -- ต้องเดินไปยืนหน้ากระดาษถึงขึ้นปุ่ม (ผู้ใช้ 2026-12-10 เดิม 8)
 local AUTO_CLOSE_RANGE = READ_RANGE + 8
 
 -- ชื่อสิ่งของบนปุ่ม (ตัวโปสเตอร์เป็นภาษาไทยอย่างเดียว ตามที่ผู้ใช้ทำมา)

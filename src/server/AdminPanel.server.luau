@@ -77,6 +77,16 @@ AdminRemote.OnServerEvent:Connect(function(p: Player, cmd: any)
 	end
 	last[p] = os.clock()
 	-- หุ่นไล่กาย้ายจุด / กลับเสา: server/ScarecrowRoam ตัดสินที่เดียว ทุกคนเห็นเหมือนกัน (2026-11-22)
+	-- กองกอย (server/Kongkoi): ผีฉากที่เห็นกันทุกคน
+	local kk = string.match(cmd, "^kongkoi:(%w+)$")
+	if kk == "show" or kk == "show1" or kk == "show2" or kk == "show3" or kk == "hide" then
+		local ev = game:GetService("ServerStorage"):FindFirstChild("KongkoiCmd") :: BindableEvent?
+		if ev then
+			ev:Fire(string.sub(cmd, 9))
+		end
+		print(string.format("🛠️ [Admin %s] %s", p.Name, cmd))
+		return
+	end
 	if cmd == "scarecrow:move" or cmd == "scarecrow:home" then
 		local ev = game:GetService("ServerStorage"):FindFirstChild("ScarecrowRoamCmd") :: BindableEvent?
 		if ev then

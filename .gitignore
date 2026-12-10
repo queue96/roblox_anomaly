@@ -21,3 +21,6 @@ assets/models/villager/upload/*.png
 # ไฟล์ place ในเครื่อง (เช่น ไฟล์ถ่ายคลิปโปรโมต) ไม่ขึ้น git
 *.rbxl
 *.rbxl.lock
+
+# สร้างใหม่ได้ด้วย rojo sourcemap (ใช้ตรวจ type ในเครื่อง)
+sourcemap.json
