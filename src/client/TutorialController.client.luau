@@ -308,7 +308,7 @@ local STEPS: { Step } = {
 		end,
 		done = function()
 			local left = remotes:GetAttribute("OfferingLeft")
-			local total = remotes:GetAttribute("OfferingTotal") or 150
+			local total = remotes:GetAttribute("OfferingTotal") or 180
 			return remotes:GetAttribute("PrepOffered") == true or (type(left) == "number" and left > total - 10)
 		end,
 		targets = function()
