@@ -2,7 +2,7 @@
 -- src/trailer/client/TrailerDirector.client.luau
 -- ทำงานเฉพาะใน PumpLotTrailer.rbxl (Rojo พอร์ต 34874 · แยกจากเกมจริง 100%)
 -- เพลงหลัก: pump_trailer (rbxassetid://78034703969574) · ไม่มีเลือด · ไม่มีโลโก้ Roblox
--- กดปุ่ม 🎬 ถ่ายทีเซอร์ มุมซ้ายบน หรือกด F6 เปิดแผง · F7 เริ่มถ่ายเต็มเรื่อง · Esc หยุดและคืนกล้องปกติ
+-- กดปุ่ม 🎬 ถ่ายทีเซอร์ มุมซ้ายบน หรือกด F6 เปิดแผง · F7 ถ่าย 16:9 เต็มเรื่อง · F8 ถ่าย 9:16 เต็มเรื่อง (TikTok) · Esc หยุดและคืนกล้องปกติ
 local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then
 	return
@@ -181,6 +181,28 @@ end
 local barTop = makeBar(true)
 local barBottom = makeBar(false)
 
+-- แถบดำ Pillarbox ซ้าย-ขวาสำหรับโหมด 9:16 (ขึ้นอัตโนมัติเฉพาะเมื่อหน้าจอยังเป็นแนวนอน 16:9 · ถ้าเปิด Device Emulator 9:16 จะซ่อนเองเต็มจอ 100%!)
+local function makePillar(left: boolean): Frame
+	local f = Instance.new("Frame")
+	f.Name = if left then "PillarLeft916" else "PillarRight916"
+	f.BackgroundColor3 = Color3.new(0, 0, 0)
+	f.BorderSizePixel = 0
+	f.AnchorPoint = Vector2.new(if left then 0 else 1, 0)
+	f.Position = UDim2.fromScale(if left then 0 else 1, 0)
+	f.Size = UDim2.new(0, 0, 1, 0)
+	f.Visible = false
+	f.ZIndex = 22
+	f.Parent = cinemaGui
+	return f
+end
+local pillarLeft = makePillar(true)
+local pillarRight = makePillar(false)
+
+local isVertical916 = false
+local optSingleVertical = false
+local optEndCard916 = true
+local GAME_UNIVERSE_ID = 10772011031 -- Pump Lot Anomaly (ดึงไอคอนสดจาก Roblox CDN โดยไม่อัปโหลดไฟล์เพิ่ม!)
+
 local function makeVig(name: string, pos: UDim2, anchor: Vector2, size: UDim2, rot: number)
 	local f = Instance.new("Frame")
 	f.Name = name
@@ -227,6 +249,8 @@ blackCurtain.Parent = cinemaGui
 
 local titleHolder = Instance.new("Frame")
 titleHolder.Name = "TitleHolder"
+titleHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+titleHolder.Position = UDim2.fromScale(0.5, 0.5)
 titleHolder.Size = UDim2.fromScale(1, 1)
 titleHolder.BackgroundTransparency = 1
 titleHolder.ZIndex = 35
@@ -273,6 +297,224 @@ footTitle.Text = ""
 footTitle.ZIndex = 36
 footTitle.Parent = titleHolder
 
+-- หน้า Outro แนวหนังสยองขวัญ (ชื่อแมพ + 1-4 PLAYERS · ค่อยๆ เฟดขึ้น + เงาหลอนสั่นเบาๆ + ฟอนต์ Creepster)
+local outroWrap = Instance.new("Frame")
+outroWrap.Name = "HorrorOutro"
+outroWrap.Size = UDim2.fromScale(1, 1)
+outroWrap.BackgroundTransparency = 1
+outroWrap.Visible = false
+outroWrap.ZIndex = 36
+outroWrap.Parent = titleHolder
+
+local outroShadow = Instance.new("TextLabel")
+outroShadow.Name = "TitleShadow"
+outroShadow.AnchorPoint = Vector2.new(0.5, 0.5)
+outroShadow.Position = UDim2.new(0.5, -3, 0.45, 3)
+outroShadow.Size = UDim2.fromScale(0.74, 0.19)
+outroShadow.BackgroundTransparency = 1
+outroShadow.FontFace = Font.new("rbxasset://fonts/families/RomanAntique.json", Enum.FontWeight.ExtraBold, Enum.FontStyle.Italic)
+outroShadow.TextScaled = true
+outroShadow.TextColor3 = Color3.fromRGB(115, 24, 20)
+outroShadow.TextTransparency = 1
+outroShadow.Text = "ปั๊มหลอดท้ายทุ่ง"
+outroShadow.ZIndex = 36
+outroShadow.Parent = outroWrap
+
+local outroMain = Instance.new("TextLabel")
+outroMain.Name = "TitleMain"
+outroMain.AnchorPoint = Vector2.new(0.5, 0.5)
+outroMain.Position = UDim2.fromScale(0.5, 0.45)
+outroMain.Size = UDim2.fromScale(0.74, 0.19)
+outroMain.BackgroundTransparency = 1
+outroMain.FontFace = Font.new("rbxasset://fonts/families/RomanAntique.json", Enum.FontWeight.ExtraBold, Enum.FontStyle.Italic)
+outroMain.TextScaled = true
+outroMain.TextColor3 = Color3.fromRGB(236, 228, 210)
+outroMain.TextStrokeColor3 = Color3.fromRGB(36, 10, 8)
+outroMain.TextStrokeTransparency = 1
+outroMain.TextTransparency = 1
+outroMain.Text = "ปั๊มหลอดท้ายทุ่ง"
+outroMain.ZIndex = 37
+outroMain.Parent = outroWrap
+
+local outroGrad = Instance.new("UIGradient")
+outroGrad.Rotation = 90
+outroGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(240, 234, 218)),
+	ColorSequenceKeypoint.new(0.65, Color3.fromRGB(196, 182, 158)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(122, 92, 82)),
+})
+outroGrad.Parent = outroMain
+
+local outroLine = Instance.new("Frame")
+outroLine.Name = "Divider"
+outroLine.AnchorPoint = Vector2.new(0.5, 0.5)
+outroLine.Position = UDim2.fromScale(0.5, 0.565)
+outroLine.Size = UDim2.new(0, 0, 0, 2)
+outroLine.BackgroundColor3 = Color3.fromRGB(130, 38, 30)
+outroLine.BackgroundTransparency = 1
+outroLine.BorderSizePixel = 0
+outroLine.ZIndex = 37
+outroLine.Parent = outroWrap
+
+local outroPlayers = Instance.new("TextLabel")
+outroPlayers.Name = "Players"
+outroPlayers.AnchorPoint = Vector2.new(0.5, 0.5)
+outroPlayers.Position = UDim2.fromScale(0.5, 0.635)
+outroPlayers.Size = UDim2.fromScale(0.42, 0.068)
+outroPlayers.BackgroundTransparency = 1
+outroPlayers.FontFace = Font.fromEnum(Enum.Font.Creepster)
+outroPlayers.TextScaled = true
+outroPlayers.TextColor3 = Color3.fromRGB(205, 168, 128)
+outroPlayers.TextStrokeColor3 = Color3.fromRGB(48, 12, 10)
+outroPlayers.TextStrokeTransparency = 1
+outroPlayers.TextTransparency = 1
+outroPlayers.Text = "1 - 4 PLAYERS"
+outroPlayers.ZIndex = 37
+outroPlayers.Parent = outroWrap
+
+local outroLaunch = Instance.new("TextLabel")
+outroLaunch.Name = "LaunchDate"
+outroLaunch.AnchorPoint = Vector2.new(0.5, 0.5)
+outroLaunch.Position = UDim2.fromScale(0.5, 0.695)
+outroLaunch.Size = UDim2.fromScale(0.76, 0.052)
+outroLaunch.BackgroundTransparency = 1
+outroLaunch.FontFace = Font.new("rbxasset://fonts/families/RomanAntique.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal)
+outroLaunch.TextScaled = true
+outroLaunch.TextColor3 = Color3.fromRGB(238, 174, 96)
+outroLaunch.TextStrokeColor3 = Color3.fromRGB(48, 12, 8)
+outroLaunch.TextStrokeTransparency = 1
+outroLaunch.TextTransparency = 1
+outroLaunch.Text = "เปิดกะดึกคืนแรก • 4 ธันวาคม 69"
+outroLaunch.Visible = false
+outroLaunch.ZIndex = 38
+outroLaunch.Parent = outroWrap
+
+-- การ์ดหน้าเกม Roblox ท้ายคลิปสำหรับโหมด 9:16 (จำลองหน้าเกมจริง + ดึงไอคอนสดจาก rbxthumb ไม่อัปโหลดภาพเพิ่ม ปลอดภัย 100%!)
+local outroCard = Instance.new("Frame")
+outroCard.Name = "OutroRobloxCard"
+outroCard.AnchorPoint = Vector2.new(0.5, 0.5)
+outroCard.Position = UDim2.fromScale(0.5, 0.615)
+outroCard.Size = UDim2.fromScale(0.90, 0.145)
+outroCard.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
+outroCard.BackgroundTransparency = 1
+outroCard.BorderSizePixel = 0
+outroCard.Visible = false
+outroCard.ZIndex = 37
+outroCard.Parent = outroWrap
+Instance.new("UICorner", outroCard).CornerRadius = UDim.new(0, 14)
+local outroCardAspect = Instance.new("UIAspectRatioConstraint")
+outroCardAspect.AspectRatio = 3.35
+outroCardAspect.DominantAxis = Enum.DominantAxis.Width
+outroCardAspect.Parent = outroCard
+local outroCardStroke = Instance.new("UIStroke")
+outroCardStroke.Color = Color3.fromRGB(190, 52, 46)
+outroCardStroke.Thickness = 2
+outroCardStroke.Transparency = 1
+outroCardStroke.Parent = outroCard
+
+local outroCardPad = Instance.new("UIPadding")
+outroCardPad.PaddingTop = UDim.new(0.09, 0)
+outroCardPad.PaddingBottom = UDim.new(0.09, 0)
+outroCardPad.PaddingLeft = UDim.new(0.035, 0)
+outroCardPad.PaddingRight = UDim.new(0.04, 0)
+outroCardPad.Parent = outroCard
+
+local outroCardIcon = Instance.new("ImageLabel")
+outroCardIcon.Name = "GameIcon"
+outroCardIcon.AnchorPoint = Vector2.new(0, 0.5)
+outroCardIcon.Position = UDim2.fromScale(0, 0.5)
+outroCardIcon.Size = UDim2.fromScale(0.30, 1)
+outroCardIcon.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+outroCardIcon.BackgroundTransparency = 1
+outroCardIcon.ImageTransparency = 1
+outroCardIcon.ScaleType = Enum.ScaleType.Crop
+outroCardIcon.Image = "rbxthumb://type=GameIcon&id=" .. tostring(GAME_UNIVERSE_ID) .. "&w=512&h=512"
+outroCardIcon.ZIndex = 38
+outroCardIcon.Parent = outroCard
+Instance.new("UICorner", outroCardIcon).CornerRadius = UDim.new(0, 10)
+local iconRatio = Instance.new("UIAspectRatioConstraint")
+iconRatio.AspectRatio = 1
+iconRatio.DominantAxis = Enum.DominantAxis.Height
+iconRatio.Parent = outroCardIcon
+
+local outroCardInfo = Instance.new("Frame")
+outroCardInfo.Name = "Info"
+outroCardInfo.AnchorPoint = Vector2.new(1, 0.5)
+outroCardInfo.Position = UDim2.fromScale(1, 0.5)
+outroCardInfo.Size = UDim2.fromScale(0.67, 1)
+outroCardInfo.BackgroundTransparency = 1
+outroCardInfo.ZIndex = 38
+outroCardInfo.Parent = outroCard
+
+local outroCardTitle = Instance.new("TextLabel")
+outroCardTitle.Name = "CardTitle"
+outroCardTitle.Position = UDim2.fromScale(0, 0.02)
+outroCardTitle.Size = UDim2.fromScale(1, 0.34)
+outroCardTitle.BackgroundTransparency = 1
+outroCardTitle.Font = Enum.Font.GothamBold
+outroCardTitle.TextScaled = true
+outroCardTitle.TextXAlignment = Enum.TextXAlignment.Left
+outroCardTitle.TextColor3 = Color3.fromRGB(246, 246, 248)
+outroCardTitle.TextTransparency = 1
+outroCardTitle.Text = "Pump Lot Anomaly"
+outroCardTitle.ZIndex = 39
+outroCardTitle.Parent = outroCardInfo
+
+local outroCardBy = Instance.new("TextLabel")
+outroCardBy.Name = "CardBy"
+outroCardBy.Position = UDim2.fromScale(0, 0.36)
+outroCardBy.Size = UDim2.fromScale(1, 0.21)
+outroCardBy.BackgroundTransparency = 1
+outroCardBy.Font = Enum.Font.GothamMedium
+outroCardBy.TextScaled = true
+outroCardBy.TextXAlignment = Enum.TextXAlignment.Left
+outroCardBy.TextColor3 = Color3.fromRGB(178, 182, 194)
+outroCardBy.TextTransparency = 1
+outroCardBy.Text = "queue966  •  ROBLOX"
+outroCardBy.ZIndex = 39
+outroCardBy.Parent = outroCardInfo
+
+local outroCardPlay = Instance.new("Frame")
+outroCardPlay.Name = "PlayBtn"
+outroCardPlay.Position = UDim2.fromScale(0, 0.64)
+outroCardPlay.Size = UDim2.fromScale(0.78, 0.35)
+outroCardPlay.BackgroundColor3 = Color3.fromRGB(51, 95, 255)
+outroCardPlay.BackgroundTransparency = 1
+outroCardPlay.BorderSizePixel = 0
+outroCardPlay.ZIndex = 39
+outroCardPlay.Parent = outroCardInfo
+Instance.new("UICorner", outroCardPlay).CornerRadius = UDim.new(0, 8)
+
+local outroCardPlayTxt = Instance.new("TextLabel")
+outroCardPlayTxt.Name = "PlayIcon"
+outroCardPlayTxt.Size = UDim2.fromScale(1, 0.72)
+outroCardPlayTxt.Position = UDim2.fromScale(0, 0.14)
+outroCardPlayTxt.BackgroundTransparency = 1
+outroCardPlayTxt.Font = Enum.Font.GothamBlack
+outroCardPlayTxt.TextScaled = true
+outroCardPlayTxt.TextColor3 = Color3.new(1, 1, 1)
+outroCardPlayTxt.TextTransparency = 1
+outroCardPlayTxt.Text = "▶"
+outroCardPlayTxt.ZIndex = 40
+outroCardPlayTxt.Parent = outroCardPlay
+
+local outroSearchHint = Instance.new("TextLabel")
+outroSearchHint.Name = "SearchHint"
+outroSearchHint.AnchorPoint = Vector2.new(0.5, 0.5)
+outroSearchHint.Position = UDim2.fromScale(0.5, 0.725)
+outroSearchHint.Size = UDim2.fromScale(0.86, 0.036)
+outroSearchHint.BackgroundTransparency = 1
+outroSearchHint.Font = Enum.Font.GothamBold
+outroSearchHint.TextScaled = true
+outroSearchHint.TextColor3 = Color3.fromRGB(240, 192, 120)
+outroSearchHint.TextStrokeColor3 = Color3.fromRGB(20, 8, 6)
+outroSearchHint.TextStrokeTransparency = 1
+outroSearchHint.TextTransparency = 1
+outroSearchHint.Text = "ค้นหาใน Roblox : Pump Lot Anomaly"
+outroSearchHint.Visible = false
+outroSearchHint.ZIndex = 38
+outroSearchHint.Parent = outroWrap
+
 -- โลโก้ Roblox แบบ Vector UI กลางจอสำหรับ Intro (ไม่อัปโหลดรูปขึ้นบัญชี queue966 ปลอดภัย 100%!)
 local rbxBadge = Instance.new("Frame")
 rbxBadge.Name = "RobloxBadge"
@@ -283,6 +525,10 @@ rbxBadge.BackgroundTransparency = 1
 rbxBadge.Visible = false
 rbxBadge.ZIndex = 36
 rbxBadge.Parent = titleHolder
+
+local rbxBadgeScale = Instance.new("UIScale")
+rbxBadgeScale.Scale = 1
+rbxBadgeScale.Parent = rbxBadge
 
 local rbxLayout = Instance.new("UIListLayout")
 rbxLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -555,8 +801,12 @@ local function enterCinemaEnv(useLetterbox: boolean)
 		end
 	end))
 
-	barTop.Visible = useLetterbox
-	barBottom.Visible = useLetterbox
+	barTop.Visible = useLetterbox and not isVertical916
+	barBottom.Visible = useLetterbox and not isVertical916
+	pillarLeft.Visible = false
+	pillarRight.Visible = false
+	titleHolder.Size = UDim2.fromScale(1, 1)
+	rbxBadgeScale.Scale = 1
 	cinemaGui.Enabled = true
 end
 
@@ -567,11 +817,36 @@ local function exitCinemaEnv()
 	table.clear(guardConns)
 
 	cinemaGui.Enabled = false
+	pillarLeft.Visible = false
+	pillarRight.Visible = false
+	titleHolder.Size = UDim2.fromScale(1, 1)
+	rbxBadgeScale.Scale = 1
 	blackCurtain.BackgroundTransparency = 1
 	sightFlash.BackgroundTransparency = 1
 	mainTitle.TextTransparency = 1
 	subTitle.TextTransparency = 1
 	footTitle.TextTransparency = 1
+	outroWrap.Visible = false
+	outroMain.TextTransparency = 1
+	outroMain.TextStrokeTransparency = 1
+	outroShadow.TextTransparency = 1
+	outroLine.BackgroundTransparency = 1
+	outroPlayers.TextTransparency = 1
+	outroPlayers.TextStrokeTransparency = 1
+	outroLaunch.Visible = false
+	outroLaunch.TextTransparency = 1
+	outroLaunch.TextStrokeTransparency = 1
+	outroCard.Visible = false
+	outroCard.BackgroundTransparency = 1
+	outroCardStroke.Transparency = 1
+	outroCardIcon.ImageTransparency = 1
+	outroCardTitle.TextTransparency = 1
+	outroCardBy.TextTransparency = 1
+	outroCardPlay.BackgroundTransparency = 1
+	outroCardPlayTxt.TextTransparency = 1
+	outroSearchHint.Visible = false
+	outroSearchHint.TextTransparency = 1
+	outroSearchHint.TextStrokeTransparency = 1
 	rbxBadge.Visible = false
 	rbxSquare.BackgroundTransparency = 1
 	rbxHole.BackgroundTransparency = 1
@@ -722,7 +997,33 @@ local function bindCamera()
 			) * CFrame.Angles(0, 0, (math.random() - 0.5) * math.rad(m * 4))
 		end
 		cam.CFrame = camGoalCF * sway * shake
-		cam.FieldOfView = camGoalFOV
+		if isVertical916 then
+			-- โหมด 9:16 (TikTok): ขยาย Vertical FOV อัตโนมัติให้มุมมองแนวนอนกว้างพอเก็บผี/รถ/เพิงครบไม่ตกขอบ!
+			cam.FieldOfView = math.clamp(camGoalFOV * 1.42 + 6, 56, 86)
+			local vs = cam.ViewportSize
+			local vh = math.max(1, vs.Y)
+			local vw = math.max(1, vs.X)
+			local aspect = vw / vh
+			if aspect > (9 / 16 + 0.03) then
+				-- หน้าจอยังเป็นแนวนอน 16:9 -> ขึ้นแถบดำ Pillarbox ซ้าย-ขวา เหลือกรอบกลาง 9:16 เป๊ะสำหรับครอปใน OBS!
+				local frameW = math.floor(vh * (9 / 16))
+				local barW = math.max(0, math.floor((vw - frameW) / 2))
+				pillarLeft.Size = UDim2.new(0, barW, 1, 0)
+				pillarRight.Size = UDim2.new(0, barW, 1, 0)
+				pillarLeft.Visible = barW > 0
+				pillarRight.Visible = barW > 0
+				titleHolder.Size = UDim2.new(0, frameW, 1, 0)
+				rbxBadgeScale.Scale = math.clamp((frameW * 0.78) / 420, 0.45, 0.95)
+			else
+				-- เปิด Device Emulator 9:16 หรือจอแนวตั้งอยู่แล้ว -> ซ่อนแถบดำ เต็มจอแนวตั้ง 100%!
+				pillarLeft.Visible = false
+				pillarRight.Visible = false
+				titleHolder.Size = UDim2.fromScale(1, 1)
+				rbxBadgeScale.Scale = math.clamp((vw * 0.78) / 420, 0.45, 1.0)
+			end
+		else
+			cam.FieldOfView = camGoalFOV
+		end
 		-- กวาดซ่อน ScreenGui ของเกมทุกเฟรม (กัน Tutorial / HUD แอบโผล่ขึ้นมาแม้แต่เฟรมเดียว!)
 		for _, g in ipairs(playerGui:GetChildren()) do
 			if g:IsA("ScreenGui") and g ~= cinemaGui and g.Name ~= "TrailerControlPanel" and g.Enabled then
@@ -911,8 +1212,23 @@ local function showTitleCard(title: string, sub: string, foot: string, hold: num
 	mainTitle.TextColor3 = color or Color3.fromRGB(238, 224, 192)
 	subTitle.Text = sub
 	footTitle.Text = foot
-	mainTitle.Size = UDim2.fromScale(0.78, 0.185)
-	TweenService:Create(mainTitle, TweenInfo.new(hold + 1.0, Enum.EasingStyle.Sine), { Size = UDim2.fromScale(0.86, 0.205) }):Play()
+	if isVertical916 then
+		mainTitle.Position = UDim2.fromScale(0.5, 0.455)
+		subTitle.Position = UDim2.fromScale(0.5, 0.545)
+		subTitle.Size = UDim2.fromScale(0.84, 0.042)
+		footTitle.Position = UDim2.fromScale(0.5, 0.62)
+		footTitle.Size = UDim2.fromScale(0.74, 0.030)
+		mainTitle.Size = UDim2.fromScale(0.84, 0.100)
+		TweenService:Create(mainTitle, TweenInfo.new(hold + 1.0, Enum.EasingStyle.Sine), { Size = UDim2.fromScale(0.92, 0.114) }):Play()
+	else
+		mainTitle.Position = UDim2.fromScale(0.5, 0.45)
+		subTitle.Position = UDim2.fromScale(0.5, 0.59)
+		subTitle.Size = UDim2.fromScale(0.70, 0.055)
+		footTitle.Position = UDim2.fromScale(0.5, 0.71)
+		footTitle.Size = UDim2.fromScale(0.58, 0.036)
+		mainTitle.Size = UDim2.fromScale(0.78, 0.185)
+		TweenService:Create(mainTitle, TweenInfo.new(hold + 1.0, Enum.EasingStyle.Sine), { Size = UDim2.fromScale(0.86, 0.205) }):Play()
+	end
 	TweenService:Create(mainTitle, TweenInfo.new(0.55, Enum.EasingStyle.Sine), { TextTransparency = 0, TextStrokeTransparency = 0.25 }):Play()
 	TweenService:Create(subTitle, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { TextTransparency = 0.08 }):Play()
 	TweenService:Create(footTitle, TweenInfo.new(0.75, Enum.EasingStyle.Sine), { TextTransparency = 0.05 }):Play()
@@ -953,6 +1269,159 @@ end
 local function resetMusicShape(dur: number?)
 	local tr = MUSIC_TRACKS[musicTrackIdx]
 	shapeMusic(MUSIC_BASE_VOL, if tr.cutHigh then -6 else 0, 0, if tr.cutHigh then 3 else 0, -10, dur or 0.4)
+end
+
+-- ฉากปิดท้ายสยองขวัญ: จอดำนิ่งก่อน -> ค่อยๆ เฟดชื่อแมพขึ้นมาพร้อมเงาหลอนสั่นเบาๆ -> ค่อยๆ ขึ้น 1-4 PLAYERS (+ วันเปิดตัวสำหรับตัวสั้น 31 วิ!) ขณะเพลงค่อยๆ หรี่ลงเงียบใน ~7 วิ!
+local function showHorrorOutro(tok: number, isShortLaunch: boolean?): boolean
+	mainTitle.TextTransparency = 1
+	subTitle.TextTransparency = 1
+	footTitle.TextTransparency = 1
+	rbxBadge.Visible = false
+
+	outroWrap.Visible = true
+	local showLaunch = isShortLaunch == true
+	local showCard = isVertical916 and optEndCard916
+	local oSize0 = if isVertical916 then UDim2.fromScale(0.84, 0.105) else UDim2.fromScale(0.68, 0.175)
+	local oSize1 = if isVertical916 then UDim2.fromScale(0.92, 0.120) else UDim2.fromScale(0.76, 0.195)
+	local oPosY = if showCard and showLaunch then 0.310 elseif showCard then 0.345 elseif isVertical916 then 0.455 elseif showLaunch then 0.415 else 0.45
+	local oLineY = if showCard and showLaunch then 0.378 elseif showCard then 0.415 elseif isVertical916 then 0.530 elseif showLaunch then 0.525 else 0.565
+	local oLineW = if isVertical916 then 0.44 else 0.24
+	local oPlyY = if showCard and showLaunch then 0.418 elseif showCard then 0.458 elseif isVertical916 then 0.578 elseif showLaunch then 0.585 else 0.635
+	outroMain.Position = UDim2.fromScale(0.5, oPosY)
+	outroShadow.Position = UDim2.new(0.5, -3, oPosY, 3)
+	outroMain.Size = oSize0
+	outroShadow.Size = oSize0
+	outroMain.TextTransparency = 1
+	outroMain.TextStrokeTransparency = 1
+	outroShadow.TextTransparency = 1
+	outroLine.Position = UDim2.fromScale(0.5, oLineY)
+	outroLine.Size = UDim2.new(0, 0, 0, 2)
+	outroLine.BackgroundTransparency = 1
+	outroPlayers.Position = UDim2.fromScale(0.5, oPlyY)
+	outroPlayers.Size = if isVertical916 then UDim2.fromScale(0.68, 0.044) else UDim2.fromScale(0.42, 0.064)
+	outroPlayers.TextTransparency = 1
+	outroPlayers.TextStrokeTransparency = 1
+
+	outroLaunch.Visible = showLaunch
+	outroLaunch.Text = "เปิดกะดึกคืนแรก • 4 ธันวาคม 69"
+	outroLaunch.Position = if showCard
+		then UDim2.fromScale(0.5, 0.478)
+		elseif isVertical916 then UDim2.fromScale(0.5, 0.642)
+		else UDim2.fromScale(0.5, 0.680)
+	outroLaunch.Size = if isVertical916 then UDim2.fromScale(0.88, 0.046) else UDim2.fromScale(0.64, 0.060)
+	outroLaunch.TextTransparency = 1
+	outroLaunch.TextStrokeTransparency = 1
+
+	outroCard.Visible = showCard
+	local cardStartY = if showLaunch then 0.625 else 0.605
+	local cardEndY = if showLaunch then 0.610 else 0.590
+	outroCard.Position = UDim2.fromScale(0.5, cardStartY)
+	outroCard.BackgroundTransparency = 1
+	outroCardStroke.Transparency = 1
+	outroCardIcon.ImageTransparency = 1
+	outroCardTitle.TextTransparency = 1
+	outroCardBy.TextTransparency = 1
+	outroCardPlay.BackgroundTransparency = 1
+	outroCardPlayTxt.TextTransparency = 1
+	outroSearchHint.Visible = showCard
+	outroSearchHint.Text = if showLaunch then "เตรียมเฝ้าปั๊มบน Roblox : Pump Lot Anomaly" else "ค้นหาใน Roblox : Pump Lot Anomaly"
+	outroSearchHint.Position = UDim2.fromScale(0.5, if showLaunch then 0.730 else 0.715)
+	outroSearchHint.TextTransparency = 1
+	outroSearchHint.TextStrokeTransparency = 1
+	if showCard then
+		task.spawn(function()
+			pcall(function() ContentProvider:PreloadAsync({ outroCardIcon }) end)
+		end)
+	end
+
+	-- 1) จอดำนิ่ง 0.9 วิก่อนยังไม่ขึ้นตัวหนังสือ (พร้อมค่อยๆ หรี่เสียงเพลงลงจากดัง -> 0 ใน 6.5 วิ ไม่ได้รอจนเพลงจบ!)
+	shapeMusic(0, -14, -4, 2, -2, 6.5)
+	if not waitSafe(0.9, tok) then
+		outroWrap.Visible = false
+		return false
+	end
+
+	-- 2) ค่อยๆ เฟดชื่อแมพ "ปั๊มหลอดท้ายทุ่ง" ขึ้นมาช้าๆ (2.0 วิ) + ขยายช้าๆ + เงาหลอนสีเลือดแห้งสั่นเบาๆ
+	TweenService:Create(outroMain, TweenInfo.new(5.0, Enum.EasingStyle.Sine), { Size = oSize1 }):Play()
+	TweenService:Create(outroShadow, TweenInfo.new(5.0, Enum.EasingStyle.Sine), { Size = oSize1 }):Play()
+	TweenService:Create(outroMain, TweenInfo.new(2.0, Enum.EasingStyle.Sine), { TextTransparency = 0, TextStrokeTransparency = 0.2 }):Play()
+	TweenService:Create(outroShadow, TweenInfo.new(2.2, Enum.EasingStyle.Sine), { TextTransparency = 0.45 }):Play()
+
+	local trembleOn = true
+	task.spawn(function()
+		while trembleOn and running and runToken == tok and outroWrap.Visible do
+			local dx = (math.random() - 0.5) * 4.5
+			local dy = (math.random() - 0.5) * 3.0
+			outroShadow.Position = UDim2.new(0.5, -3 + dx, oPosY, 3 + dy)
+			task.wait(0.09)
+		end
+	end)
+
+	if not waitSafe(1.2, tok) then
+		trembleOn = false
+		outroWrap.Visible = false
+		return false
+	end
+
+	-- 3) เส้นคั่นบางๆ + ค่อยๆ เฟด "1 - 4 PLAYERS" (+ วันเปิดตัว 4 ธันวาคม 69 ในตัวสั้น 31 วิ!) + การ์ดเกม Roblox (เฉพาะ 9:16) ตามขึ้นมา!
+	TweenService:Create(outroLine, TweenInfo.new(1.4, Enum.EasingStyle.Sine), {
+		Size = UDim2.new(oLineW, 0, 0, 2),
+		BackgroundTransparency = 0.30,
+	}):Play()
+	TweenService:Create(outroPlayers, TweenInfo.new(1.5, Enum.EasingStyle.Sine), {
+		TextTransparency = 0.05,
+		TextStrokeTransparency = 0.25,
+	}):Play()
+	if showLaunch then
+		TweenService:Create(outroLaunch, TweenInfo.new(1.5, Enum.EasingStyle.Sine), {
+			TextTransparency = 0.02,
+			TextStrokeTransparency = 0.20,
+		}):Play()
+	end
+	if showCard then
+		local cTi = TweenInfo.new(1.3, Enum.EasingStyle.Sine)
+		TweenService:Create(outroCard, cTi, { BackgroundTransparency = 0.06, Position = UDim2.fromScale(0.5, cardEndY) }):Play()
+		TweenService:Create(outroCardStroke, cTi, { Transparency = 0.15 }):Play()
+		TweenService:Create(outroCardIcon, cTi, { ImageTransparency = 0 }):Play()
+		TweenService:Create(outroCardTitle, cTi, { TextTransparency = 0 }):Play()
+		TweenService:Create(outroCardBy, cTi, { TextTransparency = 0.10 }):Play()
+		TweenService:Create(outroCardPlay, cTi, { BackgroundTransparency = 0 }):Play()
+		TweenService:Create(outroCardPlayTxt, cTi, { TextTransparency = 0 }):Play()
+		TweenService:Create(outroSearchHint, TweenInfo.new(1.5, Enum.EasingStyle.Sine), { TextTransparency = 0.04, TextStrokeTransparency = 0.3 }):Play()
+	end
+
+	if not waitSafe(3.0, tok) then
+		trembleOn = false
+		outroWrap.Visible = false
+		return false
+	end
+
+	-- 4) ค่อยๆ เฟดทุกอย่างจางหายลงสู่ความมืดพร้อมเสียงเพลงที่เงียบลงพอดี (1.5 วิ)
+	TweenService:Create(outroMain, TweenInfo.new(1.4, Enum.EasingStyle.Sine), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	TweenService:Create(outroShadow, TweenInfo.new(1.4, Enum.EasingStyle.Sine), { TextTransparency = 1 }):Play()
+	TweenService:Create(outroLine, TweenInfo.new(1.3, Enum.EasingStyle.Sine), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(outroPlayers, TweenInfo.new(1.4, Enum.EasingStyle.Sine), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	if showLaunch then
+		TweenService:Create(outroLaunch, TweenInfo.new(1.4, Enum.EasingStyle.Sine), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end
+	if showCard then
+		local fTi = TweenInfo.new(1.3, Enum.EasingStyle.Sine)
+		TweenService:Create(outroCard, fTi, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(outroCardStroke, fTi, { Transparency = 1 }):Play()
+		TweenService:Create(outroCardIcon, fTi, { ImageTransparency = 1 }):Play()
+		TweenService:Create(outroCardTitle, fTi, { TextTransparency = 1 }):Play()
+		TweenService:Create(outroCardBy, fTi, { TextTransparency = 1 }):Play()
+		TweenService:Create(outroCardPlay, fTi, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(outroCardPlayTxt, fTi, { TextTransparency = 1 }):Play()
+		TweenService:Create(outroSearchHint, fTi, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end
+	local ok = waitSafe(1.55, tok)
+	trembleOn = false
+	outroWrap.Visible = false
+	outroLaunch.Visible = false
+	outroCard.Visible = false
+	outroSearchHint.Visible = false
+	return ok
 end
 
 local function startAmbientBeds(withMainMusic: boolean)
@@ -1601,6 +2070,7 @@ local panelWin: Frame? = nil
 local function stopTrailer()
 	running = false
 	useBeatSync = false
+	isVertical916 = false
 	isWarmedUp = false
 	runToken += 1
 	unbindCamera()
@@ -1613,11 +2083,12 @@ local function stopTrailer()
 	end
 end
 
-local function beginSession(mode: string, singleShot: string?)
+local function beginSession(mode: string, singleShot: string?, vertical916: boolean?)
 	if running then
 		stopTrailer()
 	end
 	running = true
+	isVertical916 = vertical916 == true
 	runToken += 1
 	local tok = runToken
 
@@ -1714,24 +2185,12 @@ local function beginSession(mode: string, singleShot: string?)
 		end
 	end
 
-	-- Outro (57.3s -> 63.4s · ปล่อยเสียงเพลงไหลต่อเนื่องจากช็อต 10 เข้าชื่อเกม "ปั๊มหลอดท้ายทุ่ง" ไม่มีช่วงเสียงขาด!)
+	-- Outro (จอดำนิ่ง -> ค่อยๆ เฟดชื่อแมพ + 1-4 PLAYERS (+ วันเปิดตัว 4 ธันวาคม 69 ในตัวสั้น 31 วิ!) ขณะเสียงเพลงค่อยๆ เงียบจางลง!)
 	if optTitles then
-		print(string.format("TRAILER_SHOT|outro|beat=%.2f", getBeatTime()))
+		print(string.format("TRAILER_SHOT|outro|beat=%.2f|short=%s", getBeatTime(), tostring(mode == "short")))
 		setBlack(0, 0.04)
 		stopShotSFX()
-		shapeMusic(1.55, -5, 0, 3, -8, 0.45)
-		waitSafe(0.18, tok)
-		showTitleCard(
-			"ปั๊มหลอดท้ายทุ่ง",
-			"MIDNIGHT RURAL GAS & TIRE",
-			"CO-OP 1–4 PLAYERS  ·  เปิดกะดึกแล้วคืนนี้",
-			4.4,
-			Color3.fromRGB(242, 226, 188),
-			tok,
-			nil
-		)
-		shapeMusic(0, -10, 0, 0, -10, 1.35)
-		waitSafe(1.4, tok)
+		showHorrorOutro(tok, mode == "short")
 	end
 
 	useBeatSync = false
@@ -1770,7 +2229,7 @@ do
 	local win = Instance.new("Frame")
 	win.AnchorPoint = Vector2.new(0, 1)
 	win.Position = UDim2.new(0, 16, 1, -16)
-	win.Size = UDim2.fromOffset(390, 298)
+	win.Size = UDim2.fromOffset(390, 368)
 	win.BackgroundColor3 = Color3.fromRGB(16, 20, 24)
 	win.BackgroundTransparency = 0.08
 	win.Visible = false
@@ -1793,7 +2252,7 @@ do
 	hdr.TextSize = 15
 	hdr.TextXAlignment = Enum.TextXAlignment.Left
 	hdr.TextColor3 = Color3.fromRGB(240, 224, 185)
-	hdr.Text = "🎬 Trailer (34874 · trailer_2) — F6/Esc"
+	hdr.Text = "🎬 Trailer (34874 · trailer_2) — F6/F7/F8"
 	hdr.Parent = win
 
 	local function makeBtn(text: string, pos: UDim2, size: UDim2, col: Color3, onClick: () -> ()): TextButton
@@ -1812,30 +2271,39 @@ do
 		return b
 	end
 
-	makeBtn("▶ ถ่ายเต็มเรื่อง (63 วิ · ซิงค์)", UDim2.fromOffset(10, 40), UDim2.fromOffset(180, 34), Color3.fromRGB(36, 118, 92), function()
-		task.spawn(beginSession, "full", nil)
+	-- แถว 16:9 เดิม (เก็บไว้ครบ 100% ไม่แตะของเก่า!)
+	makeBtn("▶ 16:9 เต็มเรื่อง (63 วิ · F7)", UDim2.fromOffset(10, 40), UDim2.fromOffset(180, 34), Color3.fromRGB(36, 118, 92), function()
+		task.spawn(beginSession, "full", nil, false)
 	end)
-	makeBtn("⚡ เวอร์ชัน TikTok (31 วิ)", UDim2.fromOffset(198, 40), UDim2.fromOffset(182, 34), Color3.fromRGB(162, 92, 34), function()
-		task.spawn(beginSession, "short", nil)
+	makeBtn("⚡ 16:9 เวอร์ชันสั้น (31 วิ)", UDim2.fromOffset(198, 40), UDim2.fromOffset(182, 34), Color3.fromRGB(162, 92, 34), function()
+		task.spawn(beginSession, "short", nil, false)
+	end)
+
+	-- แถวใหม่ 9:16 แนวตั้งสำหรับ TikTok (ปรับ FOV + จัดหัวข้อ/Outro พอดีแนวตั้ง + Pillarbox อัตโนมัติเมื่อจอแนวนอน!)
+	makeBtn("📱 9:16 เต็มเรื่อง (TikTok · F8)", UDim2.fromOffset(10, 80), UDim2.fromOffset(180, 34), Color3.fromRGB(168, 36, 72), function()
+		task.spawn(beginSession, "full", nil, true)
+	end)
+	makeBtn("📱 9:16 สั้น (TikTok 31 วิ)", UDim2.fromOffset(198, 80), UDim2.fromOffset(182, 34), Color3.fromRGB(132, 42, 118), function()
+		task.spawn(beginSession, "short", nil, true)
 	end)
 
 	local lbBtn: TextButton
-	lbBtn = makeBtn("แถบหนัง 2.39:1 : เปิด", UDim2.fromOffset(10, 80), UDim2.fromOffset(180, 26), Color3.fromRGB(45, 58, 68), function()
+	lbBtn = makeBtn("แถบหนัง 2.39:1 : เปิด", UDim2.fromOffset(10, 120), UDim2.fromOffset(180, 26), Color3.fromRGB(45, 58, 68), function()
 		optLetterbox = not optLetterbox
 		lbBtn.Text = "แถบหนัง 2.39:1 : " .. (if optLetterbox then "เปิด" else "ปิด")
 	end)
 	local tiBtn: TextButton
-	tiBtn = makeBtn("คำโปรย/ชื่อเรื่อง : เปิด", UDim2.fromOffset(198, 80), UDim2.fromOffset(182, 26), Color3.fromRGB(45, 58, 68), function()
+	tiBtn = makeBtn("คำโปรย/ชื่อเรื่อง : เปิด", UDim2.fromOffset(198, 120), UDim2.fromOffset(182, 26), Color3.fromRGB(45, 58, 68), function()
 		optTitles = not optTitles
 		tiBtn.Text = "คำโปรย/ชื่อเรื่อง : " .. (if optTitles then "เปิด" else "ปิด")
 	end)
 	local spdBtn: TextButton
 	local trkBtn: TextButton
-	trkBtn = makeBtn("🎼 เพลง : " .. MUSIC_TRACKS[musicTrackIdx].name, UDim2.fromOffset(10, 112), UDim2.fromOffset(180, 26), Color3.fromRGB(58, 48, 76), function()
+	trkBtn = makeBtn("🎼 เพลง : " .. MUSIC_TRACKS[musicTrackIdx].name, UDim2.fromOffset(10, 152), UDim2.fromOffset(180, 26), Color3.fromRGB(58, 48, 76), function()
 		musicTrackIdx = musicTrackIdx % #MUSIC_TRACKS + 1
 		local tr = MUSIC_TRACKS[musicTrackIdx]
 		trkBtn.Text = "🎼 เพลง : " .. tr.name
-		hdr.Text = "🎬 Trailer (34874 · " .. tr.name .. ") — F6/Esc"
+		hdr.Text = "🎬 Trailer (34874 · " .. tr.name .. ") — F6/F7/F8"
 		-- ปรับสปีดเริ่มต้นให้ตรงกับเพลงที่เลือกอัตโนมัติ (0.72x สำหรับ trailer_2, 0.80x สำหรับเพลงอื่น)
 		for idx, sv in ipairs(MUSIC_SPEEDS) do
 			if math.abs(sv - tr.speed) < 0.01 then
@@ -1847,13 +2315,30 @@ do
 			end
 		end
 	end)
-	spdBtn = makeBtn(string.format("🎵 สปีด : %.2fx", MUSIC_SPEEDS[musicSpeedIdx]), UDim2.fromOffset(198, 112), UDim2.fromOffset(182, 26), Color3.fromRGB(58, 48, 76), function()
+	spdBtn = makeBtn(string.format("🎵 สปีด : %.2fx", MUSIC_SPEEDS[musicSpeedIdx]), UDim2.fromOffset(198, 152), UDim2.fromOffset(182, 26), Color3.fromRGB(58, 48, 76), function()
 		musicSpeedIdx = musicSpeedIdx % #MUSIC_SPEEDS + 1
 		local spd = MUSIC_SPEEDS[musicSpeedIdx]
 		spdBtn.Text = string.format("🎵 สปีด : %.2fx", spd)
 		if musicBed and musicBed.Parent then
 			musicBed.PlaybackSpeed = spd
 		end
+	end)
+
+	local singleRatioBtn: TextButton
+	singleRatioBtn = makeBtn("📐 ช็อตเดี่ยว : 16:9", UDim2.fromOffset(10, 184), UDim2.fromOffset(180, 24), Color3.fromRGB(54, 62, 74), function()
+		optSingleVertical = not optSingleVertical
+		singleRatioBtn.Text = if optSingleVertical then "📐 ช็อตเดี่ยว : 9:16" else "📐 ช็อตเดี่ยว : 16:9"
+		singleRatioBtn.BackgroundColor3 = if optSingleVertical
+			then Color3.fromRGB(132, 42, 78)
+			else Color3.fromRGB(54, 62, 74)
+	end)
+	local cardBtn: TextButton
+	cardBtn = makeBtn("🃏 การ์ดเกม 9:16 : เปิด", UDim2.fromOffset(198, 184), UDim2.fromOffset(182, 24), Color3.fromRGB(48, 86, 62), function()
+		optEndCard916 = not optEndCard916
+		cardBtn.Text = "🃏 การ์ดเกม 9:16 : " .. (if optEndCard916 then "เปิด" else "ปิด")
+		cardBtn.BackgroundColor3 = if optEndCard916
+			then Color3.fromRGB(48, 86, 62)
+			else Color3.fromRGB(54, 62, 74)
 	end)
 
 	local singles = {
@@ -1873,11 +2358,11 @@ do
 		local row = math.floor((i - 1) / 2)
 		makeBtn(
 			item[1],
-			UDim2.fromOffset(10 + col * 188, 144 + row * 29),
+			UDim2.fromOffset(10 + col * 188, 214 + row * 29),
 			UDim2.fromOffset(180, 24),
 			Color3.fromRGB(34, 42, 50),
 			function()
-				task.spawn(beginSession, "single", item[2])
+				task.spawn(beginSession, "single", item[2], optSingleVertical)
 			end
 		)
 	end
@@ -1889,7 +2374,9 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gpe: boolean)
 	elseif input.KeyCode == Enum.KeyCode.Escape and running then
 		stopTrailer()
 	elseif not gpe and input.KeyCode == Enum.KeyCode.F7 then
-		if running then stopTrailer() else task.spawn(beginSession, "full", nil) end
+		if running then stopTrailer() else task.spawn(beginSession, "full", nil, false) end
+	elseif not gpe and input.KeyCode == Enum.KeyCode.F8 then
+		if running then stopTrailer() else task.spawn(beginSession, "full", nil, true) end
 	end
 end)
 
@@ -2081,12 +2568,33 @@ task.spawn(function()
 				end
 			end
 		end)
-		if SHOTS[sid] then SHOTS[sid](tok) end
+		if sid == "outro" then
+			setBlack(0, 0)
+			startAmbientBeds(true)
+			waitSafe(1.2, tok)
+			local vStart = if musicBed then musicBed.Volume else -1
+			task.delay(3.5, function()
+				if running and runToken == tok then
+					local vMid = if musicBed then musicBed.Volume else -1
+					print(string.format("OUTRO_QA|mid|visible=%s|mainT=%.2f|playersT=%.2f|volStart=%.2f|volMid=%.2f",
+						tostring(outroWrap.Visible), outroMain.TextTransparency, outroPlayers.TextTransparency, vStart, vMid))
+				end
+			end)
+			local t0 = os.clock()
+			showHorrorOutro(tok)
+			local vEnd = if musicBed then musicBed.Volume else -1
+			print(string.format("OUTRO_QA|end|dur=%.2f|volEnd=%.2f", os.clock() - t0, vEnd))
+		elseif SHOTS[sid] then
+			SHOTS[sid](tok)
+		end
 		stopTrailer()
 		TrailerCmd:FireServer("end_playtest", "SINGLE_OK_" .. sid)
 	elseif mode == "full" then
-		beginSession("full", nil)
+		beginSession("full", nil, false)
 		TrailerCmd:FireServer("end_playtest", "FULL_OK")
+	elseif mode == "full916" then
+		beginSession("full", nil, true)
+		TrailerCmd:FireServer("end_playtest", "FULL916_OK")
 	end
 end)
 
