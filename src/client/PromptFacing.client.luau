@@ -162,6 +162,14 @@ RunService.Heartbeat:Connect(function(dt)
 			if type(need) == "string" and not hasTool(char, need, true) then
 				good = false
 			end
+			-- NeedsToolAttr: ของในมือต้องมี attribute นี้เป็น true ด้วย (เทใส่ตู้ = แกลลอนต้องเต็ม ถือแกลลอนเปล่ายังกดเติมให้ลูกค้าได้)
+			local needAttr = p:GetAttribute("NeedsToolAttr")
+			if good and type(need) == "string" and type(needAttr) == "string" then
+				local held = char:FindFirstChild(need)
+				if not (held and held:GetAttribute(needAttr) == true) then
+					good = false
+				end
+			end
 			local hide = p:GetAttribute("HideIfHasTool")
 			if good and type(hide) == "string" and hasTool(char, hide, false) then
 				good = false

@@ -126,7 +126,8 @@ local CONFIG = {
 	-- น้ำมันในตู้ (2026-11-03): เติม 1 ครั้งใช้เท่านี้ของหลอด หมดแล้วต้องเอาแกลลอนในร้านไปตักจากถังหลังร้านมาเท
 	FuelPerFill = 0.25, -- หลอดเต็ม = เติมได้ 4 ครั้ง
 	StartFuelLevel = 0.5, -- เริ่มคืนมีน้ำมันติดตู้ไว้ครึ่งหลอด (เติมได้ 2 ครั้ง) ให้มือใหม่รับลูกค้าได้เลยก่อนค่อยกรอกใหม่
-	PourBelow = 0.24, -- ปุ่มเทน้ำมันใส่ตู้โผล่เมื่อตู้หมด (เหลือไม่พอเติม 1 ครั้ง = หลอดว่างเปล่า)
+	PourBelow = 0.24, -- "ตู้หมด" (เหลือไม่พอเติม 1 ครั้ง) ใช้เช็กช่วงเตรียมร้าน · client TaskGlow/Tutorial ใช้ 0.24 แบบเดียวกัน
+	PourAllowBelow = 0.99, -- ปุ่มเทใส่ตู้โผล่เมื่อตู้ไม่เต็ม (เดิมต้องรอหมด = PourBelow เปลี่ยน 2026-12-11) ย้อนกลับ = ตั้ง 0.24
 	CanFillTime = 2.0, -- กดค้างตักน้ำมันจากถัง (วินาที)
 	CanPourTime = 2.5, -- กดค้างเทใส่ตู้
 
@@ -1280,10 +1281,11 @@ local pourDieselPrompt = setupPrompt("PourDieselPrompt", dieselPump :: Model, di
 -- ปุ่มเทใช้ E เหมือนทุกปุ่ม: ถือแกลลอนอยู่ = ขึ้นแต่ปุ่มเท (client/PromptFacing ซ่อนปุ่มเติมให้ลูกค้าบนตู้เดียวกัน)
 for _, pp in ipairs({ pourPetrolPrompt, pourDieselPrompt }) do
 	pp:SetAttribute("NeedsTool", "FuelCan")
+	pp:SetAttribute("NeedsToolAttr", "Full") -- แกลลอนเปล่า = ไม่ขึ้นปุ่มเท (ตู้ไม่เต็มก็เทได้แล้ว ไม่งั้นปุ่มเทบังปุ่มเติมให้ลูกค้าตลอด)
 end
 local function updatePourPrompts()
-	pourPetrolPrompt.Enabled = petrolLevel < CONFIG.PourBelow
-	pourDieselPrompt.Enabled = dieselLevel < CONFIG.PourBelow
+	pourPetrolPrompt.Enabled = petrolLevel < CONFIG.PourAllowBelow
+	pourDieselPrompt.Enabled = dieselLevel < CONFIG.PourAllowBelow
 	publishState()
 end
 -- แผงน้ำมันขวดหน้าร้าน (ShackDressing.FuelBottleRack): ประกอบฉากเท่านั้น ไม่ได้ขาย / ไม่มีปุ่มเติม
