@@ -704,7 +704,9 @@ LanguageModule.UI = {
 	QC_Shutter = { th = "ฉันลดแผงเอง", en = "I'll drop the shutter", es = "Yo bajo la cortina", pt = "Eu baixo a porta", id = "Aku tutup rolling door" },
 	QC_Generator = { th = "ไฟดับ! ไปสตาร์ทเครื่องปั่นไฟ", en = "Power's out! Start the generator", es = "¡Sin luz! Arranca el generador", pt = "Sem luz! Ligue o gerador", id = "Mati lampu! Nyalakan genset" },
 	QC_Help = { th = "ช่วยด้วย!", en = "Help!", es = "¡Ayuda!", pt = "Socorro!", id = "Tolong!" },
-	QC_Ok = { th = "โอเค!", en = "OK!", es = "¡OK!", pt = "OK!", id = "OK!" },
+	QC_Ok = { th = "โอเค!", en = "OK!", es = "¡OK!", pt = "OK!", id = "OK!" }, -- ไม่อยู่ในวงล้อแล้ว (2026-12-11 แทนด้วย QC_Kongkoi)
+	-- กองกอยขยับตอนไม่มีใครมอง: บอกเพื่อนให้จ้องไว้ (ไม่บอกเรื่องไฟฉาย ให้ผู้เล่นค้นพบเอง เหมือน Kongkoi_Hint)
+	QC_Kongkoi = { th = "กองกอยมา! จ้องมันไว้", en = "Kongkoi! Keep your eyes on it", es = "¡Kongkoi! No le quites la vista", pt = "Kongkoi! Não tire os olhos dele", id = "Kongkoi! Terus tatap dia" },
 	ShopRules_Footer = { th = "อยู่ให้ถึงเช้า แล้วพี่จะมารับ", en = "Make it to morning. I'll come get you.", es = "Aguanta hasta la mañana. Yo vengo por ti.", pt = "Aguente até de manhã. Eu venho te buscar.", id = "Bertahanlah sampai pagi. Nanti Abang jemput." },
 }
 

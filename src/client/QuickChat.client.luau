@@ -28,7 +28,7 @@ if not remote then
 end
 
 -- ลำดับ = ตำแหน่งในวงล้อ (เริ่มบนสุด วนตามเข็ม) + ปุ่มเลข · เพิ่ม/ลด ต้องแก้ MAX ใน server/QuickChat ด้วย
-local QC_ORDER = { "QC_Ghost", "QC_NotGhost", "QC_BigGhost", "QC_Lights", "QC_Shutter", "QC_Generator", "QC_Help", "QC_Ok" }
+local QC_ORDER = { "QC_Ghost", "QC_NotGhost", "QC_BigGhost", "QC_Lights", "QC_Shutter", "QC_Generator", "QC_Help", "QC_Kongkoi" } -- ช่อง 8 เดิม QC_Ok "โอเค!" (ผู้ใช้ 2026-12-11 แทนด้วยกองกอย)
 -- ข้อความที่ชี้ตัว: สีกรอบ + ไอคอนป้าย
 local POINT = {
 	[1] = { color = Color3.fromRGB(255, 110, 50), icon = "👻" },
