@@ -513,9 +513,28 @@ if atmo and atmoNormal then
 	atmo.Density, atmo.Haze = atmoNormal.Density, atmoNormal.Haze
 end
 
-local slow = TweenInfo.new(14, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-local push = TweenService:Create(camera, slow, { CFrame = SHOT_END })
-push:Play()
+-- กล้องเลื่อนเข้าหาตัวละครช้าๆ 14 วิ แล้วไม่หยุดนิ่ง: ลอยไหวเบาๆ เหมือนกล้องถือมือต่อไปจนกว่าจะแตะเริ่ม
+--   (ผู้ใช้ 2026-12-11: เดิม tween Sine-Out 14 วิ = ไม่กี่วิก็ดูนิ่งสนิทค้างอยู่หน้า "แตะเพื่อเริ่ม")
+--   ไหวค่อยๆ เพิ่มจาก 0 ใน 4 วิแรก: ต่อจากตอนบินเข้ามาเนียน ไม่กระตุก
+local PUSH_TIME = 14
+local pushT0 = os.clock()
+RunService:BindToRenderStep("LobbyIntroDrift", Enum.RenderPriority.Camera.Value + 1, function()
+	local t = os.clock() - pushT0
+	local a = math.clamp(t / PUSH_TIME, 0, 1)
+	local base = SHOT_START:Lerp(SHOT_END, math.sin(a * math.pi / 2))
+	local amp = math.clamp(t / 4, 0, 1)
+	local sway = Vector3.new(math.sin(t * 0.34) * 0.45, math.sin(t * 0.52 + 1.1) * 0.16, math.sin(t * 0.27 + 2.3) * 0.3) * amp
+	local lookSway = Vector3.new(math.sin(t * 0.23 + 0.7) * 0.25, math.sin(t * 0.31 + 1.9) * 0.1, 0) * amp
+	local pos = base.Position + base:VectorToWorldSpace(sway)
+	local look = base.Position + base.LookVector * 14 + base:VectorToWorldSpace(lookSway)
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = CFrame.lookAt(pos, look)
+end)
+local push = {
+	Cancel = function()
+		RunService:UnbindFromRenderStep("LobbyIntroDrift")
+	end,
+}
 task.wait(1.2)
 
 -- "แตะหน้าจอ" กระพริบช้าๆ
