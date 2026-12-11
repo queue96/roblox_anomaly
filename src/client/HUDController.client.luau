@@ -344,6 +344,82 @@ local line = text(dialog, {
 })
 shadow(line)
 
+-- มือถือ: ปุ่มสัมผัสขอบขวา (คุย / สวด ของ ContextActionService) อยู่แนวเดียวกับซับไตเติล
+--   จอเตี้ย (Galaxy A06, iPhone 7 ทดสอบ 2026-12-11) ข้อความเลยเข้าไปใต้ปุ่ม "คุย" ~55px อ่านคำท้ายไม่ออก (ข้อความสอนรับมือผีใหญ่ด้วย)
+--   ทุกครั้งที่ซับขึ้น / จอเปลี่ยนขนาด: วัดปุ่มจริงบนจอ ถ้าทับกันให้หดขอบขวากล่องมาหยุดหน้าปุ่ม 8px (ขอบซ้ายเดิม ไม่พอค่อยเลื่อนซ้าย)
+--   (อยู่ใน do-block: ไฟล์นี้ใกล้เพดาน local 200 ตัวของ Luau)
+if IS_TOUCH then
+	do
+		-- AbsolutePosition ของทุก ScreenGui อยู่พิกัดเดียวกันแล้ว (วัด 2026-12-11: PumpHUD IgnoreGuiInset กับ ContextActionGui ไม่ ignore เทียบกันตรงๆ ได้)
+		local BASE_POS, BASE_SIZE = dialog.Position, dialog.Size
+		local fitToken = 0
+		local function shownOnScreen(o: GuiObject): boolean
+			local sg = o:FindFirstAncestorOfClass("ScreenGui")
+			if not (sg and sg.Enabled) then
+				return false
+			end
+			local a: Instance? = o
+			while a and a:IsA("GuiObject") do
+				if not a.Visible then
+					return false
+				end
+				a = a.Parent
+			end
+			return o.AbsoluteSize.X > 0
+		end
+		local function fitDialog()
+			fitToken += 1
+			local token = fitToken
+			dialog.Position, dialog.Size = BASE_POS, BASE_SIZE
+			task.wait() -- ให้ขนาดจริงบนจออัปเดตก่อนวัด
+			if token ~= fitToken then
+				return
+			end
+			local cag = localPlayer.PlayerGui:FindFirstChild("ContextActionGui")
+			if not cag then
+				return
+			end
+			local left, right = dialog.AbsolutePosition.X, dialog.AbsolutePosition.X + dialog.AbsoluteSize.X
+			local top, bottom = dialog.AbsolutePosition.Y, dialog.AbsolutePosition.Y + dialog.AbsoluteSize.Y
+			local limit = right
+			for _, b in ipairs(cag:GetDescendants()) do
+				if b:IsA("GuiButton") and shownOnScreen(b) then
+					local bl, bt = b.AbsolutePosition.X, b.AbsolutePosition.Y
+					local br, bb = bl + b.AbsoluteSize.X, bt + b.AbsoluteSize.Y
+					if bt < bottom and bb > top and bl < right and br > left then
+						limit = math.min(limit, bl - 8)
+					end
+				end
+			end
+			if limit >= right then
+				return
+			end
+			local scaleObj = gui:FindFirstChildOfClass("UIScale")
+			local k = if scaleObj and scaleObj.Scale > 0 then scaleObj.Scale else 1
+			local newLeft = math.max(8, limit - (right - left))
+			local width = math.max(limit - newLeft, 0)
+			dialog.AnchorPoint = Vector2.new(0.5, 1)
+			dialog.Position = UDim2.new(0, (newLeft + width / 2) / k, BASE_POS.Y.Scale, BASE_POS.Y.Offset)
+			dialog.Size = UDim2.new(0, width / k, 0, BASE_SIZE.Y.Offset)
+		end
+		local function refit()
+			if dialog.Visible then
+				task.spawn(fitDialog)
+			end
+		end
+		dialog:GetPropertyChangedSignal("Visible"):Connect(refit)
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+		task.spawn(function()
+			local cag = localPlayer.PlayerGui:WaitForChild("ContextActionGui", 60)
+			if cag then
+				cag.DescendantAdded:Connect(function()
+					task.defer(refit)
+				end)
+			end
+		end)
+	end
+end
+
 local bubbleKey: string? = nil
 local bubbleVars: { [string]: any }? = nil
 local bubbleSpeaker: { [string]: string }? = nil
