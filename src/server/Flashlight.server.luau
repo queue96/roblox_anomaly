@@ -16,6 +16,8 @@ local RECHARGE_TIME = 45 -- วินาทีที่ชาร์จจาก 
 local RELIGHT_AT = 0.2 -- หมดแล้วชาร์จในมือจนถึงเท่านี้ = ไฟติดเอง (ไม่กะพริบติด-ดับตรงขอบ 0)
 
 local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local toolOwner: { [Tool]: Player } = setmetatable({}, { __mode = "k" }) :: any
+local missingSince: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function lightsOf(tool: Tool): { Light }
 	local list = {}
@@ -195,6 +197,8 @@ local function hook(tool: Instance)
 		return
 	end
 	hooked[tool] = true
+	-- กันกด Backspace ดรอปไฟฉายทิ้งลงพื้นแล้วทะลุลงเหวหายถาวร (เหมือนขนม/แกลลอนใน CoreLoop)
+	tool.CanBeDropped = false
 	for _, d in ipairs(tool:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.CastShadow = false
@@ -206,6 +210,21 @@ local function hook(tool: Instance)
 	-- หยิบขึ้นมาถือ (อยู่ใน Character) = สว่างทันที, เก็บเข้ากระเป๋า = ปิดไฟ
 	-- ดูจากที่อยู่ของ tool ไม่ใช่ tool.Equipped: ตัวผู้เล่นชาวบ้านไม่มีแขน RightHand ให้ Roblox จับ tool -> Equipped ไม่เกิด
 	local function update()
+		local owner = ownerOf(tool)
+		if owner then
+			toolOwner[tool] = owner
+		elseif tool.Parent == workspace then
+			-- ถ้าไฟฉายหลุดลง Workspace ไม่ว่าจะด้วยวิธีไหน ให้ดึงกลับเข้ากระเป๋าเจ้าของทันที ไม่ให้ร่วงทะลุพื้นหาย
+			local prev = toolOwner[tool]
+			local bp = prev and prev.Parent and prev:FindFirstChildOfClass("Backpack")
+			if bp then
+				task.defer(function()
+					if tool.Parent == workspace and bp.Parent then
+						tool.Parent = bp
+					end
+				end)
+			end
+		end
 		local char = tool.Parent
 		local inHand = char ~= nil and char:IsA("Model") and char:FindFirstChildOfClass("Humanoid") ~= nil
 		local p = if inHand then Players:GetPlayerFromCharacter(char) else nil
@@ -220,6 +239,7 @@ end
 
 local starterTool = StarterPack:FindFirstChild(TOOL_NAME)
 if starterTool and starterTool:IsA("Tool") then
+	starterTool.CanBeDropped = false
 	setOn(starterTool, true)
 end
 
@@ -291,6 +311,28 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		local char = p.Character
 		local tool = char and char:FindFirstChild(TOOL_NAME)
+		-- กันไฟฉายหายถาวร: ถ้าผู้เล่นยังมีชีวิตอยู่แต่ไม่มี FrogFlashlight ทั้งในมือและในกระเป๋าเกิน 1 วิ ให้คืนให้อัตโนมัติ
+		local bp = p:FindFirstChildOfClass("Backpack")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local hasAny = (tool and tool:IsA("Tool")) or (bp and bp:FindFirstChild(TOOL_NAME) ~= nil)
+		if hasAny or not (char and hum and hum.Health > 0 and bp) then
+			missingSince[p] = nil
+		else
+			local now = os.clock()
+			if not missingSince[p] then
+				missingSince[p] = now
+			elseif now - missingSince[p] >= 1.0 then
+				missingSince[p] = nil
+				local tpl = StarterPack:FindFirstChild(TOOL_NAME)
+				if tpl and tpl:IsA("Tool") then
+					local copy = tpl:Clone()
+					copy.CanBeDropped = false
+					copy.Parent = bp
+					hook(copy)
+					print("🔦 [" .. p.Name .. "] คืนไฟฉายที่หายเข้ากระเป๋าอัตโนมัติ")
+				end
+			end
+		end
 		if p:GetAttribute("ElephantLight") == true and p:GetAttribute("ElephantInUse") == true then
 			b = 1 -- ไฟฉายตราช้าง (server/RobuxShop): ถ่านไม่มีวันหมด
 			if tool and tool:IsA("Tool") and not tool:GetAttribute("On") then

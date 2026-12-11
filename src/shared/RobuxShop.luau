@@ -50,9 +50,9 @@ M.DONATE_PRODUCTS = {
 }
 
 -- สมุดหมอผี: ผีที่เรียกได้ (ลูกค้าผีอ่านจาก LanguageModule.BookOrder ที่ขึ้นต้น "Anomaly_")
-M.BOOK_BIG = { "Krasue", "Pret" }
+M.BOOK_BIG = { "Krasue", "Pret", "Saming" }
 M.BOOK_LINGER = { "knock", "circle", "roof" }
-M.BOOK_SCENERY = { "Tani", "Scarecrow", "Shadow", "HutShadow", "Dancer", "ShadowRun", "Kuman" }
+M.BOOK_SCENERY = { "Tani", "Scarecrow", "Shadow", "HutShadow", "Dancer", "ShadowRun", "Kuman", "Kongkoi" }
 
 -- ---------------------------------------------------------------- โมเดลไฟฉายตราช้าง (Blender: tools/blender/elephant_flashlight.py)
 -- แม่แบบ = Model "ElephantFlashlight" ใน ServerStorage (Import 3D จาก assets/models/ElephantFlashlight/upload/ElephantFlashlight.fbx)

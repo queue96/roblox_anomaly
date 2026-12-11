@@ -2,8 +2,9 @@
 --   (ไฟฉาย + F เคยอยู่ที่นี่ ย้ายกลับไปช่อง [1] ล่างจอใน HUDController แล้ว ผู้ใช้ 2026-11-26: ทับรูปศาลพระภูมิบนจอเล็ก)
 --   ตา + G  = พนมมือเปิดตาทิพย์ (PrayerController) · พนมมืออยู่ = ตาเรืองสีทอง
 --   แม่กุญแจ + V = ปลด/ล็อกเมาส์ (HUDController ตั้ง attribute MouseUnlocked) · ปลดอยู่ = ห่วงกุญแจยกขึ้น
+--   กล่องข้อความ + T = ข้อความด่วน QuickChat (QuickChat ตั้ง attribute QuickChatOpen) · เปิดวงล้ออยู่ = เรืองสีทอง
 --   ไอคอนวาดด้วย Frame + UIStroke (เส้นขาวบางจางๆ) ไม่ต้องอัปโหลดรูป · ไม่รับคลิก (แค่บอกปุ่ม)
---   จอย: ตา = Y และซ่อนแม่กุญแจ · มือถือ/จอสัมผัส: ซ่อนทั้งหมด (มีปุ่ม 🙏 บนจอแล้ว) · คัทซีน: ซ่อน
+--   จอย: ตา = Y, คุย = ↑ และซ่อนแม่กุญแจ · มือถือ/จอสัมผัส: ซ่อนทั้งหมด (มีปุ่ม 🙏 / คุย บนจอแล้ว) · คัทซีน: ซ่อน
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
@@ -27,7 +28,7 @@ gui.Parent = localPlayer:WaitForChild("PlayerGui")
 local column = Instance.new("Frame")
 column.Name = "Column"
 column.AnchorPoint = Vector2.new(1, 0.5)
-column.Position = UDim2.new(1, -18, 0.47, 0)
+column.Position = UDim2.new(1, -18, 0.55, 0) -- กึ่งกลางระหว่างศาลพระภูมิ (บนขวา) กับแผงเงิน (ล่างขวา) ไม่ทับศาลแม้จอเตี้ย
 column.Size = UDim2.fromOffset(56, 300)
 column.BackgroundTransparency = 1
 column.Parent = gui
@@ -35,7 +36,7 @@ local layout = Instance.new("UIListLayout")
 layout.FillDirection = Enum.FillDirection.Vertical
 layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 layout.VerticalAlignment = Enum.VerticalAlignment.Center
-layout.Padding = UDim.new(0, 22)
+layout.Padding = UDim.new(0, 16)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = column
 
@@ -167,6 +168,28 @@ local body = frame(lockIcon, UDim2.fromOffset(BODY_W, BODY_H), UDim2.fromOffset(
 frame(body, UDim2.fromOffset(4, 4), UDim2.fromScale(0.5, 0.5), 0.5, nil, true)
 lockKey.Text = "V"
 
+-- กล่องข้อความ (QuickChat): กรอบมนเส้นขาว + จุด 3 จุด + หางชี้ลงด้านล่างซ้าย (ตัดครึ่งบนของสี่เหลี่ยมเอียง 45° ด้วย UIGradient)
+local chatIcon, chatKey = slot(3, "QuickChat")
+do
+	local BUB_W, BUB_H, BUB_S, BUB_CY = 30, 20, 2.5, 16
+	frame(chatIcon, UDim2.fromOffset(BUB_W, BUB_H), UDim2.fromOffset(22, BUB_CY), 0.28, BUB_S)
+	for _, dx in ipairs({ -8, 0, 8 }) do
+		frame(chatIcon, UDim2.fromOffset(4, 4), UDim2.fromOffset(22 + dx, BUB_CY), 0.5, nil, true)
+	end
+	local tail = frame(chatIcon, UDim2.fromOffset(8, 8), UDim2.fromOffset(16, BUB_CY + BUB_H / 2 + BUB_S), nil, BUB_S)
+	tail.Rotation = 45
+	local tailHalf = Instance.new("UIGradient") -- แนวทแยงจากมุมบนซ้าย (บนจอ) ไปมุมล่างขวา (ล่างจอ): โชว์เฉพาะปลาย V ล่าง
+	tailHalf.Rotation = 45
+	tailHalf.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.499, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	tailHalf.Parent = tail:FindFirstChildOfClass("UIStroke")
+end
+chatKey.Text = "T"
+
 -- ---------------------------------------------------------------- สี/สถานะ
 local function paint(root: Instance, color: Color3, t: number)
 	local info = TweenInfo.new(0.25, Enum.EasingStyle.Sine)
@@ -194,7 +217,12 @@ local function updateMouse()
 	paint(lockIcon.Parent :: Instance, if unlocked then ACTIVE else IDLE, if unlocked then ACTIVE_T else IDLE_T)
 end
 
--- คีย์บอร์ด = G / V · จอย = Y (ไม่มีเมาส์) · จอสัมผัส = ซ่อน
+local function updateChat()
+	local on = localPlayer:GetAttribute("QuickChatOpen") == true
+	paint(chatIcon.Parent :: Instance, if on then ACTIVE else IDLE, if on then ACTIVE_T else IDLE_T)
+end
+
+-- คีย์บอร์ด = G / V / T · จอย = Y / ↑ (ไม่มีเมาส์) · จอสัมผัส = ซ่อน
 local mode = "kb"
 local function updateMode()
 	local last = UserInputService:GetLastInputType()
@@ -208,14 +236,17 @@ local function updateMode()
 		mode = "touch"
 	end
 	eyeKey.Text = if mode == "pad" then "Y" else "G"
+	chatKey.Text = if mode == "pad" then "↑" else "T"
 	lockIcon.Parent.Visible = mode == "kb"
 	column.Visible = mode ~= "touch" and Lighting:GetAttribute("Cutscene") ~= true
 end
 
 localPlayer:GetAttributeChangedSignal("Praying"):Connect(updatePray)
 localPlayer:GetAttributeChangedSignal("MouseUnlocked"):Connect(updateMouse)
+localPlayer:GetAttributeChangedSignal("QuickChatOpen"):Connect(updateChat)
 UserInputService.LastInputTypeChanged:Connect(updateMode)
 Lighting:GetAttributeChangedSignal("Cutscene"):Connect(updateMode)
 updateMode()
 updatePray()
 updateMouse()
+updateChat()

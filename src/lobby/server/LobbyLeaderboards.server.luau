@@ -11,7 +11,7 @@ local Bilingual = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 
 local BOARDS = {
 	{ model = "LeaderboardDonations", category = "donations", title = "ผู้ร่วมทำบุญสูงสุด", titleEN = "Top Donors", titleID = "Donatur Teratas", titlePT = "Maiores Doadores", titleES = "Mayores Donantes", suffix = "\u{E002}", suffixEN = "\u{E002}", suffixID = "\u{E002}", suffixPT = "\u{E002}", suffixES = "\u{E002}", color = Color3.fromRGB(232, 190, 92) },
-	{ model = "LeaderboardCompletions", category = "completions", title = "จบเกมมากที่สุด", titleEN = "Most Nights Survived", titleID = "Malam Selamat Terbanyak", titlePT = "Mais Noites Sobrevividas", titleES = "Más Noches Sobrevividas", suffix = "ครั้ง", suffixEN = "times", suffixID = "kali", suffixPT = "vezes", suffixES = "veces", color = Color3.fromRGB(126, 190, 152) },
+	{ model = "LeaderboardCompletions", category = "completions", title = "รอดคืนมากที่สุด", titleEN = "Most Nights Survived", titleID = "Malam Selamat Terbanyak", titlePT = "Mais Noites Sobrevividas", titleES = "Más Noches Sobrevividas", suffix = "คืน", suffixEN = "nights", suffixID = "malam", suffixPT = "noites", suffixES = "noches", color = Color3.fromRGB(126, 190, 152) },
 }
 -- ป้าย "สะสมสิ่งผิดปกติมากที่สุด" เอาออก (ผู้ใช้ 2026-12-09) · ไฟล์ place ไม่ถูกแก้: ลบโมเดลตอนรัน (แบบ LobbyLite)
 --   สถิติ "anomalies" ยังเก็บตามเดิม (LeaderboardStats) อยากได้ป้ายคืน = เอาชื่อออกจากรายการนี้ + ใส่ spec กลับใน BOARDS

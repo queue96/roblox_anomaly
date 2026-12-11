@@ -58,7 +58,7 @@ local FX = {
 	-- ผีใหญ่บุกประชิด (server/BigEvents): source = กลุ่มผีที่กำลังเดินอยู่
 	Big_Krasue = { focus = "rigged", tint = Color3.fromRGB(170, 20, 0) },
 	Big_Pret = { focus = "rigged", tint = Color3.fromRGB(50, 40, 30) },
-	Big_Saming = { focus = "rigged", tint = Color3.fromRGB(60, 45, 20) }, -- เสือสมิง (ต้นแบบ: กล่องดำ + ตาเรือง)
+	Big_Saming = { focus = "rigged", tint = Color3.fromRGB(95, 25, 15) }, -- เสือสมิง: โคลนตัวเสือจริงเล็งตรงหน้าผ่าน EyeAnchor
 	-- ป้ายผี (server/RobuxShop): มีคนซื้อแกล้ง กระสือโผล่หลอกทุกคนในห้อง (source = แม่แบบ GhostModels.Krasue)
 	Prank_Poster = { focus = "rigged", tint = Color3.fromRGB(170, 20, 0) },
 	Big_Funeral = { focus = "rigged", tint = Color3.fromRGB(200, 200, 190), extra = "grey" },
@@ -75,6 +75,8 @@ local FX = {
 	Anomaly_BackFeet = { focus = "head", tint = Color3.fromRGB(95, 10, 10) }, -- ผีเท้ากลับหลัง (หน้าหลอนของลูกค้า)
 	Anomaly_Shadow = { focus = "shadow_driver", tint = Color3.fromRGB(24, 42, 68) }, -- คนเงาดำ (ร่างดำสนิท + ตาขาวอมฟ้าเรืองแสง)
 	Anomaly_Relatives = { focus = "relative", tint = Color3.fromRGB(72, 84, 88), extra = "grey" }, -- ญาติมารับ (หน้าผีชุดขาวผิวซีด)
+	Anomaly_Faceless = { focus = "head", tint = Color3.fromRGB(95, 20, 20), extra = "grey" }, -- คนไร้หน้า (ตอนหลอกสวมหน้าผีจริงผ่าน FACE_SWAP เหมือนตัวอื่น)
+	Anomaly_CarryHead = { focus = "carried_head", tint = Color3.fromRGB(78, 92, 86), extra = "grey" }, -- ลูกค้าหิ้วหัว (หัวผีหน้าซีดในมือลอยพุ่งเข้าจอ)
 	Anomaly_NoUmbrella = { focus = "head", tint = Color3.fromRGB(200, 210, 255), extra = "lightning" },
 }
 local DEFAULT_FX = { focus = "head", tint = Color3.fromRGB(120, 0, 0) }
@@ -129,6 +131,63 @@ drips.BackgroundTransparency = 1
 drips.ZIndex = 4
 drips.Parent = gui
 
+-- ขอบมืดบีบสายตาเข้ากลางหน้าผี (Vignette) + แถบภาพกระตุก/แฟลชเย็นตอนจังหวะโผล่ (ไม่มีเลือดเพิ่ม ปลอดภัยตามกฎข้อ 0)
+local vignette = Instance.new("Frame")
+vignette.Name = "Vignette"
+vignette.Size = UDim2.fromScale(1, 1)
+vignette.BackgroundTransparency = 1
+vignette.ZIndex = 4
+vignette.Parent = gui
+for _, edge in ipairs({
+	{ rot = 90, pos = UDim2.fromScale(0, 0), size = UDim2.fromScale(1, 0.42) },
+	{ rot = -90, pos = UDim2.fromScale(0, 0.58), size = UDim2.fromScale(1, 0.42) },
+	{ rot = 0, pos = UDim2.fromScale(0, 0), size = UDim2.fromScale(0.36, 1) },
+	{ rot = 180, pos = UDim2.fromScale(0.64, 0), size = UDim2.fromScale(0.36, 1) },
+}) do
+	local f = Instance.new("Frame")
+	f.Position = edge.pos
+	f.Size = edge.size
+	f.BackgroundColor3 = Color3.new(0, 0, 0)
+	f.BorderSizePixel = 0
+	f.Parent = vignette
+	local g = Instance.new("UIGradient")
+	g.Rotation = edge.rot
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.04),
+		NumberSequenceKeypoint.new(0.45, 0.45),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	g.Parent = f
+end
+
+local flickerBars = Instance.new("Frame")
+flickerBars.Name = "FlickerBars"
+flickerBars.Size = UDim2.fromScale(1, 1)
+flickerBars.BackgroundTransparency = 1
+flickerBars.Visible = false
+flickerBars.ZIndex = 5
+flickerBars.Parent = gui
+local glitchStrips: { Frame } = {}
+for i = 1, 4 do
+	local bar = Instance.new("Frame")
+	bar.Name = "Strip" .. i
+	bar.Size = UDim2.new(1, 0, 0, 6)
+	bar.BackgroundColor3 = if i % 2 == 0 then Color3.fromRGB(190, 205, 198) else Color3.fromRGB(6, 6, 8)
+	bar.BackgroundTransparency = 0.72
+	bar.BorderSizePixel = 0
+	bar.Parent = flickerBars
+	table.insert(glitchStrips, bar)
+end
+
+local strobeFrame = Instance.new("Frame")
+strobeFrame.Name = "Strobe"
+strobeFrame.Size = UDim2.fromScale(1, 1)
+strobeFrame.BackgroundColor3 = Color3.fromRGB(215, 228, 222)
+strobeFrame.BackgroundTransparency = 1
+strobeFrame.BorderSizePixel = 0
+strobeFrame.ZIndex = 6
+strobeFrame.Parent = gui
+
 local grey = Instance.new("ColorCorrectionEffect")
 grey.Name = "JumpscareGrade"
 grey.Enabled = false
@@ -144,6 +203,8 @@ local FACE_SWAP: { [string]: { [string]: string } } = {
 	Anomaly_BackFeet = { human_base = "ghost_shroud", human_female = "ghost_mirror", human_elder_male = "ghost_shroud", human_elder_female = "ghost_mirror", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
 	Anomaly_Relatives = { human_base = "ghost_funeral_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_funeral_woman", human_ajarn_dam = "ghost_funeral_elder_man" },
 	Anomaly_NeckTwist = { human_base = "ghost_funeral_elder_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
+	Anomaly_Faceless = { human_base = "ghost_shroud", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
+	Anomaly_CarryHead = { human_base = "ghost_funeral_man", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
 }
 local function swapBody(key: string?, driver: Instance): Model?
 	local set = key and FACE_SWAP[key]
@@ -332,14 +393,46 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 			end
 		end
 		local boneName = source:GetAttribute("FocusBone")
-		focusPart = boneFocus(kumanRig or c, if type(boneName) == "string" then boneName else "head")
+		if key == "Big_Saming" then
+			-- เสือสมิง: รีเซ็ตท่ากระดูกให้หน้าตรงกับ EyeAnchor แล้วเล็งตรงหน้าเสือ (หัวเมชเอียง +X ~18° จาก LookVector)
+			for _, d in ipairs(c:GetDescendants()) do
+				if d:IsA("Bone") then
+					d.Transform = CFrame.identity
+				end
+			end
+			local samingModel = c:FindFirstChild("Saming")
+			local prim = if samingModel and samingModel:IsA("Model") then samingModel.PrimaryPart else c:FindFirstChild("RootPart", true)
+			local anchor = c:FindFirstChild("EyeAnchor", true)
+			local sAttr = source:GetAttribute("Scale")
+			local s = if type(sAttr) == "number" then sAttr else 2
+			if prim and prim:IsA("BasePart") and anchor and anchor:IsA("BasePart") then
+				-- ทิศหน้าเสือแท้จริง (หัวเมชเอียง +X ~27° จาก LookVector) + เล็งชิดเฉพาะหน้า (ไม่เห็นลำตัว)
+				local look = (prim.CFrame.LookVector * 0.89 + prim.CFrame.RightVector * 0.45).Unit
+				local eyeAt = anchor.Position + Vector3.new(0, -0.18 * s, 0)
+				local p = Instance.new("Part")
+				p.Name = "FocusMarker"
+				p.Size = Vector3.one * (0.64 * s)
+				p.Transparency = 1
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CFrame = CFrame.lookAt(eyeAt, eyeAt + look)
+				p:SetAttribute("TightFace", true)
+				p.Parent = c
+				focusPart = p
+			else
+				focusPart = boneFocus(c, "head")
+			end
+		else
+			focusPart = boneFocus(kumanRig or c, if type(boneName) == "string" then boneName else "head")
+		end
 		-- ท่ากรีดร้องย้ายหัวไปจากตอนโคลน: กล้องตามหัวจริงทุกเฟรม (เดิมเล็งที่เดิม = เห็นไหล่ / จอแดงเปล่า 2026-11-28)
 		if kumanRig and focusPart then
 			focusPart:SetAttribute("FollowHead", true)
 		end
 		-- ผีตัวใหญ่ (เปรตสูง 12 studs ขึ้นไป): กล้องถอยตามขนาดตัว ไม่งั้นระยะ 1.3 studs จากหัวอยู่ในหัวพอดี = เห็นแต่สีจอ (2026-11-28)
 		--   วัดจากกระดูก: หัวสูงจากกระดูกต่ำสุดเท่าไหร่ เทียบคนปกติ 5.3 (เล็กกว่าคนไม่ย่อ: ใช้ระยะเดิม)
-		if focusPart then
+		if focusPart and key ~= "Big_Saming" then
 			local headBone: Bone? = nil
 			local minY = math.huge
 			for _, d in ipairs(c:GetDescendants()) do
@@ -436,6 +529,27 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 					c:SetAttribute("LookAtCamera", false)
 					focusPart = boneFocus(c, "head")
 				end
+			end
+		elseif focus == "carried_head" then
+			local ch = source:FindFirstChild("GhostCarriedHead")
+			if ch then
+				local c = addClone(ch)
+				for _, d in ipairs(c:GetDescendants()) do
+					if d:IsA("BasePart") and d.Name ~= "Handle" then
+						d.Transparency = 0
+						if d:IsA("MeshPart") and d.Name == "BodyHead" then
+							local sa = d:FindFirstChildOfClass("SurfaceAppearance")
+							if sa then
+								pcall(function()
+									(sa :: any).Color = Color3.fromRGB(152, 174, 166)
+								end)
+							else
+								d.Color = Color3.fromRGB(152, 174, 166)
+							end
+						end
+					end
+				end
+				focusPart = c:FindFirstChild("BodyHead") :: BasePart?
 			end
 		elseif focus == "passenger" and source:FindFirstChild("GhostPassengerModel") then
 			local c = addClone(source.GhostPassengerModel)
@@ -636,8 +750,28 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 	if cling and model then
 		freezeCling(model)
 	end
-	-- ผีทั้งตัวสีทึบ (หุ่นไล่กา/ตานี) ต้องสว่างกว่าหน้าคนนิดหน่อย ไม่งั้นจมหายในจอมืด
-	vp.Ambient = if fx.focus == "scarecrow" or fx.focus == "tani" or fx.focus == "shadow" then Color3.fromRGB(175, 165, 160) else Color3.fromRGB(135, 125, 125)
+	-- แต่งสีหน้าผีในจอหลอกให้ซีดเย็น/คมขึ้น (ไม่เพิ่มเลือดหรือบาดแผล — ใช้โทนซีดกับเงาลึก)
+	if model and not faceOnly and key ~= "Anomaly_Shadow" and key ~= "Anomaly_BurnedCorpse" and key ~= "Big_Saming" and key ~= "Scenery_Kongkoi" then
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("MeshPart") and d.Name == "BodyHead" then
+				local sa = d:FindFirstChildOfClass("SurfaceAppearance")
+				if sa then
+					pcall(function()
+						(sa :: any).Color = Color3.fromRGB(168, 182, 174)
+					end)
+				elseif key == "Anomaly_Faceless" then
+					d.Color = Color3.fromRGB(184, 188, 182)
+				end
+			end
+		end
+	end
+	-- แสงหลอนแบบส่องจากด้านล่าง + เงาลึก (เบ้าตา/ใต้คิ้วมืดลง หน้าผีไม่แบนเหมือนไฟสว่างกลางวัน)
+	local isDarkModel = fx.focus == "scarecrow" or fx.focus == "tani" or fx.focus == "shadow" or key == "Anomaly_Shadow" or key == "Anomaly_BurnedCorpse" or key == "Big_Saming"
+	vp.Ambient = if faceOnly
+		then Color3.fromRGB(135, 125, 125)
+		elseif isDarkModel then Color3.fromRGB(68, 72, 76)
+		else Color3.fromRGB(46, 50, 54)
+	vp.LightColor = if faceOnly then Color3.fromRGB(255, 220, 200) else Color3.fromRGB(224, 238, 224)
 	local function clearViewport()
 		for _, ch in ipairs(vp:GetChildren()) do
 			if ch ~= vpCam then
@@ -653,15 +787,23 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 	end
 
 	gui.Enabled = true
-	bg.BackgroundTransparency = 0.05
+	bg.BackgroundTransparency = 0.02
+	vignette.Visible = true
+	for _, f in ipairs(vignette:GetChildren()) do
+		if f:IsA("Frame") then
+			f.BackgroundTransparency = 0
+		end
+	end
+	flickerBars.Visible = false
+	strobeFrame.BackgroundTransparency = 1
 	tintFrame.BackgroundColor3 = fx.tint
-	tintFrame.BackgroundTransparency = 0.6
+	tintFrame.BackgroundTransparency = 0.65
 	vp.ImageTransparency = 0
-	-- ตัวผีได้โทนสีจอแค่อ่อนๆ (สีแท้ของ tint ผสมขาว 30%) เห็นหน้าชัด · สีเทา/ขาวไม่เปลี่ยน
+	-- ตัวผีได้โทนสีจอแค่อ่อนๆ (สีแท้ของ tint ผสมขาว 24%) เห็นหน้าซีดชัด · สีเทา/ขาวไม่เปลี่ยน
 	do
 		local m = math.max(fx.tint.R, fx.tint.G, fx.tint.B, 0.01)
 		local hue = Color3.new(fx.tint.R / m, fx.tint.G / m, fx.tint.B / m)
-		vp.ImageColor3 = Color3.new(1, 1, 1):Lerp(hue, 0.3)
+		vp.ImageColor3 = Color3.new(1, 1, 1):Lerp(hue, 0.24)
 	end
 	drips:ClearAllChildren()
 	if fx.extra == "blood" then
@@ -761,11 +903,21 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 		else
 			right = right.Unit
 		end
-		-- หยุดห่างพอเห็นหน้าทั้งหน้า + ไหล่ (เดิม 1.05 ใกล้จนเห็นแค่จมูก/ตา)
-		local far, near = size * 9, size * (if cling then CLING_NEAR elseif faceOnly then 1.7 else 2.1)
-		-- ไฟส่องจากฝั่งกล้องลงหน้าผี (เดิมทิศคงที่ในโลก ผีหันไปทางไหนก็ได้ หน้ามักย้อนแสงมืด) 2026-11-28
-		vp.LightDirection = (-front + Vector3.new(0, -0.55, 0)).Unit
+		-- หยุดประชิดหน้ามากขึ้น + มุมเลนส์กว้าง (68-72°) ให้หน้าผีดูพุ่งล้นจอหลอนขึ้น (กระสือ FaceOnly คงระยะ 1.7 เดิม / เสือสมิง TightFace ซูมชิดเฉพาะหน้าไม่เห็นลำตัว)
+		local tightFace = focus:GetAttribute("TightFace") == true
+		local far = if tightFace then size * 2.6 else size * 8.5
+		local near = size * (if cling then CLING_NEAR elseif faceOnly then 1.7 elseif tightFace then 1.72 else 1.72)
+		-- ไฟส่องเฉียงจากด้านล่างขึ้นหน้าผี (horror under-lighting) ให้เบ้าตาและโหนกแก้มเกิดเงาลึก (กระสือคงทิศเดิม)
+		vp.LightDirection = if faceOnly
+			then (-front + Vector3.new(0, -0.55, 0)).Unit
+			else (-front + right * 0.22 + Vector3.new(0, 0.52, 0)).Unit
 		local t0 = os.clock()
+		local rollSign = if math.random() < 0.5 then -1 else 1
+		local baseRoll = if cling or faceOnly then 0 else math.rad((7 + math.random() * 5) * rollSign)
+		local impactDone = false
+		local nextTwitch = 0.22
+		local twitchRoll = 0
+		local twitchOff = Vector3.zero
 		-- คอหมุน (ร่างผีที่สวมแทน): กระดูกคอ/หัว + ท่าเดิม
 		local swapNeck: { any }? = nil
 		if fx.spin and rig and rig:GetAttribute("FaceSwap") == true then
@@ -787,17 +939,33 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 			local t = os.clock() - t0
 			local k = if instant then 1 else math.clamp(t / DASH, 0, 1)
 			local ease = 1 - (1 - k) * (1 - k)
+			-- แฟลชแสงเย็นวูบสั้นจังหวะหน้าผีพุ่งถึงจอ (0.08 วิ) ให้ภาพติดตา
+			if k >= 1 and not impactDone then
+				impactDone = true
+				if not instant then
+					strobeFrame.BackgroundColor3 = Color3.fromRGB(215, 228, 222)
+					strobeFrame.BackgroundTransparency = 0.62
+					TweenService:Create(strobeFrame, TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+				end
+			end
+			vpCam.FieldOfView = if faceOnly then 60 elseif tightFace then (44 + 8 * ease) elseif cling then 66 else (58 + 14 * ease)
 			local dist = if side ~= 0 then near else far + (near - far) * (k * k)
 			-- โผล่จากด้านข้าง: เลื่อนกล้องเข้าจากฝั่งนั้น
 			local lateral = if side ~= 0 then right * (-side) * size * 5 * (1 - ease) else Vector3.zero
-			-- สั่นเบาๆ หลังเข้าถึงหน้า (สั่นแรงเกินไปจะมองหน้าผีไม่ชัด)
-			local shake = if k >= 1 and t < 0.6 and not cling then Vector3.new(math.random(-4, 4), math.random(-4, 4), 0) / 100 * size else Vector3.zero
+			-- กระตุกเอียงหัว/มุมกล้องแบบผิดธรรมชาติเป็นจังหวะ (ไม่สั่นมั่วจนดูหน้าไม่ชัด)
+			if not cling and not faceOnly and k >= 1 and t >= nextTwitch then
+				nextTwitch = t + 0.11 + math.random() * 0.14
+				twitchRoll = math.rad((math.random(-7, 7)))
+				twitchOff = (right * math.random(-5, 5) + up * math.random(-4, 4)) / 100 * size
+			end
+			local shake = if k >= 1 and t < 0.75 and not cling then Vector3.new(math.random(-3, 3), math.random(-3, 3), 0) / 100 * size + twitchOff * 0.6 else Vector3.zero
 			local h = liveHead
 			if h then
 				target = h.TransformedWorldCFrame.Position
 			end
 			local camPos = target + front * dist + lateral + shake
-			vpCam.CFrame = CFrame.lookAt(camPos, target + shake * 0.5 + lateral * 0.3)
+			local lookCF = CFrame.lookAt(camPos, target + shake * 0.4 + lateral * 0.3)
+			vpCam.CFrame = lookCF * CFrame.Angles(0, 0, baseRoll + twitchRoll)
 			if fx.spin and swapNeck then
 				local a = math.clamp((t - 0.12) / 0.3, 0, 1)
 				a = 1 - (1 - a) * (1 - a)
@@ -811,8 +979,17 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 				focus.CFrame = CFrame.new(target) * (focus.CFrame - focus.Position) * CFrame.Angles(0, ang - (focus:GetAttribute("Spun") or 0), 0)
 				focus:SetAttribute("Spun", ang)
 			end
-			-- กะพริบช่วงท้าย
-			vp.ImageTransparency = if t > 0.8 and math.random() < 0.2 then 0.6 else 0
+			-- แถบภาพกระตุกแบบเทป/ไฟฟลูออเรสเซนต์ใกล้ดับ + กะพริบวูบมืดสั้นๆ
+			local glitchOn = k >= 1 and not cling and (t < 0.32 or math.random() < 0.18)
+			flickerBars.Visible = glitchOn
+			if glitchOn then
+				for _, bar in ipairs(glitchStrips) do
+					bar.Position = UDim2.fromScale(0, math.random())
+					bar.Size = UDim2.new(1, 0, 0, math.random(2, 10))
+					bar.BackgroundTransparency = 0.72 + math.random() * 0.2
+				end
+			end
+			vp.ImageTransparency = if t > 0.35 and math.random() < 0.14 then 0.55 else 0
 		end)
 	end
 
@@ -831,9 +1008,15 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 	local fadeOut = if cling then CLING_FADE else FADE_OUT
 	task.wait(gui:GetAttribute("DebugHold") or (if cling then CLING_HOLD else DASH + HOLD)) -- (ทดสอบ: ตั้ง Attribute DebugHold ให้ค้างนานขึ้น)
 	-- จางออก
+	flickerBars.Visible = false
 	TweenService:Create(bg, TweenInfo.new(fadeOut), { BackgroundTransparency = 1 }):Play()
 	TweenService:Create(vp, TweenInfo.new(fadeOut * 0.7), { ImageTransparency = 1 }):Play()
 	TweenService:Create(tintFrame, TweenInfo.new(fadeOut), { BackgroundTransparency = 1 }):Play()
+	for _, f in ipairs(vignette:GetChildren()) do
+		if f:IsA("Frame") then
+			TweenService:Create(f, TweenInfo.new(fadeOut), { BackgroundTransparency = 1 }):Play()
+		end
+	end
 	for _, d in ipairs(drips:GetChildren()) do
 		if d:IsA("Frame") then
 			TweenService:Create(d, TweenInfo.new(fadeOut), { BackgroundTransparency = 1 }):Play()
@@ -843,6 +1026,10 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 	if conn then
 		conn:Disconnect()
 	end
+	vpCam.FieldOfView = 60
+	flickerBars.Visible = false
+	strobeFrame.BackgroundTransparency = 1
+	vignette.Visible = false
 	grey.Enabled = false
 	gui.Enabled = false
 	vp.ImageTransparency = 0

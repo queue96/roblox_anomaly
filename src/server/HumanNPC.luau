@@ -946,6 +946,7 @@ end
 -- ร่างผีซ้อน (เห็นเฉพาะตอนพนมมือ) เล่นท่าเดียวกับตัวจริง
 --   kind = "ghost" (ร่างผีจริง) | "twist" (ร่างผี + หัวหันกลับ 180°) | "pale" (สำเนาตัวจริง ผิวซีดเขียว)
 --        | "burned" (ศพไฟคลอก) | "backfeet" (สำเนาตัวจริง เท้ากลับหลัง) | "shadow" (เงาดำสนิท + ตาขาวเรืองแสง)
+--        | "faceless" (ใบหน้าเรียบเกลี้ยงไร้ตาจมูกปาก) | "headless_carry" (ไร้หัวบนบ่า — ใช้คู่หัวที่ถือแทนแกลลอน)
 --   คืนค่า (ร่างผี, รายชื่อชิ้นของตัวจริงที่ต้องซ่อนตอนพนมมือ)
 function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 	local rig = rigs[m]
@@ -1169,6 +1170,37 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 					light.Parent = eye
 				end
 				eye.Parent = double
+			end
+		end
+	elseif kind == "faceless" then
+		-- คนไร้หน้า (Anomaly_Faceless): ลบหน้าตาออกเหลือใบหน้าเรียบเกลี้ยงสีผิวซีด ไม่มีตา จมูก ปาก (ไม่มีเลือด/แผล)
+		double:SetAttribute("FacelessDouble", true)
+		local blankSkin = Color3.fromRGB(196, 186, 172)
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("MeshPart") then
+				if c.Name == "BodyHead" or c.Name == "Body" or string.sub(c.Name, 1, 5) == "Skin_" then
+					for _, sub in ipairs(c:GetChildren()) do
+						if sub:IsA("SurfaceAppearance") then
+							sub:Destroy()
+						end
+					end
+					c.TextureID = ""
+					c.Color = blankSkin
+					c.Material = Enum.Material.SmoothPlastic
+					c.Transparency = 0
+				elseif string.sub(c.Name, 1, 8) == "Glasses_" then
+					c:Destroy()
+				end
+			end
+		end
+	elseif kind == "headless_carry" then
+		-- ลูกค้าหัวขาดถือหัวแทนแกลลอน (Anomaly_CarryHead): ร่างซ้อนไม่มีหัว ไม่มีเลือด/แผลเปิด (คอว่างสะอาดแบบ ghost_headless)
+		double:SetAttribute("HeadlessCarryDouble", true)
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("MeshPart") then
+				if c.Name == "BodyHead" or string.sub(c.Name, 1, 5) == "Hair_" or string.sub(c.Name, 1, 4) == "Hat_" or string.sub(c.Name, 1, 8) == "Glasses_" then
+					c:Destroy()
+				end
 			end
 		end
 	elseif kind == "pale" then

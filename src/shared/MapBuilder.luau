@@ -516,6 +516,7 @@ function MapBuilder.CreateFlashlightTool()
 	local tool = Instance.new("Tool")
 	tool.Name = "FrogFlashlight"
 	tool.ToolTip = "ไฟฉายกบส่องผี (Frog Flashlight)"
+	tool.CanBeDropped = false
 	tool.RequiresHandle = true
 
 	local handle = createPart(

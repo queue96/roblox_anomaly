@@ -1027,6 +1027,10 @@ local function startCutscene(kind: string, endingKey: string?)
 	end
 	active = kind
 	clearSecretLight()
+	-- ล้างคิวเสียงลูกค้า/ผีที่ค้างจากก่อนเข้าคัทซีน เพื่อไม่ให้เสียงพากย์พี่ชายโดนรอคิวหรือดรอปทิ้ง
+	if SoundBank.ClearVoiceQueue then
+		pcall(SoundBank.ClearVoiceQueue)
+	end
 	if _G.ClearHauntEffects then
 		_G.ClearHauntEffects()
 	end
@@ -1037,12 +1041,13 @@ local function startCutscene(kind: string, endingKey: string?)
 		elseif kind == "outro" then (if endingKey == "Ending_Secret" then PRESETS.secretDawn else PRESETS.dawn)
 		else PRESETS.dusk
 	apply(preset, 0)
-	hideOtherGuis(true)
 	gui.Enabled = true
 	fade.BackgroundTransparency = 0
+	-- คืน HUD/TouchGui จากฉากโดนเสือลากใต้จอดำก่อน แล้วค่อยให้ hideOtherGuis ซ่อนทับตลอดคัทซีน (กันจอยมือถือ+HUD โผล่ค้างกลางคัทซีนเช้าฉากจบ 5)
 	if _G.ClearSamingCatch then
 		_G.ClearSamingCatch()
 	end
+	hideOtherGuis(true)
 	-- มุมมองบุคคลที่ 1 บังคับให้ตัวหันตามกล้อง: กล้องคัทซีนอยู่ไกล ตัวเลยหันผิดทาง (เดินถอยหลัง)
 	-- -> ระหว่างคัทซีนใช้ Classic ตัวหันตามทิศเดินเอง (คืน LockFirstPerson ตอนจบ)
 	player.CameraMode = Enum.CameraMode.Classic
@@ -1088,6 +1093,9 @@ local function endCutscene(kind: string)
 		return
 	end
 	active = nil
+	if SoundBank.ClearVoiceQueue then
+		pcall(SoundBank.ClearVoiceQueue)
+	end
 	walkTarget = nil
 	table.clear(walkQueue)
 	clearOccluders() -- คืนความทึบตัวที่เคยจาง (คนอื่น / ชิ้นรถ)
@@ -1395,6 +1403,11 @@ remote.OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any)
 			end
 			if player.Character then
 				table.insert(list, player.Character)
+			end
+			if SoundBank.CutsceneVoiceInstances then
+				for _, snd in ipairs(SoundBank.CutsceneVoiceInstances()) do
+					table.insert(list, snd)
+				end
 			end
 			-- รถส่งมาแบบ Persistent: รอให้ชิ้นส่วนมาครบสักครู่ (จำนวนชิ้นหยุดเพิ่ม)
 			local last, still = -1, 0

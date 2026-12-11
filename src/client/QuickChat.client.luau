@@ -275,6 +275,7 @@ local function open()
 		return
 	end
 	isOpen = true
+	player:SetAttribute("QuickChatOpen", true)
 	refreshTexts()
 	for _, b in ipairs(buttons) do
 		b.BackgroundColor3 = DARK
@@ -323,6 +324,7 @@ close = function()
 		return
 	end
 	isOpen = false
+	player:SetAttribute("QuickChatOpen", false)
 	backdrop.Visible = false
 	clearAim()
 	ContextActionService:UnbindAction("QuickChatPick")

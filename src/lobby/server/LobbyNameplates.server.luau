@@ -1,6 +1,6 @@
 -- LobbyNameplates.server.luau
 -- ป้ายชื่อเหนือหัวผู้เล่นใน Lobby (ทุกคนเห็นตรงกัน)
---   แถวบน (เล็ก): 🏆 จำนวนรอบที่เล่นจบ · TOP n ถ้าติดป้าย "จบเกมมากที่สุด"
+--   แถวบน (เล็ก): 🌙 จำนวนคืนที่รอด · TOP n ถ้าติดป้าย "รอดคืนมากที่สุด"
 --   แถวล่าง: DisplayName
 --   แถวบนสุด (มีสมุดหมอผี Game Pass): "📖 หมอผี" สีทอง (attribute GhostBook จาก lobby/server/PassShop)
 -- ข้อมูลมาจาก attribute Completions / CompletionsRank ที่ LobbyLeaderboards.server ตั้งไว้บน Player
@@ -70,7 +70,7 @@ local function build(player: Player, char: Model)
 		local rank = player:GetAttribute("CompletionsRank")
 		local parts = {}
 		if type(done) == "number" then
-			table.insert(parts, "🏆 " .. tostring(done))
+			table.insert(parts, "🌙 " .. tostring(done))
 		end
 		if type(rank) == "number" then
 			table.insert(parts, "TOP " .. tostring(rank))

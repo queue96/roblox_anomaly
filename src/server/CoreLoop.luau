@@ -2186,7 +2186,7 @@ local function spawnCustomer(kind: string?)
 	local anomaly: string? = nil
 	local deferred: string? = nil
 	if ghost then
-		local anomalyKind = if k == "vehicle" then "vehicle" elseif walking then "walker" elseif carName == "ThaiPickupOld" then "pickup" else "car"
+		local anomalyKind = if k == "vehicle" then "vehicle" elseif k == "walker" then "walker" elseif k == "bicycle" then "bicycle" elseif carName == "ThaiPickupOld" then "pickup" else "car"
 		anomaly = if forced then forced else AnomalyManager.RandomFor(anomalyKind, raining)
 		-- ผีบางตัวไม่แปลงร่าง: เดินมาซื้อทั้งร่างผีเลย (คนเดินเท่านั้น, ยกเว้นอาจารย์ดำเพื่อให้เห็นร่างพิเศษชัด)
 		if k == "walker" and who ~= CoreLoop.AJARN_DAM and (forced == "Anomaly_GhostWalkIn" or (not forced and math.random() < CONFIG.WalkInChance)) then
@@ -2818,7 +2818,7 @@ function devSpawn(kind: string)
 		if type(key) == "string" then
 			for _ = 1, 40 do
 				local k = if math.random() < CONFIG.WalkerChance then "walker" else pickKind()
-				local fit = if k == "vehicle" then "vehicle" elseif k == "walker" or k == "bicycle" then "walker" else "car"
+				local fit = if k == "vehicle" then "vehicle" elseif k == "walker" then "walker" elseif k == "bicycle" then "bicycle" else "car"
 				if AnomalyManager.Fits(key, fit) then
 					kind = k
 					break
@@ -2826,6 +2826,9 @@ function devSpawn(kind: string)
 					kind = "pickup" -- ผีที่เกิดกับกระบะเท่านั้น: บังคับแม่แบบเป็นกระบะ
 					break
 				end
+			end
+			if not AnomalyManager.Fits(key, if (kind :: string) == "tuktuk" then "car" else (kind :: string)) and AnomalyManager.Fits(key, "walker") then
+				kind = "walker"
 			end
 		end
 	end
@@ -3488,7 +3491,17 @@ end)
 --   ครบโควตาคืนนี้แล้ว = ไม่มีตัวถัดไป (BigNext = nil)
 function CoreLoop.Big.roll()
 	local kinds = CoreLoop.Big.mod.Kinds
-	CoreLoop.Big.nextKind = kinds[math.random(#kinds)]
+	local used = CoreLoop.Big.used or {}
+	local pool: { string } = {}
+	for _, name in ipairs(kinds) do
+		if not used[name] then
+			table.insert(pool, name)
+		end
+	end
+	if #pool == 0 then
+		pool = kinds
+	end
+	CoreLoop.Big.nextKind = pool[math.random(#pool)]
 	remotes:SetAttribute("BigNext", if CoreLoop.Big.count < CONFIG.BigMax then CoreLoop.Big.nextKind else nil)
 end
 
@@ -3545,9 +3558,15 @@ function CoreLoop.Big.run(kind: string?)
 	end
 	if gameOver or ReplicatedStorage:GetAttribute("CutsceneRunning") == true then
 		CoreLoop.Big.running = false
-		CoreLoop.Big.count -= 1
+		if not fromBook then
+			CoreLoop.Big.count -= 1
+		end
 		remotes:SetAttribute("BigOmen", nil)
 		return
+	end
+	if not fromBook then
+		CoreLoop.Big.used = CoreLoop.Big.used or {}
+		CoreLoop.Big.used[k] = true -- กันผีใหญ่ตัวเดิมสุ่มมาซ้ำในคืนเดียว
 	end
 	remotes:SetAttribute("BigEvent", k) -- client/SceneryGhosts ไม่ปล่อยผีฉากระหว่างนี้
 	print("🌑 ผีใหญ่บุกประชิด: " .. k)
@@ -4017,6 +4036,7 @@ function CoreLoop.Start()
 			table.clear(CoreLoop.Night.roadKinds)
 			CoreLoop.Night.adminHungry = nil
 			CoreLoop.Big.count = 0
+			CoreLoop.Big.used = {}
 			CoreLoop.Big.roll()
 			Weather.BeginNight()
 			task.spawn(spawnerLoop)

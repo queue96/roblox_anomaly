@@ -1464,6 +1464,102 @@ AnomalyManager.Anomalies = {
 			AnomalyManager.ClearRelatives(nil)
 		end,
 	},
+	-- 17. คนไร้หน้า (2026-12-10): มองปกติเป็นลูกค้าธรรมดา พนมมือแล้วใบหน้าเรียบเกลี้ยงไร้ตา จมูก ปาก
+	--   เกิดได้กับลูกค้าทุกแบบ (มอไซค์ ซาเล้ง ตุ๊กตุ๊ก เก๋ง กระบะ คนเดิน/จักรยาน)
+	Anomaly_Faceless = {
+		apply = function(v)
+			humanGhost(v, "faceless")
+		end,
+	},
+	-- 18. ลูกค้าหัวขาดถือหัวแทนแกลลอน (2026-12-10): มองปกติเป็นลูกค้าเดินถือแกลลอนน้ำมัน
+	--   พนมมือแล้วหัวบนบ่าหายไป และแกลลอนในมือซ้ายกลายเป็นหัวของลูกค้าเอง (ใช้ tag NpcGallon ให้ HeldItems ล็อกเข้ามือซ้ายทุกเฟรม)
+	--   เกิดกับคนเดินถือแกลลอนเท่านั้น (GALLON_ONLY) · ไม่มีเลือด/บาดแผล (กฎข้อ 0)
+	Anomaly_CarryHead = {
+		apply = function(v)
+			humanGhost(v, "headless_carry")
+			local d = driverOf(v)
+			local origHead = d and d:FindFirstChild("BodyHead")
+			if not (d and origHead and origHead:IsA("MeshPart")) then
+				return
+			end
+			local prev = v:FindFirstChild("GhostCarriedHead")
+			if prev then
+				prev:Destroy()
+			end
+			local carried = Instance.new("Model")
+			carried.Name = "GhostCarriedHead"
+			-- Handle ล่องหนที่จุดอ้างอิงเดียวกับแกลลอน (HeldItems ล็อก (0, 0.79, 0.15) ของ Handle เข้ากำมือซ้ายจริงทุกเฟรม)
+			local handle = Instance.new("Part")
+			handle.Name = "Handle"
+			handle.Size = Vector3.new(0.2, 0.2, 0.2)
+			handle.CFrame = CFrame.identity
+			handle.Transparency = 1
+			handle.Anchored = true
+			handle.CanCollide = false
+			handle.CanQuery = false
+			handle.CanTouch = false
+			handle.CastShadow = false
+			handle.Parent = carried
+
+			-- ใช้หัวผีหน้าซีดจาก GhostTemplates ตามเพศ/วัยของลูกค้า (ไม่ใช่หน้าคนปกติ · ไม่มีเลือด/บาดแผลตามกฎข้อ 0)
+			local GHOST_HEAD_OF: { [string]: string } = {
+				human_base = "ghost_funeral_man",
+				human_female = "ghost_funeral_woman",
+				human_elder_male = "ghost_funeral_elder_man",
+				human_elder_female = "ghost_funeral_elder_woman",
+				human_child = "ghost_child",
+				human_ajarn_dam = "ghost_funeral_elder_man",
+			}
+			local charName = d:GetAttribute("Char")
+			local gPool = game:GetService("ServerStorage"):FindFirstChild("GhostTemplates")
+			local gTplName = if type(charName) == "string" then (GHOST_HEAD_OF[charName] or "ghost_funeral_man") else "ghost_funeral_man"
+			local gTpl = gPool and gPool:FindFirstChild(gTplName)
+			local srcModel: Model = if gTpl and gTpl:IsA("Model") and gTpl:FindFirstChild("BodyHead") then gTpl else d
+			local srcHead = (srcModel:FindFirstChild("BodyHead") or origHead) :: MeshPart
+
+			-- วางกลางหัวใต้กำมือ (0, 0.79, 0.15) ให้ยอดผม/ศีรษะอยู่ในมือพอดี และหันหน้าเยื้องออกหาร้านเล็กน้อย
+			local refCF = CFrame.new(srcHead.Position) * srcModel:GetPivot().Rotation
+			local headH = srcHead.Size.Y
+			local targetCF = CFrame.new(0, 0.74 - headH * 0.46, 0.15) * CFrame.Angles(math.rad(-10), math.rad(14), 0)
+			for _, c in ipairs(srcModel:GetChildren()) do
+				if c:IsA("MeshPart") and (c == srcHead or string.sub(c.Name, 1, 5) == "Hair_") and c.Transparency < 1 then
+					local cl = c:Clone()
+					-- ล้าง tag NormalOnly ที่ติดมาจาก humanGhost บน DriverNPC (ไม่งั้นตอนพนมมือ NormalOnly จะซ่อนหัวที่ถืออยู่!)
+					unveil(cl)
+					for _, sub in ipairs(cl:GetDescendants()) do
+						if sub:IsA("JointInstance") or sub:IsA("WeldConstraint") or sub:IsA("LuaSourceContainer") or sub:IsA("ProximityPrompt") then
+							sub:Destroy()
+						end
+					end
+					cl.Anchored = true
+					cl.CanCollide = false
+					cl.CanQuery = false
+					cl.CanTouch = false
+					cl.CastShadow = true
+					cl.Transparency = 0
+					cl.CFrame = targetCF * refCF:ToObjectSpace(c.CFrame)
+					if c == srcHead then
+						local sa = cl:FindFirstChildOfClass("SurfaceAppearance")
+						if sa then
+							pcall(function()
+								(sa :: any).Color = Color3.fromRGB(160, 182, 174)
+							end)
+						else
+							cl.Color = Color3.fromRGB(160, 182, 174)
+						end
+					end
+					cl.Parent = carried
+				end
+			end
+			carried.Parent = v
+			ghostOnly(carried)
+			CollectionService:AddTag(carried, "NpcGallon")
+			local gallon = v:FindFirstChild("Gallon")
+			if gallon then
+				normalOnly(gallon)
+			end
+		end,
+	},
 } :: { [string]: Anomaly }
 
 function AnomalyManager.ClearRelatives(v: Model?)
@@ -1613,7 +1709,7 @@ local NOT_CAR = { Anomaly_ShoulderChild = true }
 
 -- ลูกค้าแบบไหนที่ผีตัวนี้เกิดได้ (ใช้ตอน admin เรียกผีเฉพาะตัว): "vehicle" | "walker"
 function AnomalyManager.KindFor(key: string): string
-	if key == "Anomaly_GhostWalkIn" then
+	if key == "Anomaly_GhostWalkIn" or key == "Anomaly_CarryHead" or key == "Anomaly_BackFeet" then
 		return "walker"
 	end
 	return "vehicle"
@@ -1623,22 +1719,27 @@ end
 local PICKUP_ONLY = { Anomaly_ShroudPickup = true }
 -- ผีเท้ากลับหลัง: เท้าต้องมองเห็น = คนเดินเท้า / คนเข็นจักรยาน
 local WALKER_ONLY = { Anomaly_BackFeet = true }
+-- ลูกค้าหัวขาดถือหัวแทนแกลลอน: ต้องเป็นคนเดินเท้าที่ถือแกลลอนน้ำมันเท่านั้น (ไม่รวมคนเข็นจักรยาน)
+local GALLON_ONLY = { Anomaly_CarryHead = true }
 
 -- ผีตัวนี้เกิดกับลูกค้าแบบนี้ได้ไหม
---   kind = "vehicle" มอไซค์/ซาเล้ง | "walker" คนเดิน/เข็นจักรยาน | "car" เก๋ง/ตุ๊กตุ๊ก | "pickup" กระบะ (นับเป็นรถยนต์ด้วย)
+--   kind = "vehicle" มอไซค์/ซาเล้ง | "walker" คนเดินถือแกลลอน | "bicycle" คนเข็นจักรยาน | "car" เก๋ง/ตุ๊กตุ๊ก | "pickup" กระบะ
 -- ใช้ทั้งตอนสุ่มผีในเกมจริง (RandomFor) และตอน admin เรียกผีเฉพาะตัว (CoreLoop.devSpawn "ghost")
 function AnomalyManager.Fits(key: string, kind: string): boolean
-	if PICKUP_ONLY[key] and kind ~= "pickup" then
-		return false
+	if PICKUP_ONLY[key] then
+		return kind == "pickup"
 	end
-	if WALKER_ONLY[key] and kind ~= "walker" then
-		return false
+	if GALLON_ONLY[key] then
+		return kind == "walker"
 	end
-	if VEHICLE_ONLY[key] and kind ~= "vehicle" then
-		return false
+	if WALKER_ONLY[key] then
+		return kind == "walker" or kind == "bicycle"
 	end
-	if NOT_CAR[key] and (kind == "car" or kind == "pickup") then
-		return false
+	if VEHICLE_ONLY[key] then
+		return kind == "vehicle"
+	end
+	if NOT_CAR[key] then
+		return kind ~= "car" and kind ~= "pickup"
 	end
 	return true
 end
@@ -1652,6 +1753,8 @@ local usedTonight: { [string]: boolean } = {}
 local function weightOf(key: string): number
 	if PICKUP_ONLY[key] then
 		return 4
+	elseif GALLON_ONLY[key] then
+		return 3
 	elseif WALKER_ONLY[key] or VEHICLE_ONLY[key] then
 		return 2
 	elseif NOT_CAR[key] then

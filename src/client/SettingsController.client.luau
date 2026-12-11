@@ -141,11 +141,12 @@ gear.MouseLeave:Connect(function()
 end)
 
 -- หน้าตั้งค่า
+local PANEL_W = 580
 local panel = new("Frame", {
 	Name = "Panel",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.new(0, 560, 0, 0), -- (460 -> 560: ปุ่มภาษา 5 ปุ่ม 2026-11-23)
+	Size = UDim2.new(0, PANEL_W, 0, 0), -- (460 -> 560: ปุ่มภาษา 5 ปุ่ม 2026-11-23)
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = C.Ink,
 	BackgroundTransparency = 0.05,
@@ -154,38 +155,78 @@ local panel = new("Frame", {
 	ZIndex = 10,
 }, gui)
 new("UIStroke", { Color = C.Line, Thickness = 1 }, panel)
-new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, if Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.Y < 500 then 3 else 6) }, panel)
-new("UIPadding", { PaddingBottom = UDim.new(0, if Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.Y < 500 then 8 else 14) }, panel)
+new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, panel)
+new("UIPadding", { PaddingBottom = UDim.new(0, 12) }, panel)
 
 local header = new("TextLabel", {
 	Name = "Header",
-	Size = UDim2.new(1, 0, 0, 34),
+	Size = UDim2.new(1, 0, 0, 36),
 	BackgroundColor3 = C.Bar,
 	BackgroundTransparency = 0.05,
 	BorderSizePixel = 0,
 	FontFace = FONT_BODY,
 	TextColor3 = C.Cream,
-	TextSize = 22,
+	TextSize = 21,
 	LayoutOrder = 0,
 }, panel)
 
 local refreshers: { () -> () } = {}
 
--- 1 แถว = ชื่อซ้าย + ตัวควบคุมขวา
--- จอเตี้ย (มือถือแนวนอน): แถวเตี้ยลง ให้ทุกแถว (รวมปุ่มยอมแพ้) อยู่ในจอ
-local SHORT_SCREEN = Workspace.CurrentCamera ~= nil and Workspace.CurrentCamera.ViewportSize.Y < 500
-local ROW_H = if SHORT_SCREEN then 31 else 40
-local function row(order: number, labelKey: string): (Frame, TextLabel)
+-- ย่อหน้าต่างอัตโนมัติให้พอดีจอมือถือทุกขนาด (รวมตอนหมุนจากแนวตั้งเป็นแนวนอน)
+local fitUpdaters: { () -> () } = {}
+local function attachPopupFit(frame: Frame, fallbackW: number, fallbackH: number)
+	local sc = new("UIScale", { Name = "MobileFitScale", Scale = 1 }, frame)
+	local function update()
+		local cam = Workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local guiScale = 1
+		local ui = gui:FindFirstChildOfClass("UIScale")
+		if ui and ui.Scale > 0 then
+			guiScale = ui.Scale
+		end
+		local vp = cam.ViewportSize / guiScale
+		local curScale = if sc.Scale > 0.05 then sc.Scale else 1
+		local baseW = if frame.AbsoluteSize.X > 10 then (frame.AbsoluteSize.X / (guiScale * curScale)) else fallbackW
+		local baseH = if frame.AbsoluteSize.Y > 10 then (frame.AbsoluteSize.Y / (guiScale * curScale)) else fallbackH
+		sc.Scale = math.clamp(math.min((vp.X - 24) / math.max(baseW, 1), (vp.Y - 24) / math.max(baseH, 1)), 0.55, 1)
+	end
+	table.insert(fitUpdaters, update)
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if frame.Visible then
+			task.defer(update)
+		end
+	end)
+	task.defer(update)
+end
+if Workspace.CurrentCamera then
+	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		for _, fn in ipairs(fitUpdaters) do
+			fn()
+		end
+	end)
+end
+attachPopupFit(panel, PANEL_W, 380)
+
+-- 1 แถว = ชื่อซ้าย (จำกัดความกว้างไม่ทับปุ่มขวา + หดฟอนต์อัตโนมัติถ้าภาษายาว) + ตัวควบคุมขวา
+local ROW_H = 38
+local function row(order: number, labelKey: string, rightW: number?): (Frame, TextLabel)
+	local reserve = (rightW or 100) + 12
 	local r = new("Frame", { Size = UDim2.new(1, 0, 0, ROW_H), BackgroundTransparency = 1, LayoutOrder = order }, panel)
-	new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }, r)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, r)
 	local l = new("TextLabel", {
-		Size = UDim2.new(0.5, 0, 1, 0),
+		Size = UDim2.new(1, -reserve, 1, 0),
 		BackgroundTransparency = 1,
 		FontFace = FONT_BODY,
 		TextColor3 = C.Cream,
-		TextSize = 18,
+		TextSize = 17,
+		TextScaled = true,
+		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, r)
+	new("UITextSizeConstraint", { MinTextSize = 11, MaxTextSize = 17 }, l)
 	table.insert(refreshers, function()
 		l.Text = ui(labelKey)
 	end)
@@ -199,27 +240,45 @@ local function button(parent: Instance, props: { [string]: any }): TextButton
 		BorderSizePixel = 0,
 		FontFace = FONT_BODY,
 		TextColor3 = C.Cream,
-		TextSize = 17,
+		TextSize = 16,
+		TextScaled = true,
 		AutoButtonColor = false,
 	}, parent)
 	new("UIStroke", { Color = C.Line, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2) }, b)
+	local maxSize = if type(props.TextSize) == "number" then props.TextSize else 16
+	new("UITextSizeConstraint", { MinTextSize = 8, MaxTextSize = maxSize }, b)
 	for k, v in pairs(props) do
 		(b :: any)[k] = v
 	end
 	return b
 end
 
--- ภาษา: ปุ่มละภาษา [ไทย] [English] [Indonesia] [Português] [Español] (LanguageModule.Langs ชื่อในภาษานั้นเอง)
+-- ภาษา: แยกหัวข้อด้านบน + แถวปุ่ม 5 ภาษาเต็มความกว้างด้านล่าง (กันตัวหนังสือทับปุ่มบนทุกภาษาและจอมือถือ)
 do
-	local r = row(1, "Language")
+	local r = new("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, LayoutOrder = 1 }, panel)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20), PaddingTop = UDim.new(0, 2) }, r)
+	local lbl = new("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundTransparency = 1,
+		FontFace = FONT_BODY,
+		TextColor3 = C.Cream,
+		TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, r)
+	local strip = new("Frame", {
+		Position = UDim2.new(0, 0, 0, 26),
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+	}, r)
 	local langs = LanguageModule.Langs
-	local BTN_W, GAP = 78, 6
+	local count = math.max(#langs, 1)
+	local GAP = 6
 	local btns: { [string]: TextButton } = {}
 	for i, code in ipairs(langs) do
-		local b = button(r, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -(#langs - i) * (BTN_W + GAP), 0.5, 0),
-			Size = UDim2.new(0, BTN_W, 0, 30),
+		local b = button(strip, {
+			Position = UDim2.new((i - 1) / count, if i == 1 then 0 else math.floor(GAP / 2), 0, 0),
+			Size = UDim2.new(1 / count, -(if i == 1 or i == count then math.floor(GAP / 2) else GAP), 1, 0),
 			Text = LanguageModule.LangNames[code],
 			TextSize = 14,
 		})
@@ -229,6 +288,7 @@ do
 		btns[code] = b
 	end
 	table.insert(refreshers, function()
+		lbl.Text = ui("Language")
 		local cur = lang()
 		for code, b in pairs(btns) do
 			b.BackgroundColor3 = if code == cur then C.Blood else C.Ink
@@ -242,7 +302,7 @@ end
 if workspace:FindFirstChild("TempleLobby") ~= nil then
 	local UserInputService = game:GetService("UserInputService")
 	local NAME = "LobbyMusicVol"
-	local r = row(2, "MusicVolume")
+	local r = row(2, "MusicVolume", 206)
 	local bar = new("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -48, 0.5, 0),
@@ -324,8 +384,8 @@ end
 
 -- สวิตช์ เปิด/ปิด
 local function toggle(order: number, name: string, labelKey: string)
-	local r = row(order, labelKey)
-	local b = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 86, 0, 30) })
+	local r = row(order, labelKey, 96)
+	local b = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 92, 0, 30) })
 	b.Activated:Connect(function()
 		set(name, localPlayer:GetAttribute(name) == false)
 	end)
@@ -344,9 +404,9 @@ end
 
 -- มือถือไฟฉาย: [ซ้าย] [ขวา] (ค่าเริ่มต้นขวา) แกลลอน/ขนมย้ายไปมืออีกข้างเอง
 do
-	local r = row(5, "FlashHand")
-	local leftBtn = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.new(0, 86, 0, 30) })
-	local rightBtn = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 86, 0, 30) })
+	local r = row(5, "FlashHand", 190)
+	local leftBtn = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.new(0, 88, 0, 30) })
+	local rightBtn = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 88, 0, 30) })
 	leftBtn.Activated:Connect(function()
 		set("FlashHand", "L")
 	end)
@@ -421,60 +481,64 @@ local controlsPage = new("Frame", {
 	Name = "Controls",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.new(0, 460, 0.86, 0),
+	Size = UDim2.new(0, 500, 0, 440),
 	BackgroundColor3 = C.Ink,
-	BackgroundTransparency = 0.12,
+	BackgroundTransparency = 0.08,
 	BorderSizePixel = 0,
 	Visible = false,
+	ZIndex = 10,
 }, gui)
-new("UISizeConstraint", { MaxSize = Vector2.new(460, 520) }, controlsPage)
 new("UIStroke", { Color = C.Line, Thickness = 1 }, controlsPage)
+attachPopupFit(controlsPage, 500, 440)
 local controlsHeader = new("TextLabel", {
-	Size = UDim2.new(1, 0, 0, 34),
+	Size = UDim2.new(1, 0, 0, 36),
 	BackgroundColor3 = C.Bar,
 	BackgroundTransparency = 0.05,
 	BorderSizePixel = 0,
 	FontFace = FONT_BODY,
 	TextColor3 = C.Cream,
-	TextSize = 22,
+	TextSize = 21,
 }, controlsPage)
 local controlsList = new("ScrollingFrame", {
-	Position = UDim2.new(0, 0, 0, 40),
-	Size = UDim2.new(1, 0, 1, -94),
+	Position = UDim2.new(0, 0, 0, 42),
+	Size = UDim2.new(1, 0, 1, -98),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
-	ScrollBarThickness = 4,
+	ScrollBarThickness = 5,
 	ScrollBarImageColor3 = C.Line,
 	CanvasSize = UDim2.new(0, 0, 0, 0),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 }, controlsPage)
-new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, controlsList)
-new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, controlsList)
+new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, controlsList)
+new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }, controlsList)
 for i, c in ipairs(CONTROLS) do
 	local r = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = i }, controlsList)
-	-- ปุ่ม/คีย์ซ้าย (ป้ายเข้ม ตัวครีม) · คำอธิบายขวา
+	-- ปุ่ม/คีย์ซ้าย (ยืดความสูงอัตโนมัติตามข้อความที่ตัดบรรทัด ไม่ทับแถวถัดไปบนมือถือ) · คำอธิบายขวา
 	local keyLabel = new("TextLabel", {
-		Size = UDim2.new(0, 132, 0, 26),
-		Position = UDim2.new(0, 0, 0, 4),
+		Size = UDim2.new(0, 146, 0, 28),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.new(0, 0, 0, 2),
 		BackgroundColor3 = Color3.fromRGB(16, 14, 12),
 		BorderSizePixel = 0,
 		FontFace = FONT_BODY,
 		TextColor3 = C.Cream,
-		TextSize = 15,
+		TextSize = 14,
 		TextWrapped = true,
 	}, r)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, keyLabel)
 	new("UIStroke", { Color = C.Line, Thickness = 1, Transparency = 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, keyLabel)
 	local desc = new("TextLabel", {
-		Position = UDim2.new(0, 144, 0, 0),
-		Size = UDim2.new(1, -144, 0, 34),
+		Position = UDim2.new(0, 158, 0, 2),
+		Size = UDim2.new(1, -158, 0, 28),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		FontFace = FONT_BODY,
 		TextColor3 = C.Dim,
-		TextSize = 16,
+		TextSize = 15,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, r)
+	new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, desc)
 	table.insert(refreshers, function()
 		local k = c.key
 		keyLabel.Text = if type(k) == "string" then k else LanguageModule.Pick(k, lang())
@@ -488,8 +552,8 @@ local controlsBack = button(controlsPage, {
 })
 -- แถวในหน้าตั้งค่า: "ปุ่มควบคุม  [ดู ▸]"
 do
-	local r = row(8, "Controls")
-	local open = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 86, 0, 30) })
+	local r = row(8, "Controls", 96)
+	local open = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 92, 0, 30) })
 	open.Activated:Connect(function()
 		panel.Visible = false
 		controlsPage.Visible = true
@@ -508,8 +572,8 @@ end
 -- ยอมแพ้ระหว่างเล่น (เฉพาะในเกม): กลับ Lobby คนเดียว เพื่อนในร้านเล่นต่อได้
 --   แตะครั้งแรก = ถามยืนยัน (4 วิ) แตะอีกครั้ง = ส่ง "quit" (server/CoreLoop: DeathChoice -> backToLobby)
 if not IN_LOBBY then
-	local r = row(9, "GiveUp")
-	local quitBtn = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 150, 0, 30) })
+	local r = row(9, "GiveUp", 160)
+	local quitBtn = button(r, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0, 154, 0, 30) })
 	local armed = false
 	local sent = false
 	local function draw()
@@ -593,7 +657,7 @@ local function refresh()
 	end
 end
 refresh()
-for _, a in ipairs({ "Lang", "ShowHUD", "ShowLabels", "FlashHand", "ShowTutorial" }) do
+for _, a in ipairs({ "Lang", "ShowHUD", "ShowLabels", "FlashHand", "ShowTutorial", "ShowTaskGlow" }) do
 	localPlayer:GetAttributeChangedSignal(a):Connect(refresh)
 end
 

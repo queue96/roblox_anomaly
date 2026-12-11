@@ -26,6 +26,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local AnomalyBook = require(script.Parent:WaitForChild("AnomalyBook"))
+local Power = require(script.Parent:WaitForChild("Power"))
+local NetSmooth = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NetSmooth")) :: any
+
 local CONFIG = {
 	-- จุดโผล่ (x, z) นอกกำแพงล่องหน (เขตเล่น x -46..45, z -38..40 · เพิงร้าน x -18..18, z 5..30 หน้าร้านหัน -Z)
 	--   ⚠️ ห้ามใส่จุดหลังร้านหรือหลังดงกล้วย (ผู้ใช้ 2026-12-10 "เป็นมุมที่ผู้เล่นไม่มีทางเห็น"): เดิมมี back (10,52) (-20,49)
@@ -47,6 +51,13 @@ local CONFIG = {
 	Every = { 420, 660 }, -- ห่างกันเท่านี้
 	MinProgress = 0.15, -- เงินยังไม่ถึงเท่านี้ (ต้นคืน) ยังไม่มา
 	MaxPerNight = 2,
+	-- ปรับความเร็วและความถี่ตามระดับความยากของห้อง (TeleportData.difficulty)
+	ByDifficulty = {
+		easy = { hopGap = 1.45, maxPerNight = 1 },
+		normal = { hopGap = 1.25, maxPerNight = 2 },
+		hard = { hopGap = 1.05, maxPerNight = 2 },
+		nightmare = { hopGap = 0.90, maxPerNight = 3 },
+	},
 	StartDelay = 4, -- โผล่แล้วยืนนิ่งก่อนเริ่มกระโดด (ให้มีโอกาสหันไปเห็นมันตอนยังไกล)
 	HopDist = 4, -- studs ต่อการกระโดด 1 ครั้ง
 	HopHeight = 2.2,
@@ -54,7 +65,7 @@ local CONFIG = {
 	HopGap = 1.25, -- ไม่มีใครมอง: กระโดดทุกกี่วินาที (รวมเวลาลอย)
 	WatchGrace = 1.0, -- รายงานว่ามองล่าสุดเก่ากว่านี้ = ไม่นับว่ามอง (client ส่งซ้ำทุก 0.4 วิ)
 	Reach = 4.5, -- ห่างผู้เล่นเท่านี้ = ถึงตัว
-	StayMax = 150, -- อยู่นานสุด แล้วจมหายไปในนาเอง (ทีมคอยมองไว้ตลอด = รอด)
+	Stay = { 95, 130 }, -- เวลาอยู่ในแมพเท่าผีฉากตัวอื่น (client/SceneryGhosts CONFIG.Stay): หมดเวลา = จมหายลงนาเอง
 	FadeIn = 2.5,
 	ThumpId = "rbxasset://sounds/action_jump_land.mp3", -- เสียงลงพื้นของ Roblox เอง (มีในทุกเครื่อง ไม่ต้องอัปโหลด)
 	ThumpSpeed = 0.55, -- ช้าลง = ทุ้มหนักเหมือนตัวหนักๆ กระทืบดิน
@@ -74,7 +85,7 @@ local CONFIG = {
 	},
 	-- ข้อความใบ้ล่างจอ (LanguageModule Kongkoi_Hint) ขึ้นหลังเสียงเรียกแรกเท่านี้ · เฉพาะฝูงแรกของคืน (admin เรียก = ขึ้นทุกครั้ง)
 	HintAfterCall = 1.2,
-	HintTime = 10, -- (6.5 -> 10 ผู้ใช้ 2026-12-10 "อยากให้อยู่นานกว่านี้หน่อย")
+	HintTime = 15, -- (10 -> 15 วิ ผู้ใช้ 2026-12-11)
 	CallVolume = 1.6,
 	CallEvery = 3,
 	-- ไฟฉายไล่
@@ -84,7 +95,10 @@ local CONFIG = {
 	RetreatHopTime = 0.55, -- ลอยกลางอากาศตอนถอย (ช้ากว่าตอนกระโดดเข้ามา 0.45)
 	RetreatGap = 0.45, -- พักระหว่างกระโดดถอยแต่ละครั้ง (~4 studs/วิ)
 	RetreatPause = 2.5, -- ถอยแล้วนิ่งรอเท่านี้ก่อนกลับมากระโดดเข้าหาอีก
+	MinRetreats = 3, -- ต้องถูกไล่ถอยอย่างน้อยกี่ครั้งก่อนจมหาย (กันจุดเกิดนอกกำแพงจมหายในก้าวเดียว)
+	RetreatClearDist = 58, -- หรือห่างหน้าร้านเกินนี้พร้อมถอยครบ MinRetreats
 	BoundsMargin = 1, -- ถอยออกนอกกำแพงล่องหนเกินเท่านี้ = จมหาย
+	FlinchCooldown = 3.5, -- เว้นระยะเสียงร้องชะงักตอนโดนไฟฉาย ไม่ให้สแปมถี่เกิน
 }
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -113,6 +127,21 @@ local Cmd = cmd :: BindableEvent
 
 local function rand(r: { number }): number
 	return r[1] + math.random() * (r[2] - r[1])
+end
+
+local function difficultyProfile(): { hopGap: number, maxPerNight: number }
+	for _, p in ipairs(Players:GetPlayers()) do
+		local ok, data = pcall(function()
+			return p:GetJoinData().TeleportData
+		end)
+		if ok and type(data) == "table" and type(data.difficulty) == "string" then
+			local prof = (CONFIG.ByDifficulty :: any)[data.difficulty]
+			if prof then
+				return prof
+			end
+		end
+	end
+	return CONFIG.ByDifficulty.normal
 end
 
 local groundParams = RaycastParams.new()
@@ -222,11 +251,25 @@ type Inst = {
 	m: Model,
 	alive: boolean,
 	side: string,
+	wave: number,
 	seen: { [Player]: number }, -- ใครมองตัวนี้อยู่ (เวลารายงานล่าสุด)
 	litAt: number?,
 	litFrom: Vector3?,
+	lastFlinch: number?,
 }
 local actives: { Inst } = {}
+local waveId = 0
+local waveRemaining = 0
+local waveStruck = false
+local waveCredited = false
+local waveFromBook = false
+
+local function markWaveSurvived(myWave: number)
+	if myWave == waveId and not waveStruck and not waveCredited and not waveFromBook and waveRemaining <= 0 then
+		waveCredited = true
+		AnomalyBook.Survived("Scenery_Kongkoi")
+	end
+end
 local function instOf(m: any): Inst?
 	for _, i in ipairs(actives) do
 		if i.m == m and i.alive then
@@ -451,6 +494,7 @@ end
 local function spawnModel(): Model
 	local t = preparedTemplate()
 	local m = if t then t:Clone() else buildPlaceholder()
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- กันมือถือ stream กองกอยหายตอนถอยไกล 55+ studs
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -525,6 +569,33 @@ local function call(m: Model)
 	end)
 end
 
+-- เสียงชะงัก/ขู่ตอนโดนไฟฉายส่อง (ใช้ไฟล์เสียงเรียกเดิมปรับ pitch สูงและเร็วขึ้น ให้ผู้เล่นรู้ทันทีว่าแสงได้ผล)
+local function flinch(i: Inst)
+	local now = os.clock()
+	if i.lastFlinch and now - i.lastFlinch < CONFIG.FlinchCooldown then
+		return
+	end
+	local root = soundPart(i.m)
+	local id = if root then nextCall() else nil
+	if not (root and id) then
+		return
+	end
+	i.lastFlinch = now
+	local s = Instance.new("Sound")
+	s.Name = "KongkoiFlinch"
+	s.SoundId = id
+	s.PlaybackSpeed = 1.32 + math.random() * 0.14
+	s.Volume = CONFIG.CallVolume * 1.1
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 12
+	s.RollOffMaxDistance = 150
+	s.Parent = root
+	s:Play()
+	task.delay(5, function()
+		s:Destroy()
+	end)
+end
+
 local function thump(m: Model)
 	local root = soundPart(m)
 	if not root then
@@ -572,6 +643,9 @@ local function hide(i: Inst, sink: boolean?)
 		return
 	end
 	i.alive = false
+	if i.wave == waveId then
+		waveRemaining = math.max(0, waveRemaining - 1)
+	end
 	local idx = table.find(actives, i)
 	if idx then
 		table.remove(actives, idx)
@@ -604,6 +678,8 @@ local function hide(i: Inst, sink: boolean?)
 	end)
 end
 local function hideAll(sink: boolean?)
+	waveId += 1
+	waveRemaining = 0
 	for _, i in ipairs(table.clone(actives)) do
 		hide(i, sink)
 	end
@@ -638,6 +714,7 @@ end
 -- ถึงตัวแล้ว: ผีหลอกคนที่มันมาหา + คนนอกร้านล้มจนผีปั่นป่วนเสร็จ (เหมือนผีฉากตัวอื่น: CoreLoop.Rampage)
 --   จบฝูง: ตัวอื่นจมหายไปด้วย (ไม่หลอกซ้ำๆ หลายตัวติดกัน)
 local function strike(i: Inst, target: Player)
+	waveStruck = true
 	local m = i.m
 	local ok, CoreLoop = pcall(function()
 		return require(script.Parent:WaitForChild("CoreLoop")) :: any
@@ -658,6 +735,11 @@ local function strike(i: Inst, target: Player)
 		if shutterClosed() and CoreLoop.Linger and not CoreLoop.Linger.Active() then
 			CoreLoop.Linger.Start(true)
 		end
+	end
+	-- กองกอยบุกถึงตัว/หน้าร้าน -> สับสะพานไฟดับไฟร้านทั้งเพิง (ต้องไปสับไฟขึ้นใหม่ในความมืด)
+	if Power.BreakerOn() then
+		Power.SetBreaker(false)
+		print("💡 กองกอยทำให้ไฟร้านดับ!")
 	end
 	for _, v in ipairs(list) do
 		TriggerJumpscare:FireClient(v, "Scenery_Kongkoi", m)
@@ -681,9 +763,30 @@ local function strike(i: Inst, target: Player)
 end
 
 -- โผล่ 1 ตัวทางทิศ side · forced = แผง admin เรียก: ไม่ต้องรอร้านเปิด
-local function show(side: string, forced: boolean?): Inst?
+local function show(side: string, forced: boolean?, myWave: number?): Inst?
+	if myWave ~= nil and myWave ~= waveId then
+		return nil
+	end
+	-- กันตัวที่ 2-3 ในห้อง 4-6 คน (ที่หน่วงผ่าน task.delay SpawnStagger) โผล่กลางช่วงผีใหญ่/คัทซีน
+	if not forced and mustLeave() then
+		if myWave ~= nil and myWave == waveId then
+			waveRemaining = math.max(0, waveRemaining - 1)
+		end
+		return nil
+	end
+	local useWave = myWave
+	if useWave == nil then
+		waveId += 1
+		useWave = waveId
+		waveRemaining = 1
+		waveStruck = false
+		waveCredited = false
+	end
 	local spots = CONFIG.Sides[side]
 	if not spots then
+		if useWave == waveId then
+			waveRemaining = math.max(0, waveRemaining - 1)
+		end
 		return nil
 	end
 	local spot = spots[math.random(#spots)]
@@ -703,18 +806,28 @@ local function show(side: string, forced: boolean?): Inst?
 	fade(m, true, 0)
 	m:SetAttribute("Side", side)
 	m.Parent = Workspace
+	NetSmooth.Track(m) -- เกลี่ยจังหวะกระโดดฝั่ง Client ให้ลื่น 60 FPS บนเน็ตจริง/มือถือ (ไม่กระตุก 20 FPS)
 	fade(m, false, CONFIG.FadeIn)
 	CollectionService:AddTag(m, "Kongkoi")
 	task.delay(CONFIG.FadeIn, call, m)
-	local i: Inst = { m = m, alive = true, side = side, seen = {} }
+	local i: Inst = { m = m, alive = true, side = side, wave = useWave :: number, seen = {} }
 	table.insert(actives, i)
 	print("👣 กองกอยโผล่ทาง " .. side .. " (" .. spot[1] .. ", " .. spot[2] .. ")")
 
 	task.spawn(function()
 		local t0 = os.clock()
-		task.wait(CONFIG.StartDelay)
+		local stayMax = rand(CONFIG.Stay)
+		local waitEnd = t0 + CONFIG.StartDelay
+		while i.alive and m.Parent and os.clock() < waitEnd do
+			if mustLeave() then
+				hide(i, true)
+				return
+			end
+			task.wait(0.2)
+		end
 		local nextHop = os.clock()
 		local hops = 0
+		local retreats = 0
 		-- กระโดดไป to ใช้เวลาลอย time หันหน้าไปทาง face (โมเดลไม่มีกระดูก: ทำท่าด้วยการเอน/ย่อทั้งตัวแทน
 		--   ผู้ใช้ 2026-12-10 "แอนิเมชั่นแข็งไป": เดิมลอยขึ้นลงเป็นก้อนเดียว)
 		--   1) ย่อตัวเตรียมกระโดด: จมลงนิด โน้มไปข้างหน้า  2) ลอย: พุ่งโน้มหน้าตอนขึ้น เงยกลับตอนลง ส่ายซ้ายขวานิดๆ
@@ -758,11 +871,7 @@ local function show(side: string, forced: boolean?): Inst?
 			end)
 		end
 		while i.alive and m.Parent do
-			if
-				os.clock() - t0 > CONFIG.StayMax
-				or (not forced and remotes:GetAttribute("ShopOpen") ~= true)
-				or mustLeave()
-			then
+			if os.clock() - t0 >= stayMax or (not forced and remotes:GetAttribute("ShopOpen") ~= true) or mustLeave() then
 				hide(i, true)
 				return
 			end
@@ -772,10 +881,42 @@ local function show(side: string, forced: boolean?): Inst?
 				hide(i, true)
 				return
 			end
+			local litFrom = i.litFrom
+			if litFrom and os.clock() - (i.litAt or 0) <= CONFIG.LitGrace then
+				-- วิธีไล่ทางเดียว = ส่องไฟฉาย: กระโดดถอยหนีจากคนส่องทีละครั้ง หน้ายังหันมามองคนนั้น
+				local away = Vector3.new(pos.X - litFrom.X, 0, pos.Z - litFrom.Z)
+				away = if away.Magnitude > 0.01 then away.Unit else Vector3.new(0, 0, -1)
+				local to = pos + away * CONFIG.HopDist
+				to = Vector3.new(to.X, groundAt(to.X, to.Z), to.Z)
+				m:SetAttribute("KState", "retreat") -- สถานะไว้ดูตอนทดสอบ
+				retreats += 1
+				if retreats == 1 or retreats % 3 == 0 then
+					flinch(i)
+				end
+				hopTo(to, -away, CONFIG.RetreatHopTime, true)
+				task.wait(CONFIG.RetreatGap)
+				local farFromShop = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(shopFront().X, 0, shopFront().Z)).Magnitude >= CONFIG.RetreatClearDist
+				if retreats >= CONFIG.MinRetreats and (outOfBounds(pos) or farFromShop) then
+					print(
+						"👣 กองกอยทาง "
+							.. side
+							.. " ถูกไล่ออกนอกเขต หายไป (ถอย "
+							.. retreats
+							.. " ครั้ง)"
+					)
+					hide(i, true)
+					markWaveSurvived(i.wave)
+					return
+				end
+				nextHop = os.clock() + CONFIG.RetreatPause
+				continue
+			end
 			local root = aliveRoot(target)
 			if shutterClosed() and root and insideShop(root.Position) then
-				hide(i, true) -- คนที่มันหาเจอใกล้สุดก็หลบอยู่ในร้านที่ปิดแผงแล้ว
-				return
+				-- ปิดแผงหลบในร้าน: ไม่หายไป แค่ยืนนิ่งรออยู่ที่เดิม (ต้องเปิดออกไปส่องไฟฉายไล่เอง)
+				m:SetAttribute("KState", "wait")
+				task.wait(0.2)
+				continue
 			end
 			local gap = Vector3.new(tpos.X - pos.X, 0, tpos.Z - pos.Z)
 			-- ถึงตัวคนนอกร้าน / ถึงหน้าร้านตอนแผงเปิด (คนในร้านโดน)
@@ -783,28 +924,6 @@ local function show(side: string, forced: boolean?): Inst?
 			if gap.Magnitude <= CONFIG.Reach or (atShop and gap.Magnitude <= CONFIG.Reach + 3) then
 				strike(i, target)
 				return
-			end
-			local litFrom = i.litFrom
-			if litFrom and os.clock() - (i.litAt or 0) <= CONFIG.LitGrace then
-				-- ยังโดนไฟฉายอยู่: กระโดดถอยหนีจากคนส่อง 1 ครั้ง หน้ายังหันมามองคนนั้น (ถอยหลังหนีแสง)
-				local away = Vector3.new(pos.X - litFrom.X, 0, pos.Z - litFrom.Z)
-				away = if away.Magnitude > 0.01 then away.Unit else Vector3.new(0, 0, -1)
-				local to = pos + away * CONFIG.HopDist
-				to = Vector3.new(to.X, groundAt(to.X, to.Z), to.Z)
-				m:SetAttribute("KState", "retreat") -- สถานะไว้ดูตอนทดสอบ
-				hopTo(to, -away, CONFIG.RetreatHopTime, true)
-				task.wait(CONFIG.RetreatGap)
-				if outOfBounds(pos) then
-					print(
-						"👣 กองกอยทาง "
-							.. side
-							.. " ถูกไล่ออกนอกเขต หายไป"
-					)
-					hide(i, true)
-					return
-				end
-				nextHop = os.clock() + CONFIG.RetreatPause
-				continue
 			end
 			if anyoneWatching(i) then
 				m:SetAttribute("KState", "watched")
@@ -850,14 +969,14 @@ local function show(side: string, forced: boolean?): Inst?
 			if hops % CONFIG.CallEvery == 0 then
 				call(m)
 			end
-			nextHop = os.clock() + CONFIG.HopGap - CONFIG.HopTime
+			nextHop = os.clock() + math.max(0.15, difficultyProfile().hopGap - CONFIG.HopTime)
 		end
 	end)
 	return i
 end
 
 -- ฝูงหนึ่ง: count ตัว (ไม่ใส่ = ตามจำนวนคนในห้อง) คนละทิศ โผล่ห่างกันนิดหน่อย
-local function wave(forced: boolean?, count: number?): boolean
+local function wave(forced: boolean?, count: number?, fromBook: boolean?): boolean
 	if #actives > 0 then
 		return false
 	end
@@ -868,12 +987,18 @@ local function wave(forced: boolean?, count: number?): boolean
 		sides[k], sides[j] = sides[j], sides[k]
 	end
 	n = math.clamp(n, 1, #sides)
+	waveId += 1
+	local myWave = waveId
+	waveRemaining = n
+	waveStruck = false
+	waveCredited = false
+	waveFromBook = fromBook == true
 	for k = 1, n do
 		local side = sides[k]
 		if k == 1 then
-			show(side, forced)
+			show(side, forced, myWave)
 		else
-			task.delay(rand(CONFIG.SpawnStagger), show, side, forced)
+			task.delay(rand(CONFIG.SpawnStagger), show, side, forced, myWave)
 		end
 	end
 	if forced or shownTonight == 0 then
@@ -886,8 +1011,10 @@ local function wave(forced: boolean?, count: number?): boolean
 	return true
 end
 
--- ส่องไฟฉายโดนตัวไหน: จดเวลาและตำแหน่งคนส่องไว้ที่ตัวนั้น ลูปกระโดดถอยหนีทีละครั้งตราบที่รายงานยังสด (LitGrace)
-LitRemote.OnServerEvent:Connect(function(p: Player, m: any)
+-- ส่องไฟฉายโดนตัวไหน:
+--   kind == "burn" -> เพิ่งเริ่มโดนแสง (ส่งเสียงร้องชะงักให้รู้ว่าแสงได้ผล)
+--   อื่นๆ -> ส่องสะสมครบแล้ว: จดเวลาและตำแหน่งคนส่องไว้ที่ตัวนั้น ลูปกระโดดถอยหนีทีละครั้งตราบที่รายงานยังสด (LitGrace)
+LitRemote.OnServerEvent:Connect(function(p: Player, m: any, kind: any)
 	local i = instOf(m)
 	local root = aliveRoot(p)
 	if not (i and root and i.m.Parent) then
@@ -898,6 +1025,10 @@ LitRemote.OnServerEvent:Connect(function(p: Player, m: any)
 		return
 	end
 	i.seen[p] = os.clock() -- ส่องอยู่ = มองอยู่
+	if kind == "burn" then
+		flinch(i)
+		return
+	end
 	i.litAt = os.clock()
 	i.litFrom = root.Position
 end)
@@ -910,12 +1041,29 @@ Cmd.Event:Connect(function(c: string)
 			task.wait(0.3)
 		end
 		wave(true, n)
+	elseif c == "book" then
+		-- เรียกจากสมุดหมอผี: เห็นทุกคนในห้องเหมือนกองกอยจริง แต่รอดแล้วไม่ปลดล็อกสมุดผี
+		if #actives == 0 and not mustLeave() then
+			wave(true, nil, true)
+		end
 	elseif string.match(c, "^side:%a+$") then
 		show(string.sub(c, 6), true) -- ทดสอบทิศเดียว: "side:front" / "side:left" / "side:right"
 	elseif c == "hide" then
 		hideAll(true)
 	end
 end)
+
+-- ผีใหญ่เริ่มมีลาง (BigOmen) / บุก (BigEvent) / คัทซีน / เช้า: สั่งกองกอยจมหายทันทีและยกเลิกตัวที่รอหน่วง SpawnStagger ด้วย
+local function onWorldInterrupt()
+	if mustLeave() then
+		hideAll(true)
+	end
+end
+remotes:GetAttributeChangedSignal("BigOmen"):Connect(onWorldInterrupt)
+remotes:GetAttributeChangedSignal("BigEvent"):Connect(onWorldInterrupt)
+ReplicatedStorage:GetAttributeChangedSignal("CutsceneRunning"):Connect(onWorldInterrupt)
+Lighting:GetAttributeChangedSignal("Cutscene"):Connect(onWorldInterrupt)
+Lighting:GetAttributeChangedSignal("Dawn"):Connect(onWorldInterrupt)
 
 -- ---------------------------------------------------------------- ตารางเวลา: คืนละไม่เกิน MaxPerNight ครั้ง
 task.spawn(function()
@@ -931,7 +1079,7 @@ task.spawn(function()
 			local early = type(progress) == "number" and progress < CONFIG.MinProgress
 			if
 				#actives == 0
-				and shownTonight < CONFIG.MaxPerNight
+				and shownTonight < difficultyProfile().maxPerNight
 				and os.clock() >= nextAt
 				and not early
 				and canShow()

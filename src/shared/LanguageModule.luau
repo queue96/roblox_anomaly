@@ -81,6 +81,14 @@ LanguageModule.Dialogues = {
 		th = "เติมให้หน่อยนะ... ข้างหลังเขารออยู่ เดี๋ยวจะกลับพร้อมกัน...",
 		en = "Fill it up, please... they're waiting right behind me so we can head back together...", es = "Llénalo, por favor... me esperan justo detrás para volver juntos...", pt = "Enche, por favor... eles tão esperando logo atrás pra gente voltar junto...", id = "Isi ya... mereka menunggu tepat di belakangku supaya bisa pulang bersama...",
 	},
+	Anomaly_Faceless = {
+		th = "เติมให้หน่อย... หน้าผมมีอะไรติดอยู่หรือเปล่า เห็นจ้องจัง...",
+		en = "Fill it up... is there something on my face? You keep staring...", es = "Llénalo... ¿tengo algo en la cara? No dejas de mirarme...", pt = "Enche aí... tem alguma coisa no meu rosto? Você não para de olhar...", id = "Isi ya... ada sesuatu di wajahku? Dari tadi kamu terus menatap...",
+	},
+	Anomaly_CarryHead = {
+		th = "เติมใส่แกลลอนให้หน่อย... ถือมาตั้งไกล หนักเอาเรื่องเลยนะ...",
+		en = "Fill up this jerrycan for me... carried it all this way, sure is heavy...", es = "Lléname este bidón... lo cargué desde tan lejos, sí que pesa...", pt = "Enche esse galão pra mim... carreguei ele de tão longe, tá pesado...", id = "Isikan jeriken ini ya... kubawa dari jauh, lumayan berat juga...",
+	},
 
 	-- ---------------- บทสนทนาลูกค้า (Phase 4+) ใส่ {amount} = จำนวนเงิน
 	-- ทักทาย (ผีที่ปลอมตัวมาก็ใช้คำทักของคนที่มันปลอม)
@@ -455,6 +463,15 @@ LanguageModule.UI = {
 	Donate_Thanks = { th = "ขอบคุณที่ร่วมทำบุญ สาธุ 🙏", en = "Thank you for your donation 🙏", id = "Terima kasih atas donasimu 🙏", pt = "Obrigado pela sua doação 🙏", es = "¡Gracias por tu donación! 🙏" },
 	DonatePrompt = { th = "ร่วมทำบุญ", en = "Donate", id = "Berdonasi", pt = "Doar", es = "Donar" },
 	DonateBoxName = { th = "ตู้ร่วมทำบุญ", en = "Donation box", id = "Kotak donasi", pt = "Caixa de doações", es = "Caja de donaciones" },
+	-- ไหว้พระในวัด Lobby (lobby/server/BuddhaWai)
+	WaiPrompt = { th = "ไหว้พระ", en = "Pay respects", id = "Beri hormat", pt = "Prestar respeito", es = "Rendir respeto" },
+	WaiObject = { th = "พระพุทธรูป", en = "Buddha statue", id = "Patung Buddha", pt = "Estátua de Buda", es = "Estatua de Buda" },
+	WaiBless_1 = { th = "สาธุ... ขอให้คืนนี้ไม่เจอเสือสมิง 🙏", en = "May you not cross paths with the Weretiger tonight 🙏", id = "Semoga malam ini tidak bertemu Harimau Jadi-jadian 🙏", pt = "Que você não encontre o Tigre-Homem esta noite 🙏", es = "Que esta noche no te cruces con el Tigre-Hombre 🙏" },
+	WaiBless_2 = { th = "สาธุ... ขอให้แยกคนกับผีออกทุกคัน 🙏", en = "May you tell human from ghost every single stop 🙏", id = "Semoga bisa bedakan manusia dan hantu di tiap kendaraan 🙏", pt = "Que você diferencie humano de fantasma em cada carro 🙏", es = "Que distingas humano de fantasma en cada vehículo 🙏" },
+	WaiBless_3 = { th = "สาธุ... ขอให้ธูปทั้ง 3 ดอกไม่ดับสักดอก 🙏", en = "May all three incense sticks stay lit till dawn 🙏", id = "Semoga ketiga dupa tetap menyala sampai fajar 🙏", pt = "Que os três incensos fiquem acesos até o amanhecer 🙏", es = "Que los tres inciensos sigan encendidos hasta el alba 🙏" },
+	WaiBless_4 = { th = "สาธุ... ขอให้เจอแต่ลูกค้าใจดี รอดคืนสบายๆ 🙏", en = "May only kind customers visit your pump tonight 🙏", id = "Semoga cuma pelanggan baik yang mampir malam ini 🙏", pt = "Que só clientes bondosos passem no posto hoje 🙏", es = "Que solo clientes amables pasen esta noche 🙏" },
+	WaiBless_5 = { th = "สาธุ... ขอให้ผ่านคืนนี้ไปถึงเช้ามืดอย่างปลอดภัย 🙏", en = "May you survive the night safely until morning 🙏", id = "Semoga selamat melewati malam ini sampai pagi 🙏", pt = "Que você atravesse a noite em segurança até o amanhecer 🙏", es = "Que sobrevivas esta noche a salvo hasta la mañana 🙏" },
+	WaiBless_6 = { th = "สาธุ... ขอให้ไฟฉายไม่หมดถ่านตอนผีมา 🙏", en = "May your flashlight never die when a ghost appears 🙏", id = "Semoga sentermu tidak habis baterai saat hantu muncul 🙏", pt = "Que sua lanterna nunca apague quando um fantasma surgir 🙏", es = "Que tu linterna nunca se apague cuando aparezca un fantasma 🙏" },
 	Shop_FastPrayGot = { th = "ได้สวดมนต์ไวแล้ว! พนมมือเปิดตาทิพย์เร็วขึ้น", en = "You got Fast Prayer! Your spirit sight opens faster", id = "Kamu dapat Doa Cepat! Mata batin terbuka lebih cepat", pt = "Você ganhou Oração Rápida! A visão espiritual abre mais rápido", es = "¡Tienes Oración Rápida! La vista espiritual se abre más rápido" },
 	Shop_SandalsGot = { th = "ได้รองเท้าแตะติดปีกแล้ว! เดินเร็วขึ้น", en = "You got the Winged Sandals! You walk faster", id = "Kamu dapat Sandal Bersayap! Jalan lebih cepat", pt = "Você ganhou o Chinelo Alado! Ande mais rápido", es = "¡Tienes las Sandalias Aladas! Camina más rápido" },
 	Shop_Owned = { th = "คุณมีของชิ้นนี้แล้ว ใช้ได้ทุกคืน", en = "You already own this. It works every night", id = "Kamu sudah punya ini. Berlaku tiap malam", pt = "Você já tem isto. Funciona toda noite", es = "Ya tienes esto. Funciona cada noche" },
@@ -478,6 +495,7 @@ LanguageModule.UI = {
 	GB_Dancer = { th = "นางรำโคนต้นไทร", en = "Dancer under the banyan", id = "Penari di bawah beringin", pt = "Dançarina sob a figueira", es = "Bailarina bajo el árbol sagrado" },
 	GB_ShadowRun = { th = "เงาดำวิ่งตัดถนน", en = "Shadow running across the road", id = "Bayangan berlari menyeberang jalan", pt = "Sombra cruzando a estrada", es = "Sombra cruzando la carretera" },
 	GB_Kuman = { th = "กุมารทองข้างศาล", en = "Kuman Thong by the shrine", id = "Kuman Thong di dekat kuil", pt = "Kuman Thong perto do santuário", es = "Kuman Thong junto al santuario" },
+	GB_Kongkoi = { th = "ผีกองกอยในนาข้าว", en = "Phi Kongkoi in the fields", id = "Phi Kongkoi di sawah", pt = "Phi Kongkoi no arrozal", es = "Phi Kongkoi en el arrozal" },
 	GB_ScarecrowClose = { th = "หุ่นไล่กาดักข้างหลัง", en = "Scarecrow right behind you", id = "Orang-orangan sawah di belakangmu", pt = "Espantalho bem atrás de você", es = "Espantapájaros justo detrás de ti" },
 	GB_knock = { th = "ปอบเคาะแผง", en = "Phi Pop knocking", id = "Phi Pop mengetuk", pt = "Phi Pop batendo", es = "Phi Pop tocando" },
 	GB_circle = { th = "กุมารวิ่งรอบร้าน", en = "Kuman running around", id = "Kuman berlari keliling", pt = "Kuman correndo em volta", es = "Kuman corriendo alrededor" },
@@ -586,7 +604,7 @@ LanguageModule.UI = {
 	ShrineHungry = { th = "ศาลพระภูมิยังไม่ได้รับของถวาย... รีบเอาขนมไปถวายก่อนจะมีเรื่อง", en = "The spirit house has no offering... bring sweets before something happens.", es = "La casa de los espíritus no tiene ofrenda... lleva dulces antes de que pase algo.", pt = "A casa dos espíritos está sem oferenda... leve doces antes que algo aconteça.", id = "Rumah arwah tidak punya sesaji... bawa kue sebelum sesuatu terjadi." },
 	ShrineCursed = { th = "ศาลไม่คุ้มครองแล้ว... เอาขนมไปถวายเดี๋ยวนี้!", en = "The shrine no longer protects you... offer sweets now!", es = "El santuario ya no te protege... ¡ofrece dulces ahora!", pt = "O santuário não te protege mais... ofereça doces agora!", id = "Rumah arwah tidak melindungimu lagi... persembahkan kue sekarang!" },
 	-- กองกอย (server/Kongkoi): ใบ้แค่เสียงกับนิสัยของมัน ไม่บอกทิศหรือเรื่องไฟฉาย ให้ผู้เล่นค้นพบเอง (ผู้ใช้เลือกข้อความ 2026-12-10)
-	Kongkoi_Hint = { th = "ก๊อย... ก๊อย... มันขยับตอนไม่มีใครมอง", en = "Koi... koi... It moves when no one is looking.", es = "Koi... koi... Se mueve cuando nadie mira.", pt = "Koi... koi... Ele se move quando ninguém está olhando.", id = "Koi... koi... Ia bergerak saat tak ada yang melihat." },
+	Kongkoi_Hint = { th = "ก๊อย... ก๊อย... อย่าละสายตา มันขยับตอนไม่มีใครมอง", en = "Koi... koi... Don't look away. It moves when no one is watching.", es = "Koi... koi... No apartes la vista. Se mueve cuando nadie mira.", pt = "Koi... koi... Não tire os olhos. Ele se move quando ninguém está olhando.", id = "Koi... koi... Jangan palingkan mata. Ia bergerak saat tak ada yang melihat." },
 	PrepOver = { th = "หมดเวลาเตรียมร้าน ลูกค้าเริ่มมาแล้ว!", en = "Prep time is over - customers are coming!", es = "Se acabó el tiempo de preparación - ¡ya vienen los clientes!", pt = "O tempo de preparo acabou - os clientes estão chegando!", id = "Waktu persiapan habis - pembeli mulai datang!" },
 	ShrineTimer = { th = "ศาลคุ้มครองอีก", en = "Shrine protects for", es = "El santuario protege por", pt = "O santuário protege por", id = "Rumah arwah melindungi selama" },
 	ShrineTimerSoon = { th = "ใกล้หมด! ไปถวายขนม", en = "Running out! Offer sweets", es = "¡Se acaba! Ofrece dulces", pt = "Acabando! Ofereça doces", id = "Hampir habis! Persembahkan kue" },
@@ -658,8 +676,8 @@ LanguageModule.UI = {
 		en = "2. If the one at the pump... is not a person, do not serve it. Get inside and pull the rope to drop the shutter. Leave no one outside.", es = "2. Si quien está en la bomba... no es una persona, no lo atiendas. Entra y jala la cuerda para bajar la cortina. No dejes a nadie afuera.", pt = "2. Se quem está na bomba... não for uma pessoa, não atenda. Entre e puxe a corda para baixar o portão. Não deixe ninguém do lado de fora.", id = "2. Jika yang berdiri di pompa... bukan manusia, jangan dilayani. Masuk dan tarik tali untuk menurunkan pintu seng. Jangan tinggalkan siapa pun di luar.",
 	},
 	ShopRules_3 = {
-		th = "๓. ถ้าเห็นอะไรยืนอยู่ในดงกล้วย ใต้ต้นไทร หรือกลางทุ่ง ให้ทำเป็นมองไม่เห็น อย่าจ้องมัน ถ้ามันรู้ว่าเราเห็น... มันจะมาหาเรา",
-		en = "3. If something stands in the banana grove, under the banyan, or out in the fields, pretend you do not see it. Do not stare. Once it knows you have seen it... it comes for you.", es = "3. Si algo está parado en el platanal, bajo el árbol sagrado o allá en los campos, finge que no lo ves. No lo mires fijamente. En cuanto sepa que lo viste... vendrá por ti.", pt = "3. Se algo estiver parado no bananal, debaixo da figueira-dos-pagodes ou lá nos campos, finja que não vê. Não encare. Quando ele souber que você viu... ele vem atrás de você.", id = "3. Jika ada sesuatu berdiri di kebun pisang, di bawah pohon beringin, atau di tengah sawah, pura-pura tidak melihatnya. Jangan menatap. Begitu dia tahu kamu melihatnya... dia akan datang menghampirimu.",
+		th = "๓. ถ้าเห็นอะไรยืนอยู่ในดงกล้วย ใต้ต้นไทร หรือกลางทุ่ง ให้ทำเป็นมองไม่เห็น อย่าจ้องมัน ถ้ามันรู้ว่าเราเห็น... มันจะมาหาเรา เว้นแต่เสียงร้อง \"ก๊อย... ก๊อย\" กลางนา — ตัวนั้นอย่าละสายตา",
+		en = "3. If something stands in the banana grove, under the banyan, or out in the fields, pretend you do not see it. Do not stare. Once it knows you have seen it... it comes for you — except for the \"koi... koi\" cry in the rice fields. Never take your eyes off that one.", es = "3. Si algo está parado en el platanal, bajo el árbol sagrado o allá en los campos, finge que no lo ves. No lo mires fijamente. En cuanto sepa que lo viste... vendrá por ti — salvo el grito \"koi... koi\" en el arrozal. A ese nunca le quites la vista de encima.", pt = "3. Se algo estiver parado no bananal, debaixo da figueira-dos-pagodes ou lá nos campos, finja que não vê. Não encare. Quando ele souber que você viu... ele vem atrás de você — exceto pelo grito \"koi... koi\" no arrozal. Desse, nunca tire os olhos.", id = "3. Jika ada sesuatu berdiri di kebun pisang, di bawah pohon beringin, atau di tengah sawah, pura-pura tidak melihatnya. Jangan menatap. Begitu dia tahu kamu melihatnya... dia akan datang menghampirimu — kecuali suara \"koi... koi\" di sawah. Yang satu itu, jangan pernah palingkan pandanganmu.",
 	},
 	ShopRules_4 = {
 		th = "๔. ถวายขนมศาลพระภูมิอย่าให้ขาด แล้วคอยดูธูปบนศาลไว้ เติมให้สิ่งที่ไม่ใช่คนครั้งหนึ่ง ธูปดับไปดอกหนึ่ง ดับครบสามดอกเมื่อไหร่ ก็ไม่มีใครคุ้มครองเราอีกแล้ว",
@@ -741,6 +759,10 @@ LanguageModule.BookOrder = {
 	"Anomaly_BackFeet",
 	"Anomaly_Shadow",
 	"Anomaly_Relatives",
+	"Big_Saming",
+	"Scenery_Kongkoi",
+	"Anomaly_Faceless",
+	"Anomaly_CarryHead",
 	-- "Anomaly_NoUmbrella" ตัดระบบฝนตกแล้ว (2026-11-16)
 }
 LanguageModule.Book = {
@@ -836,6 +858,22 @@ LanguageModule.Book = {
 		th = { "ญาติมารับ", "ลูกค้าดูเหมือนมาคนเดียว แต่พอพนมมือจะเห็นคนชุดขาวผิวซีดหลายคนยืนเรียงนิ่งอยู่ด้านหลัง จ้องมาที่ร้านเหมือนมารอรับกลับไป" },
 		en = { "Waiting Relatives", "The customer seems alone, but praying reveals pale figures in white standing motionless in a row right behind them, staring at the shop as if waiting to take them home." }, es = { "Familiares Esperando", "El cliente parece estar solo, pero al rezar aparecen figuras pálidas vestidas de blanco inmóviles en fila detrás de él, mirando hacia la tienda como si vinieran a llevárselo." }, pt = { "Parentes à Espera", "O cliente parece estar sozinho, mas ao rezar surgem figuras pálidas de branco paradas em fila logo atrás dele, encarando a loja como se viessem buscá-lo." }, id = { "Kerabat Penjemput", "Pembelinya tampak sendirian, tapi saat berdoa terlihat sosok-sosok pucat berpakaian putih berdiri kaku berbaris di belakangnya, menatap toko seolah datang menjemput." },
 	},
+	Big_Saming = {
+		th = { "เสือสมิง", "เสียงคำรามก้องทุ่งและร่างที่เลียนเสียงคนใกล้ตัว มันจะวนรอบเพิงและบุกถึงแผง ปิดแผงร้านแล้วดับไฟ รอจนมันถอยกลับเข้าทุ่ง" },
+		en = { "Suea Saming", "A roar echoes across the fields as a beast mimics a familiar voice. It prowls around the shack and batters the shutter. Close the shutter and kill the lights until it retreats." }, es = { "Suea Saming", "Un rugido retumba por los campos mientras una bestia imita una voz conocida. Merodea alrededor de la tienda y golpea la cortina. Cierra la cortina y apaga las luces hasta que se retire." }, pt = { "Suea Saming", "Um rugido ecoa pelos campos enquanto uma fera imita uma voz conhecida. Ela ronda a loja e bate no portão. Feche o portão e apague as luzes até ela recuar." }, id = { "Suea Saming", "Auman menggema di sawah saat makhluk buas meniru suara yang akrab. Ia mengintai sekeliling toko dan menghantam pintu seng. Tutup pintu seng dan matikan lampu sampai ia mundur." },
+	},
+	Scenery_Kongkoi = {
+		th = { "ผีกองกอย", "ผีขาเดียวในทุ่งนา ร้องเรียก \"ก๊อย... ก๊อย\" มันจะกระโดดเข้ามาเฉพาะตอนไม่มีใครมอง จ้องมันไว้ให้หยุดนิ่ง แล้วส่องไฟฉายไล่ให้ถอยกลับเข้าทุ่ง" },
+		en = { "Phi Kongkoi", "A one-legged spirit in the rice fields calling \"koi... koi\". It only hops closer when no one is looking. Keep your eyes on it to hold it still, then shine your flashlight to drive it back into the dark." }, es = { "Phi Kongkoi", "Un espíritu de una sola pierna en los arrozales que llama \"koi... koi\". Solo salta más cerca cuando nadie mira. Mantenlo a la vista para detenerlo y alúmbralo con la linterna para hacerlo retroceder." }, pt = { "Phi Kongkoi", "Um espírito de uma perna só nos arrozais chamando \"koi... koi\". Ele só pula para mais perto quando ninguém está olhando. Mantenha os olhos nele para detê-lo e use a lanterna para fazê-lo recuar." }, id = { "Phi Kongkoi", "Hantu berkaki satu di sawah yang memanggil \"koi... koi\". Ia hanya melompat mendekat saat tak ada yang melihat. Terus awasi agar ia berhenti, lalu sorot dengan senter untuk mengusirnya mundur." },
+	},
+	Anomaly_Faceless = {
+		th = { "คนไร้หน้า", "มองตาเปล่าเป็นลูกค้าธรรมดา แต่พอพนมมือ ใบหน้ากลับเรียบเกลี้ยงขาวซีด ไม่มีทั้งตา จมูก และปาก" },
+		en = { "The Faceless Customer", "Looks like an ordinary customer at first, but prayer leaves their face completely blank and smooth—no eyes, no nose, no mouth." }, es = { "Cliente Sin Rostro", "Al principio parece un cliente normal, pero al rezar su rostro queda completamente liso y pálido: sin ojos, nariz ni boca." }, pt = { "Cliente Sem Rosto", "Parece um cliente comum no início, mas ao rezar o rosto fica totalmente liso e pálido—sem olhos, nariz nem boca." }, id = { "Pembeli Tanpa Wajah", "Sekilas terlihat seperti pembeli biasa, tapi saat berdoa wajahnya berubah rata dan pucat—tanpa mata, hidung, maupun mulut." },
+	},
+	Anomaly_CarryHead = {
+		th = { "ลูกค้าหิ้วหัว", "ลูกค้าเดินถือแกลลอนมาซื้อน้ำมันเหมือนคนทั่วไป แต่พอพนมมือ หัวบนบ่าหายไป ส่วนแกลลอนในมือกลับกลายเป็นหัวของเขาเอง" },
+		en = { "Head in Hand", "A walk-in customer carrying a jerrycan like anyone else. Pray, and their shoulders are empty—the jerrycan in their hand is their own head." }, es = { "Cabeza en Mano", "Un cliente llega a pie con un bidón como cualquiera. Reza, y sus hombros quedan vacíos: el bidón en su mano es su propia cabeza." }, pt = { "Cabeça na Mão", "Um cliente chega a pé segurando um galão como qualquer um. Reze, e os ombros ficam vazios—o galão na mão dele é a própria cabeça." }, id = { "Penjinjing Kepala", "Pembeli jalan kaki membawa jeriken seperti biasa. Berdoalah, dan pundaknya kosong—jeriken di tangannya berubah menjadi kepalanya sendiri." },
+	},
 	Anomaly_NoUmbrella = {
 		th = { "คนตัวแห้งกลางฝน", "เดินฝ่าฝนหนักมาโดยไม่กางร่ม แต่ตัวแห้งสนิท" },
 		en = { "Dry in the Rain", "Walks in through the downpour without an umbrella, yet completely dry." }, es = { "Seco Bajo la Lluvia", "Llega caminando bajo el aguacero sin paraguas, pero completamente seco." }, pt = { "Seco na Chuva", "Chega a pé no meio do temporal sem guarda-chuva, mas completamente seco." }, id = { "Kering di Tengah Hujan", "Berjalan menembus hujan deras tanpa payung, tapi tubuhnya kering sama sekali." },
@@ -852,9 +890,9 @@ function LanguageModule.GetBook(key: string, localeId: string?): (string, string
 	return t[1], t[2]
 end
 
--- สวิตช์ตัวเดียวสำหรับเปิด/ซ่อนฉากจบที่ 5 (ปิดไว้จนกว่าผีใหญ่ตัวที่ 3 จะเข้า BigEvents.Kinds ในเกมจริง)
+-- สวิตช์ตัวเดียวสำหรับเปิด/ซ่อนฉากจบที่ 5 (Ending_Beast — เสือสมิง)
 -- ใน Studio เปิดดูชั่วคราวได้ด้วย ReplicatedStorage:SetAttribute("EnableBeastEnding", true)
-LanguageModule.BeastEndingEnabled = false
+LanguageModule.BeastEndingEnabled = true
 
 LanguageModule.AllEndingOrder = {
 	"Ending_Bad",

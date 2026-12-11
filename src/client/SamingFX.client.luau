@@ -8,6 +8,7 @@
 --     sm_jump / sm_land / sm_roof / sm_ceiling   ขึ้นหลังคา เดินข้ามหัว หยุดกลางร้านดมลงมา
 --     sm_hush      เงียบสนิท (จิ้งหรีด/เสียงสุ่มของเสือหยุด)
 --     sm_assault   จุดพีค: คำรามเต็มเสียงที่แผง แผงกระแทกรัว ยกขึ้นนิดหนึ่ง อุ้งเท้าลอดใต้แผง แล้วแผงตกกลับ
+--     sm_shrine    ศาลพระภูมิไล่เสือ: ระฆัง + บทสวดแผ่ว + แสงทองสาดลอดระแนง/ใต้แผง เสือสะดุ้งถอยหนี
 --     sm_leave / sm_caught
 --   ตัวเสือ = Workspace.AnomalyProps.BigEvent_Saming (attribute Mode) · แสงจันทร์ลอดร่องผนังตลอดช่วงหลบ
 --   ทุกอย่างอยู่บนเครื่องนี้ (แสง เสียง แผง/ผนังขยับ ฝุ่น จอสั่น ไฟฉายกะพริบ) ไม่แตะค่าฝั่ง Server:
@@ -44,6 +45,8 @@ local ID = {
 	bark = "rbxassetid://8678449977", -- Dog Barking Ambient Distant
 	tear = "rbxassetid://9125405388", -- Bow Stretches ... Ripping Tearing 5 (ฉีก/แตก)
 	heartbeat = "rbxassetid://9043365842", -- HEARTBEAT 02 96BPM (APM Music, วน 60 วิ)
+	shrineBell = "rbxassetid://9113804436", -- Church Bell Tolling 1 (ProSoundEffects, ฟรี Creator Store)
+	shrineChant = "rbxassetid://118042869785522", -- MonkChant (ใช้ร่วมกับ SoundBank)
 }
 
 -- ---------------------------------------------------------------- เสียง
@@ -59,12 +62,16 @@ local function sfx(id: string, at: Vector3 | Instance, opt: { [string]: any }?):
 	end
 	local s = Instance.new("Sound")
 	s.SoundId = id
-	s.Volume = o.volume or 1
+	local targetVol = o.volume or 1
+	s.Volume = if o.fadeIn then 0 else targetVol
 	s.PlaybackSpeed = (o.speed or 1) * (0.97 + math.random() * 0.06)
 	s.RollOffMode = Enum.RollOffMode.InverseTapered
 	s.RollOffMinDistance = o.minD or 8
 	s.RollOffMaxDistance = o.maxD or 90
 	s.TimePosition = o.from or 0
+	if o.loop then
+		s.Looped = true
+	end
 	local g = SoundService:FindFirstChild("SFX")
 	if g and g:IsA("SoundGroup") then
 		s.SoundGroup = g
@@ -74,22 +81,33 @@ local function sfx(id: string, at: Vector3 | Instance, opt: { [string]: any }?):
 		e.LowGain, e.MidGain, e.HighGain = o.low or 0, o.mid or 0, o.high or 0
 		e.Parent = s
 	end
+	if o.reverb then
+		local r = Instance.new("ReverbSoundEffect")
+		r.DecayTime = if type(o.reverb) == "number" then o.reverb else 3.2
+		r.WetLevel = -4
+		r.DryLevel = 0
+		r.Parent = s
+	end
 	s.Parent = parent
 	s:Play()
+	if o.fadeIn then
+		TweenService:Create(s, TweenInfo.new(o.fadeIn, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Volume = targetVol }):Play()
+	end
 	local life = o.dur or 8
 	if o.dur then
-		-- ตัดช่วงสั้นจากไฟล์ยาว: จางท้าย (cut = ตัดฉับไม่จาง)
-		task.delay(math.max(0, o.dur - (if o.cut then 0 else 0.25)), function()
+		-- ตัดช่วงสั้นจากไฟล์ยาว: จางท้าย (cut = ตัดฉับไม่จาง, fade = ระยะค่อยๆ เงียบ)
+		local fade = if o.cut then 0 else (o.fade or 0.25)
+		task.delay(math.max(0, o.dur - fade), function()
 			if s.Parent then
 				if o.cut then
 					s.Volume = 0
 				else
-					TweenService:Create(s, TweenInfo.new(0.25), { Volume = 0 }):Play()
+					TweenService:Create(s, TweenInfo.new(fade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Volume = 0 }):Play()
 				end
 			end
 		end)
 	end
-	task.delay(life + 0.3, function()
+	task.delay(life + (if o.reverb then 1.5 else 0.3), function()
 		s:Destroy()
 		if holder then
 			holder:Destroy()
@@ -188,6 +206,24 @@ local moonFolder: Folder? = nil
 --   เสือเดินผ่านระหว่างแสงกับร่องไหน เส้นของร่องนั้นดับไป = เห็นว่ามันอยู่ตรงไหนเหมือนเงาจริง
 local moonLines = WallSlits.new("SamingMoonLines", MOON, 0.58)
 local moonLinesConn: RBXScriptConnection? = nil
+local SHRINE_GOLD = Color3.fromRGB(255, 206, 98)
+local shrineLines = WallSlits.new("SamingShrineGold", SHRINE_GOLD, 1.15)
+local shrineFolder: Folder? = nil
+local shrineConn: RBXScriptConnection? = nil
+local shrineLevel = 0
+local shrineUntil = 0
+local function shrineOff()
+	shrineLevel = 0
+	if shrineConn then
+		shrineConn:Disconnect()
+		shrineConn = nil
+	end
+	if shrineFolder then
+		shrineFolder:Destroy()
+		shrineFolder = nil
+	end
+	shrineLines:Clear()
+end
 local function moonLinesRun()
 	if moonLinesConn then
 		return
@@ -227,7 +263,7 @@ local function moonLinesRun()
 				return math.clamp((near / size - 0.8) / 0.9, 0, 1)
 			end
 		end
-		moonLines:Update(FROM, level, block)
+		moonLines:Update(FROM, level * (1 - shrineLevel), block)
 	end)
 end
 local function moonOn()
@@ -618,7 +654,13 @@ local function assault(doorPos: Vector3, my: number)
 		claws[i] = c
 	end
 	local clawsShown = false
+	local function alive(): boolean
+		return token == my and not endedAngry
+	end
 	local conn = RunService.RenderStepped:Connect(function()
+		if not alive() then
+			return
+		end
 		local j = if jit > 0 then Vector3.new((math.random() - 0.5) * jit, (math.random() - 0.5) * jit * 0.6, (math.random() - 0.5) * jit * 0.5) else Vector3.zero
 		local cf = rest * CFrame.Angles(0, 0, math.rad(roll)) + Vector3.new(0, lift, 0) + j
 		door.CFrame = cf
@@ -636,7 +678,7 @@ local function assault(doorPos: Vector3, my: number)
 	local function tween(toLift: number, toRoll: number, t: number, style: Enum.EasingStyle?)
 		local l0, r0 = lift, roll
 		local t0 = os.clock()
-		while true do
+		while alive() do
 			local k = math.clamp((os.clock() - t0) / t, 0, 1)
 			local e = TweenService:GetValue(k, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 			lift = l0 + (toLift - l0) * e
@@ -668,17 +710,22 @@ local function assault(doorPos: Vector3, my: number)
 		tween(height, tilt, 0.12, Enum.EasingStyle.Back)
 		ShopFX.Shake(doorPos, 1.0 + 0.8 * p, 0.35, 4, 30)
 		task.wait(hold)
+		if not alive() then
+			return
+		end
 		clawsShown = false
 		jit = 0
 		tween(0, 0, 0.09, Enum.EasingStyle.Quad)
-		slam(p)
+		if alive() then
+			slam(p)
+		end
 	end
 
 	task.spawn(function()
 		-- ทุบรัว 4 ที
 		task.wait(0.3)
 		for i = 1, 4 do
-			if token ~= my then
+			if not alive() then
 				break
 			end
 			lift = 0.1
@@ -688,16 +735,16 @@ local function assault(doorPos: Vector3, my: number)
 			task.wait(0.17 + math.random() * 0.08)
 		end
 		-- กระชาก 1, 2 (แรงขึ้น เอียงคนละข้าง)
-		if token == my then
+		if alive() then
 			yank(1.3, 4, 0.35, 0.5)
 			task.wait(0.45)
 		end
-		if token == my then
+		if alive() then
 			yank(1.9, -5.5, 0.45, 0.75)
 			task.wait(0.5)
 		end
 		-- กระชากครั้งสุดท้าย ค้างไว้: ช่องใต้แผงกว้าง แสงลอด เงาเสือ อุ้งเท้าตะกุยพื้น ตาเหลืองจ้องลอดช่อง
-		if token == my then
+		if alive() then
 			preset("ShutterOpenPull", door, 1.8, 1.1)
 			sfx(ID.roarBig, outside, { volume = 2.4, speed = 0.8, minD = 16, maxD = 200, low = 6, high = -4 })
 			clawsShown = true
@@ -737,7 +784,7 @@ local function assault(doorPos: Vector3, my: number)
 			sfx(ID.scrape, Vector3.new(doorPos.X, floorY + 0.5, doorPos.Z + 0.5), { volume = 1.9, speed = 1.05, from = 1.5, dur = 2.0, minD = 6, maxD = 60 })
 			sfx(ID.breath, Vector3.new(doorPos.X, floorY + 1, doorPos.Z - 0.4), { volume = 1.8, speed = 0.55, minD = 6, maxD = 40, low = 8, high = -16 })
 			local t0 = os.clock()
-			while os.clock() - t0 < 1.9 and token == my do
+			while os.clock() - t0 < 1.9 and alive() do
 				local k = (os.clock() - t0) / 1.9
 				local reach = if k < 0.35 then k / 0.35 elseif k < 0.8 then 1 - 0.22 * math.abs(math.sin((k - 0.35) * 20)) else 1 - (k - 0.8) / 0.2
 				if paw then
@@ -752,25 +799,33 @@ local function assault(doorPos: Vector3, my: number)
 			task.delay(0.3, function()
 				shadowSrc:Destroy()
 			end)
-			-- กระแทกปิดสุดแรง
-			clawsShown = false
-			jit = 0
-			tween(0, 0, 0.08, Enum.EasingStyle.Quad)
-			preset("ShutterCloseSlam", door, 1.6, 0.85)
-			slam(1)
-			ea:Emit(50)
-			flicker({ 0.25, 0.1 })
+			-- กระแทกปิดสุดแรง (เฉพาะถ้ายังไม่โดนจับ — ถ้าโดนจับแล้ว server กำลังเปิดแผงอยู่)
+			if alive() then
+				clawsShown = false
+				jit = 0
+				tween(0, 0, 0.08, Enum.EasingStyle.Quad)
+				if alive() then
+					preset("ShutterCloseSlam", door, 1.6, 0.85)
+					slam(1)
+					ea:Emit(50)
+					flicker({ 0.25, 0.1 })
+				end
+			end
 		end
-		task.wait(0.2)
+		if alive() then
+			task.wait(0.2)
+		end
 		conn:Disconnect()
-		door.CFrame = rest
-		if rope and ropeRest then
-			rope.CFrame = ropeRest
+		if not endedAngry then
+			door.CFrame = rest
+			if rope and ropeRest then
+				rope.CFrame = ropeRest
+			end
 		end
 		clawFolder:Destroy()
-		-- เงียบไปพักหนึ่ง แล้วครางต่ำหน้าแผงก่อนถอยไป
+		-- เงียบไปพักหนึ่ง แล้วครางต่ำหน้าแผงก่อนถอยไป (ถ้าศาลพระภูมิเพิ่งไล่ไปแล้ว หรือโดนจับแล้ว ไม่ต้องคำรามซ้ำ)
 		task.wait(1.0)
-		if token == my then
+		if alive() and os.clock() > shrineUntil then
 			sfx(ID.growlMed, outside, { volume = 1.3, speed = 0.6, minD = 10, maxD = 120, low = 6, high = -14 })
 		end
 	end)
@@ -1054,35 +1109,13 @@ local function catchStart(doorPos: Vector3)
 	black.Size = UDim2.fromScale(1, 1)
 	TweenService:Create(black, TweenInfo.new(0.12), { BackgroundTransparency = 0.03 }):Play()
 
-	-- 1) ตาเหลืองพุ่งเข้ามาจากความมืด
-	local eyes = Instance.new("Frame")
-	eyes.Name = "Eyes"
-	eyes.AnchorPoint = Vector2.new(0.5, 0.5)
-	eyes.Position = UDim2.fromScale(0.5, 0.45)
-	eyes.Size = UDim2.fromScale(0.06, 0.02)
-	eyes.BackgroundTransparency = 1
-	eyes.Parent = gui
-	for i, x in ipairs({ 0, 1 }) do
-		local e = uiFrame(eyes, "Eye", Color3.fromRGB(255, 140, 25), 0.6)
-		e.AnchorPoint = Vector2.new(x, 0.5)
-		e.Position = UDim2.fromScale(x, 0.5)
-		e.Size = UDim2.fromScale(0.34, 1)
-		e.Rotation = if i == 1 then 12 else -12
-		Instance.new("UICorner", e).CornerRadius = UDim.new(1, 0)
-		local core = uiFrame(e, "Core", Color3.fromRGB(255, 226, 150), 0.05)
-		core.AnchorPoint = Vector2.new(0.5, 0.5)
-		core.Position = UDim2.fromScale(0.5, 0.52)
-		core.Size = UDim2.fromScale(0.62, 0.5)
-		Instance.new("UICorner", core).CornerRadius = UDim.new(1, 0)
-	end
-	TweenService:Create(eyes, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = UDim2.fromScale(0.42, 0.11) }):Play()
+	-- 1) จอมืดพร้อมเสียงขู่ ก่อนตัดเข้าหน้าเสือคำราม (ตัดตาเหลืองเรืองแสงออกตามผู้ใช้ 2026-12-11: เหลือตาเรืองเฉพาะตอนส่องช่องระแนง)
 	sfx(ID.snarl, SoundService, { volume = 1.4, speed = 0.8, low = 6 })
 
 	task.delay(0.52, function()
 		if catchGui ~= gui then
 			return
 		end
-		eyes:Destroy()
 		-- 2) หน้าเสือเต็มจอ คำราม: กล้องจริงไปจ่อหน้าตัวจริง (ไม่ใช้ ViewportFrame: mesh มีกระดูกเรนเดอร์เพี้ยน
 		--    ไกลเกิน แสงแบน) ตามกระดูก Head ที่กำลังเงยคำราม + ไฟส้มสลัวส่องจากใต้คาง
 		local g, _ = tiger()
@@ -1407,7 +1440,7 @@ end
 -- ---------------------------------------------------------------- 9b) เส้นทางตาย: ฉากจบที่ 5 "เสียงเรียกจากพงไพร" (ไม่มีเลือด/แผล/กัดบนจอ)
 --   1) sm_lethal_hit   : ตะปบครั้งเดียว จอสะบัด แล้วเงียบกริบทันที (ใช้ effect หูอื้อ EQ+Blur ตัดเสียงรอบข้าง)
 --   2) sm_lethal_drag  : กล้องต่ำติดพื้นถูกลากออกทุ่ง มองเห็นไฟร้านไกลออกไปเรื่อยๆ
---   3) sm_lethal_eyes  : หญ้าสูงบังเฟรม เห็นแค่ตาเรืองแสงก้มลงมาใกล้กล้อง
+--   3) sm_lethal_eyes  : หน้าเสือจั้มสแกผ่าน JumpscareController (ระบบเดียวกับผีอื่น)
 --   4) sm_lethal_black : ตัดดำสนิท คำรามต่ำครั้งเดียว แล้วเงียบกริบ (รอคัทซีนเช้าช่วงต่อ)
 local lethalDeafEQ: { EqualizerSoundEffect } = {}
 local lethalBlur: BlurEffect? = nil
@@ -1418,6 +1451,7 @@ local lethalHiddenGuis: { ScreenGui } = {}
 
 local LETHAL_KEEP_GUI: { [string]: boolean } = {
 	SamingCatch = true,
+	Jumpscare = true,
 	Cutscene = true,
 	DeathScreen = true,
 	BadEndingEpilogue = true,
@@ -1650,128 +1684,20 @@ local function lethalEyes()
 		return
 	end
 	catchMode = "lethal_eyes"
-	local my = lethalSeq
+	clearLethalAudio() -- ปลดหูอื้อ/เบลอทันที เพื่อให้เสียงจั้มสแกของ JumpscareController ดังเต็มที่
+	-- ปูจอดำไว้ใต้ Jumpscare (DisplayOrder 10 < Jumpscare 15): พอจั้มสแกจางออกจะเนียนเข้าจอดำทันทีไม่เห็นฉากแวบ
 	local black = gui:FindFirstChild("Black")
 	if black and black:IsA("Frame") then
-		TweenService:Create(black, TweenInfo.new(0.55), { BackgroundTransparency = 0.24 }):Play()
+		black.ZIndex = 20
+		black.BackgroundTransparency = 0
 	end
-	if lethalBlur then
-		TweenService:Create(lethalBlur, TweenInfo.new(0.5), { Size = 6 }):Play()
+	gui.DisplayOrder = 10
+	-- ใช้ระบบจั้มสแกเดียวกับผีตัวอื่นทั้งหมด (client/JumpscareController) โดยส่งร่างเสือสมิงจริงไปโคลนโชว์หน้า
+	local g, _ = tiger()
+	local localScare = (_G :: any).LocalJumpscare
+	if type(localScare) == "function" then
+		localScare("Big_Saming", g)
 	end
-
-	-- หญ้าสูงเรียวคมบังขอบเฟรมรอบด้าน (เงาใบหญ้าสีมืดสลัว พัดไหวช้าๆ)
-	local grass = Instance.new("Frame")
-	grass.Name = "TallGrass"
-	grass.Size = UDim2.fromScale(1, 1)
-	grass.BackgroundTransparency = 1
-	grass.ZIndex = 12
-	grass.Parent = gui
-	local BLADES = {
-		{ 0.02, 1.06, 0.022, 0.92, 9 },
-		{ 0.05, 1.06, 0.015, 0.78, 17 },
-		{ 0.08, 1.06, 0.018, 0.86, 12 },
-		{ 0.11, 1.06, 0.012, 0.68, 22 },
-		{ 0.15, 1.06, 0.016, 0.74, 8 },
-		{ 0.19, 1.06, 0.011, 0.56, -11 },
-		{ 0.24, 1.07, 0.013, 0.48, 14 },
-		{ 0.30, 1.08, 0.010, 0.36, -9 },
-		{ 0.37, 1.08, 0.009, 0.28, 12 },
-		{ 0.46, 1.09, 0.010, 0.24, -7 },
-		{ 0.55, 1.09, 0.009, 0.26, 9 },
-		{ 0.63, 1.08, 0.011, 0.34, -13 },
-		{ 0.70, 1.07, 0.013, 0.46, 11 },
-		{ 0.76, 1.06, 0.014, 0.58, -14 },
-		{ 0.81, 1.06, 0.016, 0.70, -9 },
-		{ 0.85, 1.06, 0.012, 0.64, -21 },
-		{ 0.89, 1.06, 0.018, 0.84, -12 },
-		{ 0.93, 1.06, 0.015, 0.78, -18 },
-		{ 0.97, 1.06, 0.022, 0.94, -8 },
-		-- ใบหญ้าเรียวห้อยลงจากขอบบนซ้าย-ขวา บีบสายตาไปที่คู่ตาในความมืด
-		{ 0.04, -0.06, 0.018, 0.52, 166 },
-		{ 0.10, -0.06, 0.013, 0.42, 155 },
-		{ 0.17, -0.06, 0.010, 0.32, 148 },
-		{ 0.83, -0.06, 0.010, 0.34, -150 },
-		{ 0.90, -0.06, 0.013, 0.44, -158 },
-		{ 0.96, -0.06, 0.018, 0.54, -166 },
-	}
-	for i, b in ipairs(BLADES) do
-		local blade = uiFrame(grass, "Blade" .. i, Color3.fromRGB(5, 8, 6), 1)
-		blade.AnchorPoint = Vector2.new(0.5, 1)
-		blade.Position = UDim2.fromScale(b[1], b[2])
-		blade.Size = UDim2.fromScale(b[3], b[4])
-		blade.Rotation = b[5]
-		blade.ZIndex = 12
-		Instance.new("UICorner", blade).CornerRadius = UDim.new(1, 0)
-		local gr = Instance.new("UIGradient")
-		gr.Rotation = 90
-		gr.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.85),
-			NumberSequenceKeypoint.new(0.22, 0.15),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		gr.Parent = blade
-		TweenService:Create(blade, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.04 }):Play()
-		TweenService:Create(
-			blade,
-			TweenInfo.new(2.2 + (i % 3) * 0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-			{ Rotation = b[5] + (if i % 2 == 0 then 2.5 else -2.5) }
-		):Play()
-	end
-
-	-- ตาเรืองแสงสีเหลืองอำพันพร้อมม่านตาแนวตั้งแบบเสือ ก้มลงมาใกล้กล้องช้าๆ ในความเงียบ (ล็อกสัดส่วนไม่ให้ยืดแบนบนจอมือถือ 21:9)
-	local eyes = Instance.new("Frame")
-	eyes.Name = "LethalEyes"
-	eyes.AnchorPoint = Vector2.new(0.5, 0.5)
-	eyes.Position = UDim2.fromScale(0.5, 0.25)
-	eyes.Size = UDim2.fromScale(0.14, 0.036)
-	eyes.BackgroundTransparency = 1
-	eyes.ZIndex = 14
-	eyes.Parent = gui
-	local eyeAspect = Instance.new("UIAspectRatioConstraint")
-	eyeAspect.AspectRatio = 3.6
-	eyeAspect.DominantAxis = Enum.DominantAxis.Height
-	eyeAspect.Parent = eyes
-	for i, x in ipairs({ 0, 1 }) do
-		local e = uiFrame(eyes, "Eye", Color3.fromRGB(235, 132, 24), 1)
-		e.AnchorPoint = Vector2.new(x, 0.5)
-		e.Position = UDim2.fromScale(x, 0.5)
-		e.Size = UDim2.fromScale(0.30, 1)
-		e.Rotation = if i == 1 then 10 else -10
-		e.ZIndex = 14
-		Instance.new("UICorner", e).CornerRadius = UDim.new(1, 0)
-		local iris = uiFrame(e, "Iris", Color3.fromRGB(255, 206, 98), 1)
-		iris.AnchorPoint = Vector2.new(0.5, 0.5)
-		iris.Position = UDim2.fromScale(0.5, 0.5)
-		iris.Size = UDim2.fromScale(0.68, 0.72)
-		iris.ZIndex = 15
-		Instance.new("UICorner", iris).CornerRadius = UDim.new(1, 0)
-		local pupil = uiFrame(iris, "Pupil", Color3.fromRGB(12, 8, 5), 1)
-		pupil.AnchorPoint = Vector2.new(0.5, 0.5)
-		pupil.Position = UDim2.fromScale(0.5, 0.5)
-		pupil.Size = UDim2.fromScale(0.14, 0.86)
-		pupil.ZIndex = 16
-		Instance.new("UICorner", pupil).CornerRadius = UDim.new(1, 0)
-		local glint = uiFrame(iris, "Glint", Color3.fromRGB(255, 248, 220), 1)
-		glint.AnchorPoint = Vector2.new(0.5, 0.5)
-		glint.Position = UDim2.fromScale(0.38, 0.36)
-		glint.Size = UDim2.fromScale(0.12, 0.22)
-		glint.ZIndex = 17
-		Instance.new("UICorner", glint).CornerRadius = UDim.new(1, 0)
-		TweenService:Create(e, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.62 }):Play()
-		TweenService:Create(iris, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.08 }):Play()
-		TweenService:Create(pupil, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.05 }):Play()
-		TweenService:Create(glint, TweenInfo.new(0.65, Enum.EasingStyle.Sine), { BackgroundTransparency = 0.2 }):Play()
-	end
-	-- ค่อยๆ ก้มต่ำลงและใหญ่ขึ้นชิดกล้อง
-	task.delay(0.15, function()
-		if lethalSeq == my and eyes.Parent then
-			TweenService:Create(
-				eyes,
-				TweenInfo.new(2.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-				{ Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.40, 0.11) }
-			):Play()
-		end
-	end)
 end
 
 local function lethalBlack()
@@ -1781,19 +1707,12 @@ local function lethalBlack()
 	end
 	catchMode = "lethal_black"
 	local my = lethalSeq
-	-- ตัดดำสนิททันที (ซ่อนตาและหญ้า)
+	-- ยกจอดำกลับมาทับเต็มจอ (DisplayOrder 58 ใต้ Cutscene 60) ต่อจากจังหวะที่ Jumpscare จางออก
+	gui.DisplayOrder = 58
 	local black = gui:FindFirstChild("Black")
 	if black and black:IsA("Frame") then
 		black.ZIndex = 20
 		TweenService:Create(black, TweenInfo.new(0.05), { BackgroundTransparency = 0 }):Play()
-	end
-	local grass = gui:FindFirstChild("TallGrass")
-	if grass then
-		grass:Destroy()
-	end
-	local eyes = gui:FindFirstChild("LethalEyes")
-	if eyes then
-		eyes:Destroy()
 	end
 	-- เว้นนิดเดียว -> คำรามต่ำครั้งเดียว (ไม่มีเสียงเคี้ยว/กระดูก) -> แล้วเงียบกริบ
 	task.delay(0.28, function()
@@ -2401,6 +2320,171 @@ local function headIn(at: Vector3)
 	flicker({ 0.08, 0.06, 0.1, 0.05, 0.12 })
 end
 
+-- ศาลพระภูมิช่วยไล่เสือสมิง: เสียงระฆัง + บทสวดแผ่วจากทิศศาล (-X) + แสงสีทองสาดลอดระแนง/ใต้แผง + ค่อยๆ เงียบจางลงไป + เสือสะดุ้งถอย
+local function shrineWard(shrinePos: Vector3?, tigerPos: Vector3?, my: number)
+	shrineOff()
+	local sPos = if typeof(shrinePos) == "Vector3" then shrinePos else Vector3.new(-39.7, 7.6, 12.4)
+	local tPos = if typeof(tigerPos) == "Vector3" then tigerPos else Vector3.new(0, 3.8, 8.6)
+	shrineUntil = os.clock() + 13.0
+
+	-- เสียงระฆังกังวานจากทิศศาลพระภูมิ (minD สูงให้คนในเพิงได้ยินชัดและรู้ทิศว่ามาจากฝั่งศาล) ค่อยๆ เงียบจางไม่ตัดฉับ
+	local bellPos = Vector3.new(math.max(sPos.X, -28), sPos.Y + 1.5, sPos.Z)
+	sfx(ID.shrineBell, bellPos, {
+		volume = 1.7,
+		speed = 0.92,
+		from = 0,
+		dur = 12.0,
+		fade = 4.5,
+		minD = 32,
+		maxD = 200,
+		low = 3,
+		reverb = 4.0,
+	})
+	-- เสียงสวดแผ่วก้องตามมาติดๆ ยาวกว่าเดิมแล้วค่อยๆ จางหายไปกับความเงียบ
+	task.delay(0.18, function()
+		if token == my then
+			sfx(ID.shrineChant, bellPos, {
+				volume = 0.6,
+				speed = 1.0,
+				from = 0,
+				dur = 12.5,
+				fadeIn = 0.6,
+				fade = 4.8,
+				loop = true,
+				minD = 28,
+				maxD = 160,
+				high = -4,
+				reverb = 4.5,
+			})
+		end
+	end)
+	-- เสือสะดุ้ง/ร้องหงิงเสียงแหลมขึ้นตอนโดนแสงศาล แล้วกระชากหัวถอยออกจากใต้แผง
+	task.delay(0.25, function()
+		if token == my then
+			sfx(ID.snarl, tPos, {
+				volume = 1.9,
+				speed = 1.38,
+				minD = 12,
+				maxD = 160,
+				low = -4,
+				high = 3,
+			})
+			ShopFX.Shake(tPos, 1.4, 0.45, 4, 32)
+		end
+	end)
+
+	-- ถ้าแสงใต้แผงยังเปิดอยู่ (จังหวะเสือมุดหัวพอดี) เปลี่ยนจากแสงจันทร์สีฟ้าเป็นสีทองอุ่นทันที
+	local under = Workspace:FindFirstChild("SamingUnderDoorLight")
+	if under then
+		local ul = under:FindFirstChildOfClass("SpotLight")
+		if ul then
+			TweenService:Create(ul, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Color = SHRINE_GOLD,
+				Brightness = if LightQuality.Shadows() then 9.5 else 1.4,
+			}):Play()
+		end
+	end
+
+	-- แสงสีทองจากศาลพระภูมิ: กราฟิกสูงใช้ SpotLight มีเงาจริงสาดลอดระแนง+ใต้แผง / กราฟิกต่ำใช้ WallSlits เส้นแสงทอง
+	local folder = Instance.new("Folder")
+	folder.Name = "SamingShrineWard"
+	folder.Parent = Workspace
+	shrineFolder = folder
+
+	local function makeSpot(from: Vector3, to: Vector3, range: number, angle: number, peak: number, flat: number)
+		local p = Instance.new("Part")
+		p.Name = "ShrineSpot"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Transparency = 1
+		p.Size = Vector3.new(0.2, 0.2, 0.2)
+		p.CFrame = CFrame.lookAt(from, to)
+		p.Parent = folder
+		local l = Instance.new("SpotLight")
+		l.Face = Enum.NormalId.Front
+		l.Color = SHRINE_GOLD
+		l.Shadows = true
+		l.Range = range
+		l.Angle = angle
+		l.Brightness = 0
+		l.Parent = p
+		return { light = l, peak = peak, flat = flat }
+	end
+
+	local spots = {
+		-- ส่องจากฝั่งศาล (-X) ทะลุผนังระแนงไม้เข้ามาในร้าน
+		makeSpot(Vector3.new(-30, 10.5, 14.5), Vector3.new(0, 4.0, 16.5), 62, 68, 11.5, 0.16),
+		-- ส่องเฉียงลอดใต้แผงหน้าร้าน (ตัดเงาเสือเป็นแสงสีทองตอนมันสะดุ้งถอย)
+		makeSpot(Vector3.new(-22, 4.8, 2.0), Vector3.new(2, 3.4, 9.2), 46, 56, 7.5, 0.12),
+	}
+
+	-- แสงเรืองที่ตัวศาลพระภูมิ (มองลอดร่องออกไปจะเห็นศาลเรืองสีทองอุ่น)
+	local shrineOrb = Instance.new("Part")
+	shrineOrb.Name = "ShrineGlow"
+	shrineOrb.Anchored = true
+	shrineOrb.CanCollide = false
+	shrineOrb.CanQuery = false
+	shrineOrb.CanTouch = false
+	shrineOrb.CastShadow = false
+	shrineOrb.Transparency = 1
+	shrineOrb.Size = Vector3.new(0.2, 0.2, 0.2)
+	shrineOrb.Position = sPos + Vector3.new(0, 2.2, 0)
+	shrineOrb.Parent = folder
+	local orbLight = Instance.new("PointLight")
+	orbLight.Color = SHRINE_GOLD
+	orbLight.Range = 36
+	orbLight.Shadows = false
+	orbLight.Brightness = 0
+	orbLight.Parent = shrineOrb
+
+	local slitSource = Vector3.new(sPos.X, 13.8, sPos.Z)
+	local t0 = os.clock()
+	local RISE = 0.28
+	local HOLD = 4.5
+	local FADE = 4.8
+	local TOTAL = RISE + HOLD + FADE
+
+	shrineConn = RunService.RenderStepped:Connect(function()
+		if token ~= my or shrineFolder ~= folder then
+			shrineOff()
+			return
+		end
+		local elapsed = os.clock() - t0
+		if elapsed >= TOTAL then
+			shrineOff()
+			return
+		end
+		local env: number
+		if elapsed < RISE then
+			local k = elapsed / RISE
+			env = 1 - (1 - k) ^ 3
+		elseif elapsed < RISE + HOLD then
+			local k = (elapsed - RISE) / HOLD
+			env = (1 - 0.12 * k) + math.sin(elapsed * 14) * 0.03
+		else
+			local k = (elapsed - RISE - HOLD) / FADE
+			env = 0.88 * (1 - k) ^ 2
+		end
+		env = math.clamp(env, 0, 1)
+		shrineLevel = env
+
+		local hasShadows = LightQuality.Shadows()
+		for _, sp in ipairs(spots) do
+			sp.light.Brightness = env * (if hasShadows then sp.peak else sp.flat)
+		end
+		orbLight.Brightness = env * 6.0
+
+		if hasShadows then
+			shrineLines:Clear()
+		else
+			shrineLines:Update(slitSource, env)
+		end
+	end)
+end
+
 -- ---------------------------------------------------------------- รับคำสั่งจาก Server
 fxRemote.OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d: any)
 	if type(kind) ~= "string" or kind:sub(1, 3) ~= "sm_" then
@@ -2479,6 +2563,8 @@ fxRemote.OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any, d:
 		pawIn(a, b, my)
 	elseif kind == "sm_headin" then
 		headIn(a)
+	elseif kind == "sm_shrine" then
+		shrineWard(a, b, my)
 	elseif kind == "sm_catch" then
 		catchStart(a)
 	elseif kind == "sm_drag" then
@@ -2542,6 +2628,7 @@ local function onBigEvent()
 		running = false
 		token += 1
 		moonOff()
+		shrineOff()
 		stopBeds()
 		-- รอดแล้ว: หมาเห่ากลับมาไกลๆ (สัญญาณว่ามันไปจริง)
 		if not endedAngry then
@@ -2743,9 +2830,8 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- แสงตาตัวเสือ (BillboardGui หันหากล้องเสมอ): เห็นเฉพาะตอนเสือหันหน้ามาทางเรา และไม่มีของบังระหว่างกล้องกับหัวมัน
-local eyeParams = RaycastParams.new()
-eyeParams.FilterType = Enum.RaycastFilterType.Exclude
+-- แสงตาตัวเสือ (BillboardGui): เปิดเฉพาะตอนมันมายืนส่องตรงช่องผนังไม้ระแนงข้างสะพานไฟ (mode == "eyes") เท่านั้น
+--   ช่วงอื่นทั้งหมด (เดิน วิ่ง บุกแผง ไล่จับ เดินกลับ) ปิดตาเรืองแสงทั้งหมด (ผู้ใช้ 2026-12-11)
 local eyeTick = 0
 RunService.RenderStepped:Connect(function(dt)
 	if not running then
@@ -2763,79 +2849,46 @@ RunService.RenderStepped:Connect(function(dt)
 	if not (bb and cam) then
 		return
 	end
-	local toCam = cam.CFrame.Position - head.Position
-	local facing = head.CFrame.LookVector:Dot(toCam.Unit) > 0.15
-	local clear = true
-	-- ฉากหน้าแนบระแนง / หน้าชิดแผง: ให้ผนังบังตาเองตามความลึกภาพ (เห็นเฉพาะลอดช่องไม้/ช่องใต้แผง) ไม่ตัดทิ้งทั้งดวงเพราะรังสีโดนไม้
 	local mode = g:GetAttribute("Mode")
-	if mode == "brother" then
+	if mode ~= "eyes" or catchMode == "face" then
+		realEyesOn = false
 		bb.Enabled = false
 		return
 	end
-	-- ช็อตหน้าเสือระยะประชิด: แสงตาเล็กลง/หรี่ลง ไม่งั้นเป็นแท่งไฟใหญ่ทับหน้า
-	local close = catchMode == "face"
 	local ts = tigerScale()
-	local wantSize = if close then UDim2.fromScale(0.4 * ts, 0.08 * ts) else UDim2.new(0.75 * ts, 7, 0.17 * ts, 2)
+	local wantSize = UDim2.new(0.75 * ts, 7, 0.17 * ts, 2)
 	if bb:IsA("BillboardGui") and bb.Size ~= wantSize then
 		bb.Size = wantSize
-		bb.Brightness = if close then 0.7 else 1.5
+		bb.Brightness = 1.5
 	end
-	if close then
-		bb.Enabled = true
-		return
-	end
-	if mode == "eyes" then
-		-- ฉากระแนง: ปกติใช้แสงตาลอดช่องไม้ (SamingSlatEye) ปิดแสงตาบนตัวเสือ
-		--   (ผู้ใช้ 2026-12-08: เปิดทั้งคู่ = เห็นตาหลายดวงลอดช่องไม้)
-		--   แต่ถ้ามองเห็นตาจริงตรงๆ (ผู้ใช้ 2026-12-08: เห็นหัวลอดช่องมุมผนังแต่ตาไม่มีแสง) ใช้แสงตาบนตัวแทน
-		--   ระแนง/สังกะสีบิดเป็น MeshPart ที่ collider ทึบเกินรูปจริง (Raycast โดนทั้งที่ตาเห็นช่อง) -> ไม่ใช้ Raycast
-		--   ใช้รูปแผ่นระแนงแทน: เส้นกล้อง->ตาผ่านแผ่นระแนง = ใช้ตาลอดช่องไม้ (แสงตาบนตัวจะโผล่เป็นเสี้ยวหลายช่อง)
-		--   ไม่ผ่านแผ่นระแนง (ช่องมุมผนัง/เหนือระแนง) = เปิดแสงตาบนตัว ถ้าสังกะสีบังจริงความลึกภาพก็ซ่อนให้เอง
-		--   มองเฉียงเกิน 35° (ผู้ใช้ 2026-12-08 ยืนมุมร้าน เห็นหัวลอดช่องใหญ่แต่ไม่มีแสงตา): ตาลอดช่องไม้ถูกความหนาไม้บัง
-		--   -> ใช้แสงตาบนตัวแทน (มุมเฉียงช่องไม้แคบจนไม่เห็นเป็นเสี้ยวหลายช่อง)
-		local see = false
-		local panel = slatPanel()
-		if facing and panel then
-			local camPos = cam.CFrame.Position
-			local n = panel.CFrame.LookVector
-			local thinX = panel.Size.X <= panel.Size.Y and panel.Size.X <= panel.Size.Z
-			if thinX then
-				n = panel.CFrame.RightVector
-			elseif panel.Size.Y <= panel.Size.Z then
-				n = panel.CFrame.UpVector
-			end
-			see = true
-			for _, d in ipairs(g:GetDescendants()) do
-				if d.Name == "Eye" and d:IsA("BasePart") then
-					local straight = math.abs((d.Position - camPos).Unit:Dot(n)) > math.cos(math.rad(35))
-					if d.Position.Y <= slatEyeMinY or (straight and crossesPanel(panel, camPos, d.Position, 0.35)) then
-						see = false
-						break
-					end
+	local toCam = cam.CFrame.Position - head.Position
+	local facing = head.CFrame.LookVector:Dot(toCam.Unit) > 0.15
+	-- ฉากระแนง: ปกติใช้แสงตาลอดช่องไม้ (SamingSlatEye) ปิดแสงตาบนตัวเสือ
+	--   แต่ถ้ามองเฉียงเกิน 35° (ตาลอดช่องไม้ถูกความหนาไม้บัง) -> ใช้แสงตาบนตัวแทน
+	local see = false
+	local panel = slatPanel()
+	if facing and panel then
+		local camPos = cam.CFrame.Position
+		local n = panel.CFrame.LookVector
+		local thinX = panel.Size.X <= panel.Size.Y and panel.Size.X <= panel.Size.Z
+		if thinX then
+			n = panel.CFrame.RightVector
+		elseif panel.Size.Y <= panel.Size.Z then
+			n = panel.CFrame.UpVector
+		end
+		see = true
+		for _, d in ipairs(g:GetDescendants()) do
+			if d.Name == "Eye" and d:IsA("BasePart") then
+				local straight = math.abs((d.Position - camPos).Unit:Dot(n)) > math.cos(math.rad(35))
+				if d.Position.Y <= slatEyeMinY or (straight and crossesPanel(panel, camPos, d.Position, 0.35)) then
+					see = false
+					break
 				end
 			end
 		end
-		realEyesOn = see
-		bb.Enabled = see
-		return
 	end
-	realEyesOn = false
-	if mode == "assault" then
-		-- ก้มหัวจ่อช่องใต้แผง หัวไม่ได้หันตรงมาที่กล้อง: เปิดแสงตาเสมอ แผงบังเองตามความลึกภาพ
-		bb.Enabled = true
-		return
-	end
-	if facing then
-		local filter = { g }
-		local ch = Players.LocalPlayer and Players.LocalPlayer.Character
-		if ch then
-			table.insert(filter, ch)
-		end
-		eyeParams.FilterDescendantsInstances = filter
-		local hit = Workspace:Raycast(head.Position, toCam, eyeParams)
-		clear = hit == nil
-	end
-	bb.Enabled = facing and clear
+	realEyesOn = see
+	bb.Enabled = see
 end)
 
 -- ---------------------------------------------------------------- ท่ากระดูกตัวจริง (ServerStorage.GhostTemplates.Saming, 2026-12-07)

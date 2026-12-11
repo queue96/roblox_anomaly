@@ -73,26 +73,26 @@ end
 -- server วางแกลลอนไว้ที่มือซ้ายของ human_base ตายตัว -> ผู้หญิง/เด็ก/คนแก่ หรือแขนที่ขยับตามท่า มือไม่ตรงหู (ผู้ใช้ 2026-11-06)
 -- เครื่องนี้ย้ายแกลลอนให้หูหิ้วอยู่ในกำมือซ้ายจริงทุกเฟรม แบบเดียวกับแกลลอนในมือผู้เล่น (HOLD.FuelCan)
 local CollectionService = game:GetService("CollectionService")
-type NpcCan = { parts: { BasePart }, rel: { CFrame }, handle: BasePart }
+type NpcCan = { parts: { BasePart }, rel: { CFrame }, seen: { [BasePart]: boolean }, origHandle: CFrame, handle: BasePart }
 local npcCans: { [Instance]: NpcCan } = {}
 local function npcCan(g: Instance): NpcCan?
 	local c = npcCans[g]
-	if c then
-		return c
+	if not c then
+		local handle = g:FindFirstChild("Handle")
+		if not (handle and handle:IsA("BasePart")) then
+			return nil
+		end
+		c = { parts = {}, rel = {}, seen = {}, origHandle = handle.CFrame, handle = handle }
+		npcCans[g] = c
 	end
-	local handle = g:FindFirstChild("Handle")
-	if not (handle and handle:IsA("BasePart")) then
-		return nil
-	end
-	local parts, rel = {}, {}
+	-- รองรับมือถือเน็ตช้า: ถ้าชิ้นส่วน (เช่น BodyHead/Hair ของ Anomaly_CarryHead) โหลดตามหลัง Handle ให้เก็บเพิ่มเทียบ origHandle
 	for _, d in ipairs(g:GetDescendants()) do
-		if d:IsA("BasePart") then
-			table.insert(parts, d)
-			table.insert(rel, handle.CFrame:ToObjectSpace(d.CFrame))
+		if d:IsA("BasePart") and not c.seen[d] then
+			c.seen[d] = true
+			table.insert(c.parts, d)
+			table.insert(c.rel, c.origHandle:ToObjectSpace(d.CFrame))
 		end
 	end
-	c = { parts = parts, rel = rel, handle = handle }
-	npcCans[g] = c
 	return c
 end
 CollectionService:GetInstanceRemovedSignal("NpcGallon"):Connect(function(g)

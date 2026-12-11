@@ -1,0 +1,103 @@
+--!strict
+-- SamingPoster.server.luau — แปะประกาศเสือสมิง (ประกาศอำเภอ) เอียงนิดๆ บนผนังสังกะสีด้านซ้ายของป้ายกฎการเฝ้าร้าน
+--   ตกแต่งอย่างเดียว ไม่มี ProximityPrompt (กด E อ่านไม่ได้ตามที่ผู้ใช้สั่ง 2026-12-11)
+--   สร้างตอนรันใน ShackStructure ไม่แก้ไฟล์ place
+local Workspace = game:GetService("Workspace")
+
+local POSTER_IMAGE = "rbxassetid://98637418041090" -- ประกาศอำเภอ (notice2: รูปเสือใหญ่ + ข้อความ 3 ข้อ อ่านจากผนังได้ชัด)
+local WIDTH, HEIGHT = 2.7, 3.6 -- สัดส่วน 3:4 เล็กกว่าป้ายกฎ (3.1 x 4.3) นิดหน่อย
+local POS_Y, POS_Z = 6.75, 14.25 -- ด้านซ้ายของ ShopRules (z=18, y=6.5) บนแผ่นสังกะสีสนิม
+local TILT_DEG = -6 -- แปะเอียงนิดๆ เหมือนรีบแปะไว้บนสังกะสี
+
+local env = Workspace:WaitForChild("MapEnvironment", 30)
+local shack = env and env:WaitForChild("ShackStructure", 30)
+if not shack then
+	return
+end
+
+-- ยิง ray หาผิวด้านในของแผ่นสังกะสี (ลอนสังกะสีนูนเว้าไม่เท่ากัน) เอาจุดที่ยื่นเข้ามาร้านมากสุดเพื่อไม่ให้กระดาษจมลอน
+local wallX = 16.12
+local imported = shack:FindFirstChild("ImportedShack")
+if imported then
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { imported }
+	local minX = math.huge
+	for _, dy in ipairs({ -1.3, 0, 1.3 }) do
+		for _, dz in ipairs({ -1.0, 0, 1.0 }) do
+			local hit = Workspace:Raycast(Vector3.new(13.5, POS_Y + dy, POS_Z + dz), Vector3.new(4.0, 0, 0), params)
+			if hit and hit.Position.X < minX then
+				minX = hit.Position.X
+			end
+		end
+	end
+	if minX < math.huge then
+		wallX = minX - 0.04
+	end
+end
+
+local old = shack:FindFirstChild("SamingNoticePoster")
+if old then
+	old:Destroy()
+end
+
+local model = Instance.new("Model")
+model.Name = "SamingNoticePoster"
+
+local at = Vector3.new(wallX, POS_Y, POS_Z)
+-- -Z ของ CFrame นี้ชี้เข้าร้าน (-X) = หน้า Front ของแผ่นกระดาษ
+local paperCF = CFrame.lookAt(at, at + Vector3.new(-1, 0, 0)) * CFrame.Angles(0, 0, math.rad(TILT_DEG))
+
+local paper = Instance.new("Part")
+paper.Name = "NoticePaper"
+paper.Size = Vector3.new(WIDTH, HEIGHT, 0.02)
+paper.CFrame = paperCF
+paper.Color = Color3.fromRGB(202, 186, 148)
+paper.Material = Enum.Material.SmoothPlastic
+paper.Anchored = true
+paper.CanCollide = false
+paper.CanQuery = false
+paper.CanTouch = false
+paper.CastShadow = false
+paper.Parent = model
+
+local gui = Instance.new("SurfaceGui")
+gui.Name = "NoticeGui"
+gui.Face = Enum.NormalId.Front
+gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+gui.PixelsPerStud = 120
+gui.LightInfluence = 1 -- มืดตามไฟร้านและสว่างเมื่อส่องไฟฉายเหมือนป้ายกฎข้างๆ
+gui.Brightness = 1
+gui.AutoLocalize = false
+gui.Parent = paper
+
+local img = Instance.new("ImageLabel")
+img.Name = "Poster"
+img.Size = UDim2.fromScale(1, 1)
+img.BackgroundTransparency = 1
+img.ScaleType = Enum.ScaleType.Stretch
+img.Image = POSTER_IMAGE
+img.ImageColor3 = Color3.fromRGB(224, 212, 184)
+img.Parent = gui
+
+-- เทปกาวเก่าแปะเฉียง 2 มุมบน (ให้ดูแปะติดผนังสังกะสีจริง)
+for _, spec in ipairs({
+	{ x = -WIDTH * 0.42, y = HEIGHT * 0.45, rot = 36 },
+	{ x = WIDTH * 0.42, y = HEIGHT * 0.46, rot = -32 },
+}) do
+	local tape = Instance.new("Part")
+	tape.Name = "MaskingTape"
+	tape.Size = Vector3.new(0.62, 0.16, 0.015)
+	tape.CFrame = paperCF * CFrame.new(spec.x, spec.y, -0.016) * CFrame.Angles(0, 0, math.rad(spec.rot))
+	tape.Color = Color3.fromRGB(178, 164, 126)
+	tape.Material = Enum.Material.Fabric
+	tape.Transparency = 0.15
+	tape.Anchored = true
+	tape.CanCollide = false
+	tape.CanQuery = false
+	tape.CanTouch = false
+	tape.CastShadow = false
+	tape.Parent = model
+end
+
+model.Parent = shack

@@ -256,6 +256,49 @@ local function slab(parent: Instance, cf: CFrame, size: Vector3, color: Color3)
 	p.Parent = parent
 end
 
+local function eyeBall(parent: Instance, name: string, cf: CFrame, size: number, color: Color3)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.one * size
+	p.CFrame = cf
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = 0
+	p.Anchored = true
+	p.Parent = parent
+end
+
+-- วางแขนลงข้างลำตัว (เหมือน ArmsDown ใน client/GhostAnimRunner) ใช้ได้แม้ไม่มี HumanAnims ใน Studio
+local function armsDown(m: Model, amount: number)
+	for _, side in ipairs({ "L", "R" }) do
+		local up, fore = bone(m, "upper_arm." .. side), bone(m, "forearm." .. side)
+		if up and fore then
+			local dir = fore.WorldPosition - up.WorldPosition
+			if dir.Magnitude > 1e-4 then
+				dir = dir.Unit
+				local axis = dir:Cross(Vector3.new(0, -1, 0))
+				if axis.Magnitude > 1e-4 then
+					local ang = math.acos(math.clamp(-dir.Y, -1, 1)) * math.clamp(amount, 0, 1)
+					local w = up.WorldCFrame
+					up.WorldCFrame = CFrame.new(w.Position) * CFrame.fromAxisAngle(axis.Unit, ang) * w.Rotation
+				end
+			end
+		end
+	end
+end
+
+-- หมุนกระดูกในกรอบทิศโมเดล (สูตรเดียวกับ client/KongkoiAnim: Transform = R^-1 * Q * R)
+local function poseBone(m: Model, pivRot: CFrame, name: string, dx: number, dy: number, dz: number)
+	local b = bone(m, name)
+	if not b then
+		return
+	end
+	local rest = pivRot:ToObjectSpace(b.WorldCFrame).Rotation
+	local q = CFrame.fromEulerAnglesYXZ(math.rad(dx), math.rad(dy), math.rad(dz))
+	b.CFrame = b.CFrame * (rest:Inverse() * q * rest)
+end
+
 -- ---------------------------------------------------------------- ฉากแต่ละหน้า: คืน (โมเดล, ทิศฉาก, มุมกล้อง, focusY?, fit?)
 local SCENES: { [string]: () -> ...any } = {
 	Anomaly_Headless = function()
@@ -440,6 +483,210 @@ local SCENES: { [string]: () -> ...any } = {
 		end
 		return m, m:GetPivot(), 35, 0.36, 0.72
 	end,
+	Anomaly_Shadow = function()
+		local m = human({ char = "human_base", outfit = "wan_flannel", hair = "side_part", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(m, 0.88)
+		end
+		local shadowColor = Color3.fromRGB(8, 8, 10)
+		for _, c in ipairs(m:GetChildren()) do
+			if c:IsA("MeshPart") and c.Name ~= "RootPart" then
+				for _, sub in ipairs(c:GetChildren()) do
+					if sub:IsA("SurfaceAppearance") then
+						sub:Destroy()
+					end
+				end
+				c.TextureID = ""
+				c.Color = shadowColor
+				c.Material = Enum.Material.SmoothPlastic
+				c.Transparency = 0
+			end
+		end
+		local hb = bone(m, "head")
+		if hb then
+			local bh = m:FindFirstChild("BodyHead") :: BasePart?
+			local eyeY, eyeZ, eyeHalfX = 0.41, -0.39, 0.125
+			if bh then
+				local bhCenter = hb.WorldCFrame:PointToObjectSpace(bh.Position)
+				local bhSize = bh.Size
+				eyeY = bhCenter.Y + bhSize.Y * 0.10
+				eyeZ = bhCenter.Z - bhSize.Z * 0.42
+				eyeHalfX = math.clamp(bhSize.X * 0.20, 0.10, 0.16)
+			end
+			local eyeColor = Color3.fromRGB(220, 238, 255)
+			local hcf = hb.WorldCFrame
+			eyeBall(m, "ShadowEyeL", hcf * CFrame.new(-eyeHalfX, eyeY, eyeZ), 0.11, eyeColor)
+			eyeBall(m, "ShadowEyeR", hcf * CFrame.new(eyeHalfX, eyeY, eyeZ), 0.11, eyeColor)
+		end
+		return m, m:GetPivot(), 18, 0.54, 0.88
+	end,
+	Anomaly_Relatives = function()
+		local g = Instance.new("Model")
+		local rot = GHOSTS.ghost_funeral_woman:GetPivot().Rotation
+		local specs = {
+			{ tpl = "ghost_funeral_woman", off = Vector3.new(0, 0, 0) },
+			{ tpl = "ghost_funeral_man", off = Vector3.new(-2.25, 0, 0.75) },
+			{ tpl = "ghost_funeral_elder_man", off = Vector3.new(2.25, 0, 0.75) },
+		}
+		for _, s in ipairs(specs) do
+			local m = GHOSTS[s.tpl]:Clone()
+			m:PivotTo(rot * CFrame.new(s.off))
+			armsDown(m, 0.88)
+			for _, ch in ipairs(m:GetChildren()) do
+				if ch:IsA("MeshPart") and ch.Name ~= "RootPart" then
+					ch.Transparency = 0
+					if ch.Name == "BodyHead" or ch.Name == "Body" or string.sub(ch.Name, 1, 5) == "Skin_" then
+						local sa = ch:FindFirstChildOfClass("SurfaceAppearance")
+						if sa then
+							pcall(function()
+								(sa :: any).Color = Color3.fromRGB(168, 188, 178)
+							end)
+						else
+							ch.Color = Color3.fromRGB(168, 188, 178)
+						end
+					elseif string.sub(ch.Name, 1, 7) == "Outfit_" or string.sub(ch.Name, 1, 6) == "Cloth_" then
+						for _, sub in ipairs(ch:GetChildren()) do
+							if sub:IsA("SurfaceAppearance") then
+								sub:Destroy()
+							end
+						end
+						ch.TextureID = ""
+						ch.Color = Color3.fromRGB(230, 228, 220)
+						ch.Material = Enum.Material.SmoothPlastic
+					elseif ch.Name == "BodyUpper" or ch.Name == "BodyLower" or ch.Name == "LowerWide" or ch.Name == "LowerSkirt" then
+						local sa = ch:FindFirstChildOfClass("SurfaceAppearance")
+						if sa then
+							pcall(function()
+								(sa :: any).Color = Color3.fromRGB(238, 240, 236)
+							end)
+						else
+							ch.Color = Color3.fromRGB(230, 228, 220)
+						end
+					end
+				end
+			end
+			m.Parent = g
+		end
+		return g, rot, 8, 0.52, 1.06
+	end,
+	Big_Saming = function()
+		local m = GHOSTS.Saming:Clone()
+		local root = m:FindFirstChild("RootPart") :: BasePart?
+		local ref = if root then root.CFrame else m:GetPivot()
+		-- ตาเสือเรืองแสงสีอำพัน (ตำแหน่งเดียวกับ SamingEvent.EYES_REAL ที่ขนาด 1, ขยับชิดเบ้าตาเล็กน้อย)
+		local eyeColor = Color3.fromRGB(255, 196, 56)
+		for idx, rel in ipairs({ Vector3.new(0.67, 2.74, -2.33), Vector3.new(0.17, 2.80, -2.49) }) do
+			eyeBall(m, "SamingEye" .. idx, ref * CFrame.new(rel), 0.085, eyeColor)
+		end
+		-- หันเฉียงให้เห็นหน้าเสือ (หัวหัน +X เล็กน้อย) พร้อมลำตัวชัดๆ
+		return m, ref, -36
+	end,
+	Scenery_Kongkoi = function()
+		local m = GHOSTS.ghost_kongkoi:Clone()
+		local cf, sz = m:GetBoundingBox()
+		local yaw = math.rad((m:GetAttribute("FaceYaw") :: number?) or 0)
+		local feetPivot = CFrame.new(cf.Position - Vector3.new(0, sz.Y / 2, 0)) * CFrame.Angles(0, yaw, 0)
+		local k = sz.Y / 4.6
+		local hb = bone(m, "head")
+		-- จำตำแหน่งตาเทียบกระดูกหัวก่อนดัดท่า เพื่อให้ตาเรืองเกาะอยู่เบ้าตาพอดีหลังเอียงหัว
+		local eyeRels: { Vector3 } = {}
+		local eyePosRaw = { { -0.116, 4.182, 0.475 }, { 0.141, 4.182, 0.474 } }
+		for _, e in ipairs(eyePosRaw) do
+			local wp = (feetPivot * CFrame.new(e[1] * k, e[2] * k, -e[3] * k)).Position
+			if hb then
+				table.insert(eyeRels, hb.WorldCFrame:PointToObjectSpace(wp))
+			end
+		end
+		-- ท่ายืนขาเดียวหลังค่อมเล็กน้อย + เอียงหัวจ้อง (สไตล์ client/KongkoiAnim)
+		local pr = feetPivot.Rotation
+		poseBone(m, pr, "thigh", 12, 0, 0)
+		poseBone(m, pr, "shin", -20, 0, 0)
+		poseBone(m, pr, "foot", 8, 0, 0)
+		poseBone(m, pr, "spine", -12, 0, 0)
+		poseBone(m, pr, "chest", -8, 0, 0)
+		poseBone(m, pr, "neck", 10, 0, 0)
+		poseBone(m, pr, "head", 6, 0, 14)
+		poseBone(m, pr, "upper_arm.L", 14, 0, -18)
+		poseBone(m, pr, "upper_arm.R", 14, 0, 18)
+		poseBone(m, pr, "forearm.L", 22, 0, 0)
+		poseBone(m, pr, "forearm.R", 22, 0, 0)
+		local eyeColor = Color3.fromRGB(205, 200, 110)
+		if hb and #eyeRels == 2 then
+			for idx, rel in ipairs(eyeRels) do
+				eyeBall(m, "KongkoiEye" .. idx, hb.WorldCFrame * CFrame.new(rel), 0.08 * k, eyeColor)
+			end
+		else
+			for idx, e in ipairs(eyePosRaw) do
+				eyeBall(m, "KongkoiEye" .. idx, feetPivot * CFrame.new(e[1] * k, e[2] * k, -e[3] * k), 0.08 * k, eyeColor)
+			end
+		end
+		return m, feetPivot, 18
+	end,
+	Anomaly_Faceless = function()
+		local m = human({ char = "human_base", outfit = "wan_flannel", hair = "side_part", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(m, 0.88)
+		end
+		local blankSkin = Color3.fromRGB(196, 186, 172)
+		for _, c in ipairs(m:GetChildren()) do
+			if c:IsA("MeshPart") then
+				if c.Name == "BodyHead" or c.Name == "Body" or string.sub(c.Name, 1, 5) == "Skin_" then
+					for _, sub in ipairs(c:GetChildren()) do
+						if sub:IsA("SurfaceAppearance") then
+							sub:Destroy()
+						end
+					end
+					c.TextureID = ""
+					c.Color = blankSkin
+					c.Material = Enum.Material.SmoothPlastic
+					c.Transparency = 0
+				elseif string.sub(c.Name, 1, 8) == "Glasses_" then
+					c:Destroy()
+				end
+			end
+		end
+		return m, m:GetPivot(), 18, 0.78, 0.44
+	end,
+	Anomaly_CarryHead = function()
+		local m = human({ char = "human_base", outfit = "mohom", hair = "side_part", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(m, 0.88)
+		end
+		local origHead = m:FindFirstChild("BodyHead") :: MeshPart?
+		local handL = bone(m, "hand.L")
+		if origHead and handL then
+			local rot = m:GetPivot().Rotation
+			local refCF = CFrame.new(origHead.Position) * rot
+			local headPos = handL.WorldPosition + Vector3.new(0, -origHead.Size.Y * 0.42, 0)
+			local targetCF = CFrame.new(headPos) * rot * CFrame.Angles(math.rad(-8), math.rad(16), 0)
+			local carried = Instance.new("Model")
+			carried.Name = "CarriedHead"
+			for _, c in ipairs(m:GetChildren()) do
+				if c:IsA("MeshPart") and (c == origHead or string.sub(c.Name, 1, 5) == "Hair_") and c.Transparency < 1 then
+					local cl = c:Clone()
+					cl.CFrame = targetCF * refCF:ToObjectSpace(c.CFrame)
+					if c == origHead then
+						local sa = cl:FindFirstChildOfClass("SurfaceAppearance")
+						if sa then
+							pcall(function()
+								(sa :: any).Color = Color3.fromRGB(168, 188, 178)
+							end)
+						else
+							cl.Color = Color3.fromRGB(168, 188, 178)
+						end
+					end
+					cl.Parent = carried
+				end
+			end
+			carried.Parent = m
+		end
+		for _, c in ipairs(m:GetChildren()) do
+			if c:IsA("MeshPart") and (c.Name == "BodyHead" or string.sub(c.Name, 1, 5) == "Hair_" or string.sub(c.Name, 1, 4) == "Hat_" or string.sub(c.Name, 1, 8) == "Glasses_") then
+				c:Destroy()
+			end
+		end
+		return m, m:GetPivot(), 22, 0.58, 1.12
+	end,
 }
 
 local function finish(model: Model, facing: CFrame, yaw: number, focusY: number?, fit: number?)
@@ -482,10 +729,17 @@ local function finish(model: Model, facing: CFrame, yaw: number, focusY: number?
 end
 
 -- ใช้งาน: require(game.ServerStorage.BuildBookPortraits:Clone())()  (Clone กัน require แคชผลรอบก่อน)
-return function(): string
-	local order = (require(RS.Shared.LanguageModule:Clone()) :: any).BookOrder
-	local out = Instance.new("Folder")
-	out.Name = "BookPortraits"
+--   ส่ง onlyKeys (เช่น { "Big_Saming", "Scenery_Kongkoi" }) เพื่อสร้าง/อัปเดตเฉพาะบางตัวโดยไม่ทับรูปเดิม
+return function(onlyKeys: { string }?): string
+	local order = onlyKeys or (require(RS.Shared.LanguageModule:Clone()) :: any).BookOrder
+	local existing = SS:FindFirstChild("BookPortraits")
+	local out: Folder
+	if onlyKeys and existing and existing:IsA("Folder") then
+		out = existing
+	else
+		out = Instance.new("Folder")
+		out.Name = "BookPortraits"
+	end
 	local report = {}
 	for _, key in ipairs(order) do
 		local scene = SCENES[key]
@@ -497,16 +751,21 @@ return function(): string
 		if ok and m then
 			m.Name = key
 			local ok2, err = pcall(finish, m, facing, yaw, focusY, fit)
+			local prev = out:FindFirstChild(key)
+			if prev then
+				prev:Destroy()
+			end
 			m.Parent = out
 			table.insert(report, key .. (if ok2 then ": ok" else ": finish " .. tostring(err)))
 		else
 			table.insert(report, key .. ": " .. tostring(m))
 		end
 	end
-	local old = SS:FindFirstChild("BookPortraits")
-	if old then
-		old:Destroy()
+	if out.Parent ~= SS then
+		if existing then
+			existing:Destroy()
+		end
+		out.Parent = SS
 	end
-	out.Parent = SS
 	return table.concat(report, "\n")
 end

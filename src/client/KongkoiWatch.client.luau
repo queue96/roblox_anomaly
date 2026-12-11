@@ -16,10 +16,11 @@ local SEE_DIST = 140 -- ไกลกว่านี้หมอกกลืน
 local CHECK_EVERY = 0.1
 local SEND_EVERY = 0.4
 local FLASH_CENTER = 0.36 -- รัศมีลำแสงไฟฉายกลางจอ
--- ต้องส่องสักพักมันถึงเริ่มถอย (0.6 -> 2.5 ผู้ใช้ 2026-12-10)
+-- ต้องส่องสักพักมันถึงเริ่มถอย (ปรับเป็น 1.9 วิ ให้ไฟฉายกบไล่จากหน้าร้านได้โดยแบตไม่หมดกลางคัน)
 --   หลุดเป้าแวบเดียวไม่เริ่มนับใหม่: ค่าที่สะสมค่อยๆ ลด (FLASH_DECAY เท่าของเวลา) · ระหว่างหลุดไม่ส่ง = ไม่ถอย
 --   ส่องเกินแล้วเก็บแต้มไว้ได้อีกแค่ FLASH_KEEP: เลิกส่องแล้วกลับมาใหม่ต้องส่องสะสมใหม่
-local FLASH_TIME = 2.5
+local FLASH_TIME = 1.9
+local FLASH_BURN_CUE = 0.45 -- ส่องโดนถึงเท่านี้: ส่งสัญญาณ "burn" ให้ server ร้องชะงักว่าแสงได้ผล
 local FLASH_DECAY = 1.2
 local FLASH_KEEP = 0.4
 local LIT_SEND = 0.25
@@ -110,7 +111,7 @@ local function check(cam: Camera, m: Model, range: number?): (boolean, boolean)
 end
 
 -- รายงานแยกตัว (server/Kongkoi มาเป็นฝูง 1-3 ตัวคนละทิศ: มองตัวไหนอยู่ ตัวนั้นถึงหยุด)
-type State = { seeing: boolean, lastSend: number, litFor: number, lastLit: number }
+type State = { seeing: boolean, lastSend: number, litFor: number, lastLit: number, burned: boolean }
 local states: { [Model]: State } = {}
 while true do
 	local dt = task.wait(CHECK_EVERY)
@@ -123,7 +124,7 @@ while true do
 			alive[m] = true
 			local st = states[m]
 			if not st then
-				st = { seeing = false, lastSend = 0, litFor = 0, lastLit = 0 }
+				st = { seeing = false, lastSend = 0, litFor = 0, lastLit = 0, burned = false }
 				states[m] = st
 			end
 			local seeing, lit = false, false
@@ -137,6 +138,12 @@ while true do
 			local charge = math.floor(math.clamp(st.litFor / FLASH_TIME, 0, 1) * 20 + 0.5) / 20
 			if m:GetAttribute("LitCharge") ~= charge then
 				m:SetAttribute("LitCharge", charge)
+			end
+			if lit and not st.burned and st.litFor >= FLASH_BURN_CUE then
+				st.burned = true
+				litRemote:FireServer(m, "burn")
+			elseif st.litFor < 0.15 then
+				st.burned = false
 			end
 			if lit and st.litFor >= FLASH_TIME and os.clock() - st.lastLit >= LIT_SEND then
 				st.lastLit = os.clock()

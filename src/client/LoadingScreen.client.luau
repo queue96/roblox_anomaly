@@ -19,7 +19,11 @@ pcall(function()
 end)
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+-- บังคับมือถือเป็นแนวนอนเสมอ (พลิกซ้าย-ขวาได้ 180° ทั้งใน Lobby และ Pump Lot)
+pcall(function()
+	playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+end)
 
 -- ภาพประกอบฉากหลังปั๊มหลอด & วัดท้ายทุ่งยามเที่ยงคืน (อัปโหลดไว้บน Roblox Asset Server)
 local KEY_ART_ID = "rbxassetid://98063047584423"

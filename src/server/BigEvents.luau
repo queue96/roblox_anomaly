@@ -30,7 +30,8 @@ BigEvents.Config = {
 	StillSpeed = 1.5, -- เร็วกว่านี้ (studs/วินาที) = ขยับ
 }
 -- ตัด Funeral (ขบวนแห่ศพ) ออกจากการสุ่มแล้ว (2026-11-16) · ตัด Pop (ปอบเคาะแผง) ออก (ผู้ใช้ 2026-11-21) เรียกได้จากแผง admin
-BigEvents.Kinds = { "Krasue", "Pret" }
+-- ผีใหญ่ 3 ตัวสุ่มเกิดเท่ากัน (อย่างละ 1/3) และไม่ซ้ำตัวเดิมในคืนเดียว (CoreLoop.Big.roll)
+BigEvents.Kinds = { "Krasue", "Pret", "Saming" }
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 if not remotes:FindFirstChild("BigFX") then -- เอฟเฟกต์เปรตบนเครื่องผู้เล่น (client/PretFX)
@@ -216,7 +217,7 @@ local function plans(): { [string]: Plan }
 			rules = SHUT_DARK,
 			giant = true,
 		},
-		-- เสือสมิง (ต้นแบบ ผู้ใช้ 2026-12-07): ไม่อยู่ใน Kinds = ไม่สุ่มในเกมจริง เรียกได้จากแผง admin เท่านั้น
+		-- เสือสมิง (อัปเดตเงาร้ายในพงไพร): อยู่ใน Kinds สุ่มเกิดเท่ากับกระสือ/เปรต (ไม่ซ้ำคืนเดียว)
 		Saming = {
 			ghosts = {},
 			rules = SHUT_DARK,
@@ -775,6 +776,7 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 	local cfg = BigEvents.Config
 	local group = Instance.new("Model")
 	group.Name = "BigEvent_" .. kind
+	group.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- กันมือถือ stream ผีใหญ่หายตอนอยู่ไกล/โดนลากออกทุ่ง
 	group:SetAttribute("FocusBone", plan.focus or "head")
 	if plan.saming then
 		group.Parent = Workspace:FindFirstChild("AnomalyProps") or Workspace

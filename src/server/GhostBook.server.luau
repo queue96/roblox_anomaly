@@ -7,6 +7,7 @@
 --          เรียกของที่คนอื่นเห็นได้ = ขึ้นข้อความบอกทั้งห้อง (ไม่บอกว่าผีตัวไหน ยังต้องสังเกตเอง)
 -- client/GhostBook เรียก Remotes.GhostBook:InvokeServer(kind, arg) -> (ok, reasonKey?, seconds?)
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -66,9 +67,19 @@ fn.OnServerInvoke = function(player: Player, kind: any, arg: any): (boolean, str
 	local devDecision = ServerStorage:FindFirstChild("DevDecision") :: BindableEvent?
 	local CoreLoop = require(script.Parent:WaitForChild("CoreLoop")) :: any
 	if kind == "scenery" then
-		-- ผีฉากเกิดบนเครื่องคนเรียกคนเดียว: server แค่นับคูลดาวน์ให้ (client ตั้ง SceneryTest เอง)
-		if not (listHas(IDS.BOOK_SCENERY, arg) or arg == "ScarecrowClose") or not shopRunning() then
-			return false, "GBook_NotNow", nil
+		if arg == "Kongkoi" then
+			-- กองกอยอยู่ฝั่ง Server (เห็นกันทุกคน): เรียกผ่าน KongkoiCmd "book" (รอดแล้วไม่ปลดล็อกสมุด)
+			local kongkoiCmd = ServerStorage:FindFirstChild("KongkoiCmd") :: BindableEvent?
+			if not listHas(IDS.BOOK_SCENERY, arg) or not shopRunning() or not kongkoiCmd or CoreLoop.Big.running or remotes:GetAttribute("BigEvent") ~= nil or remotes:GetAttribute("BigOmen") ~= nil or #CollectionService:GetTagged("Kongkoi") > 0 then
+				return false, "GBook_NotNow", nil
+			end
+			kongkoiCmd:Fire("book")
+			announce(player)
+		else
+			-- ผีฉากอื่นเกิดบนเครื่องคนเรียกคนเดียว: server แค่นับคูลดาวน์ให้ (client ตั้ง SceneryTest เอง)
+			if not (listHas(IDS.BOOK_SCENERY, arg) or arg == "ScarecrowClose") or not shopRunning() then
+				return false, "GBook_NotNow", nil
+			end
 		end
 	elseif kind == "customer" then
 		local AnomalyManager = require(script.Parent:WaitForChild("AnomalyManager")) :: any

@@ -733,6 +733,7 @@ Saming.EyeShine = eyeShine
 local function eyeGlow(head: BasePart, anchor: BasePart, width: number)
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "EyeGlow"
+	bb.Enabled = false -- ปิดไว้ตลอด เปิดเฉพาะตอนยืนส่องช่องผนังไม้ระแนง (client/SamingFX mode == "eyes")
 	bb.Size = UDim2.new(width, 7, 0.17, 2)
 	bb.Adornee = anchor
 	bb.LightInfluence = 0
@@ -782,11 +783,11 @@ local function buildTiger(): Model
 	end
 	local tail = part(m, "Tail", Vector3.new(0.35, 0.35, 4.2), CFrame.new(0, 1.9, 4.9) * CFrame.Angles(math.rad(28), 0, 0), fur)
 	tail.CastShadow = true
-	-- ตาเหลืองวาว: Neon จางๆ เห็นในความมืด / ลอดร่องผนัง (ไม่ใส่ไฟ ไม่ส่องอะไร)
+	-- จุดตำแหน่งตาบนร่างชั่วคราว (ไม่เรืองแสง: ตาเรืองแสงเปิดเฉพาะตอนยืนส่องช่องระแนงใน client/SamingFX)
 	for _, x in ipairs({ -0.42, 0.42 }) do
-		local e = part(m, "Eye", Vector3.new(0.26, 0.16, 0.06), CFrame.new(x, 2.75, -4.66), Color3.fromRGB(255, 196, 70), Enum.Material.Neon)
+		local e = part(m, "Eye", Vector3.new(0.26, 0.16, 0.06), CFrame.new(x, 2.75, -4.66), fur, Enum.Material.SmoothPlastic)
 		e.CastShadow = false
-		e.Transparency = 0.15
+		e.Transparency = 1
 	end
 	-- แสงตาเหลืองที่เห็นได้จากไกล (ในนา ~40 studs ชิ้น Neon เล็กจนแทบไม่เห็น): ขนาดเป็น studs + ขั้นต่ำเป็นพิกเซล
 	--   client/SamingFX ซ่อนตอนมันหันหลังให้กล้อง (BillboardGui หันหากล้องเสมอ)
@@ -1716,15 +1717,40 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 			return false
 		end
 		fx:FireAllClients("sm_headin", Vector3.new(pos.X, eyeTarget, doorPos.Z + 0.9))
-		if not untilA(5.6) then
+		if not untilA(5.25) then
 			return false
 		end
-		move(outPos, crouch, 0.25)
+		-- ศาลพระภูมิคุ้มครอง: เสียงระฆัง + บทสวดแผ่ว + แสงสีทองสาดลอดระแนง/ใต้แผงไล่เสือสมิงถอย
+		local shrinePos = Vector3.new(-39.7, 7.6, 12.4)
+		do
+			local shrine = Workspace:FindFirstChild("SpiritHouse")
+			if shrine then
+				if shrine:IsA("Model") then
+					shrinePos = shrine:GetPivot().Position
+				else
+					local sum, n = Vector3.zero, 0
+					for _, d in ipairs(shrine:GetDescendants()) do
+						if d:IsA("BasePart") then
+							sum += d.Position
+							n += 1
+						end
+					end
+					if n > 0 then
+						shrinePos = sum / n
+					end
+				end
+			end
+		end
+		fx:FireAllClients("sm_shrine", shrinePos, Vector3.new(pos.X, eyeTarget, doorPos.Z + 0.4))
+		if not untilA(5.55) then
+			return false
+		end
+		move(outPos, crouch, 0.22)
 		-- แผงกระแทกปิดใส่หัวมัน: ขอบล่างแผงยุบ + รูเล็บทะลุแผง ค้างทั้งคืน (ขยับไปกับแผง)
 		if door then
 			batterShutter(door, pos.X)
 		end
-		if not untilA(7.0) then
+		if not untilA(6.85) then
 			return false
 		end
 		rear = 0
@@ -1746,7 +1772,7 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 	--   ไม่มีแบบตื่นขึ้นมาอีกแล้ว: ปิดแผง/ดับไฟไม่ทัน = เสือเข้าร้าน ตายทั้งห้อง ได้ฉากจบที่ 5 พร้อมกัน
 	--   1) ตะปบครั้งเดียว จอสะบัด แล้วเงียบกริบทันที (effect หูอื้อใน client/SamingFX)
 	--   2) ลากออกไปในทุ่ง กล้องต่ำติดพื้น เห็นไฟร้านไกลออกไปเรื่อยๆ
-	--   3) หญ้าสูงบังเฟรม เห็นแค่ตาเรืองแสงก้มลงมาใกล้กล้อง
+	--   3) หน้าเสือจั้มสแก (JumpscareController แบบเดียวกับผีอื่น)
 	--   4) ตัดดำ คำรามต่ำครั้งเดียว แล้วเงียบ -> ส่งต่อคัทซีนเช้า + การ์ดฉากจบที่ 5 (ไม่มีเลือด/แผล/กัดบนจอ)
 	local function catchAndDrag()
 		local victims: { any } = {}
@@ -1884,9 +1910,9 @@ function Saming.Run(kind: string, plan: any, ctx: any, group: Model, h: any): { 
 			put()
 		end
 
-		-- 3) หญ้าสูงบังเฟรม เห็นแค่ตาเรืองแสงก้มลงมาใกล้กล้อง
+		-- 3) หน้าเสือจั้มสแก (JumpscareController: ~1.73 วิ รวมจางออก)
 		fx:FireAllClients("sm_lethal_eyes", Vector3.new(fieldTarget.X, h.groundAt(fieldTarget.X, fieldTarget.Y), fieldTarget.Y))
-		task.wait(2.6)
+		task.wait(1.85)
 
 		-- 4) ตัดดำ คำรามต่ำครั้งเดียว แล้วเงียบ (ไม่มีฟื้น ส่งต่อไปคัทซีนเช้า + ฉากจบที่ 5)
 		fx:FireAllClients("sm_lethal_black")
