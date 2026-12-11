@@ -86,11 +86,11 @@ local CONFIG = {
 	},
 	-- ข้อความใบ้ล่างจอ (LanguageModule Kongkoi_Hint) ขึ้นหลังเสียงเรียกแรกเท่านี้ · เฉพาะฝูงแรกของคืน (admin เรียก = ขึ้นทุกครั้ง)
 	HintAfterCall = 1.2,
-	HintTime = 15, -- (10 -> 15 วิ ผู้ใช้ 2026-12-11)
+	HintTime = 30, -- (ผู้ใช้ 2026-12-11) client/HUDController ไม่ใช้เวลานี้แล้ว: ค้างข้อความจนฝูงหายหมด ไม่ให้คำพูดลูกค้าทับ (ผีใหญ่ทับได้)
 	CallVolume = 1.6,
 	CallEvery = 3,
 	-- ไฟฉายไล่
-	FlashMaxDist = 65, -- server ตรวจ: คนส่องห่างกองกอยไม่เกินนี้ (ไฟฉายจริงไกล 46 / ตราช้าง 60)
+	FlashMaxDist = 45, -- server ตรวจ: คนส่องห่างกองกอยไม่เกินนี้ (client ไล่ได้แค่ ~30 ไฟฉายกบ / ~39 ตราช้าง ผู้ใช้ 2026-12-11 · เผื่อเน็ตหน่วง)
 	LitGrace = 0.4, -- รายงานส่องโดนล่าสุดเก่ากว่านี้ = เลิกส่องแล้ว (client ส่งทุก 0.25 วิระหว่างที่โดน · 0.6 แล้วยังถอยเกินมา 1 ครั้งหลังเลิกส่อง)
 	-- ถอยช้าๆ ทีละช่วง (ผู้ใช้ 2026-12-10 "ถอยเร็วไป อยากให้ถอยไปช้ากว่านี้หน่อย": เดิม 0.3 + พัก 0.08 = 16 studs ใน 1.5 วิ)
 	RetreatHopTime = 0.55, -- ลอยกลางอากาศตอนถอย (ช้ากว่าตอนกระโดดเข้ามา 0.45)
@@ -1002,7 +1002,8 @@ local function wave(forced: boolean?, count: number?, fromBook: boolean?): boole
 			task.delay(rand(CONFIG.SpawnStagger), show, side, forced, myWave)
 		end
 	end
-	if forced or shownTonight == 0 then
+	-- ข้อความใบ้ขึ้นทุกฝูง (ผู้ใช้ 2026-12-11 เดิมเฉพาะฝูงแรกของคืน) · client ค้างจนฝูงหาย
+	do
 		task.delay(CONFIG.FadeIn + CONFIG.HintAfterCall, function()
 			if #actives > 0 and not mustLeave() then
 				Notice:FireAllClients("Kongkoi_Hint", CONFIG.HintTime)

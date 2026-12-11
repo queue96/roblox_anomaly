@@ -1757,22 +1757,74 @@ local function narrationText(key: string): string
 	end
 	return s
 end
+-- ลำดับความสำคัญของข้อความในกล่องล่างจอ (ผู้ใช้ 2026-12-11: ข้อความกองกอยโดนคำพูดลูกค้าทับ)
+--   2 = ผีใหญ่ (Big_*)  >  1 = กองกอย (Kongkoi_Hint)  >  0 = คำพูดลูกค้า / ข้อความอื่น
+--   ระหว่างข้อความสำคัญขึ้นอยู่: คำพูดลูกค้าไม่ทับ (เสียงพากย์ยังเล่น) เก็บประโยคล่าสุดไว้ขึ้นต่อเมื่อข้อความสำคัญจบ
+--   (รวมไว้ในตารางเดียว: ไฟล์นี้ใกล้เพดาน local 200 ตัว)
+local prioNarr = { prio = 0, pending = nil :: { key: string, who: any, vars: any }? }
+function prioNarr.of(key: string): number
+	if string.sub(key, 1, 4) == "Big_" then
+		return 2
+	elseif key == "Kongkoi_Hint" then
+		return 1
+	end
+	return 0
+end
+function prioNarr.showBubble(key: string, who: { [string]: any }?, vars: { [string]: any }?)
+	narrationKey = nil
+	setHeader(true)
+	bubbleKey = key
+	bubbleVars = vars
+	bubbleSpeaker = who
+	dialog.BackgroundTransparency = DIALOG_BG_TRANSPARENCY
+	dialog.Visible = true
+	drawSpeaker()
+	typeLine(LanguageModule.GetText(key, lang(), vars))
+end
+function prioNarr.finish(token: number)
+	if narrationToken ~= token then
+		return
+	end
+	narrationKey = nil
+	prioNarr.prio = 0
+	dialog.Visible = false
+	setHeader(true)
+	-- ลูกค้าพูดระหว่างข้อความสำคัญ: ขึ้นประโยคล่าสุดของเขาต่อ (ถ้ายังคุยอยู่)
+	local pb = prioNarr.pending
+	prioNarr.pending = nil
+	if pb then
+		prioNarr.showBubble(pb.key, pb.who, pb.vars)
+	end
+end
 local function showNarration(key: string, seconds: number?, vars: { [string]: any }?)
 	bubbleKey = nil
 	narrationKey = key
 	narrationVars = vars
 	narrationToken += 1
 	local token = narrationToken
+	prioNarr.prio = prioNarr.of(key)
 	setHeader(false)
 	dialog.BackgroundTransparency = DIALOG_BG_TRANSPARENCY
 	dialog.Visible = true
 	typeLine(narrationText(key))
-	if seconds then
+	if key == "Kongkoi_Hint" then
+		-- กองกอย: ค้างไว้จนฝูงกองกอยหายหมด (ผู้ใช้ 2026-12-11) · ผีใหญ่มา = ข้อความผีใหญ่ทับได้ทันที (สำคัญกว่า)
+		--   (กันค้าง: ฝูงอยู่ได้นานสุด 150 วิ ฝั่ง server · ถ้าข้อความถูกทับไปแล้ว token เปลี่ยน ลูปนี้จบเอง)
+		task.spawn(function()
+			local CollectionService = game:GetService("CollectionService")
+			local t0 = os.clock()
+			while narrationToken == token and os.clock() - t0 < 180 do
+				task.wait(0.5)
+				if os.clock() - t0 > 2 and #CollectionService:GetTagged("Kongkoi") == 0 then
+					break
+				end
+			end
+			prioNarr.finish(token)
+		end)
+	elseif seconds then
 		task.delay(seconds, function()
-			if narrationToken == token and narrationKey == key then
-				narrationKey = nil
-				dialog.Visible = false
-				setHeader(true)
+			if narrationKey == key then
+				prioNarr.finish(token)
 			end
 		end)
 	end
@@ -1789,13 +1841,18 @@ NoticeRemote.OnClientEvent:Connect(function(key: string, seconds: number?, vars:
 	if SHRINE_NAG[key] and bigActive() then
 		return
 	end
-	if key == "Kongkoi_Hint" then
-		-- ไม่รีบ: รอลูกค้าพูด / ข้อความอื่นจบก่อน (ไม่ทับออร์เดอร์) นานสุด 12 วิ · ผีใหญ่มาระหว่างรอ = ไม่ขึ้นแล้ว
+	-- ผีใหญ่มาแล้ว: ข้อความกองกอยไม่ขึ้น (กองกอยจมหายตอนผีใหญ่มาอยู่แล้ว)
+	if key == "Kongkoi_Hint" and bigActive() then
+		return
+	end
+	-- ข้อความสำคัญกว่ากำลังขึ้นอยู่: ข้อความนี้รอจนจบก่อน (นานสุด 35 วิ แล้วทิ้ง) · ข้อความสำคัญเท่ากันหรือมากกว่าขึ้นทับได้เลย
+	local p = prioNarr.of(key)
+	if narrationKey and prioNarr.prio > p then
 		local t0 = os.clock()
-		while (bubbleKey or narrationKey) and os.clock() - t0 < 12 do
-			task.wait(0.2)
+		while narrationKey and prioNarr.prio > p and os.clock() - t0 < 35 do
+			task.wait(0.25)
 		end
-		if bigActive() then
+		if narrationKey and prioNarr.prio > p then
 			return
 		end
 	end
@@ -1806,6 +1863,7 @@ remotes:GetAttributeChangedSignal("BigOmen"):Connect(function()
 	if bigActive() and narrationKey and SHRINE_NAG[narrationKey] then
 		narrationToken += 1
 		narrationKey = nil
+		prioNarr.prio = 0
 		dialog.Visible = false
 		setHeader(true)
 	end
@@ -1817,8 +1875,19 @@ CustomerSpeech.OnClientEvent:Connect(function(key: string?, head: BasePart?, who
 		SoundBank.PlayDialogueVoice(key, who, head)
 		return
 	end
+	-- ข้อความผีใหญ่ / กองกอยขึ้นอยู่: ไม่ทับ (เสียงพากย์ยังเล่น) จำประโยคล่าสุดไว้ขึ้นต่อเมื่อข้อความนั้นจบ
+	if narrationKey and prioNarr.prio > 0 then
+		if key then
+			prioNarr.pending = { key = key, who = who, vars = vars }
+			local voiceKey = if key == "PlayerQuote" and vars and vars.amount then "PlayerQuote_" .. tostring(vars.amount) else key
+			SoundBank.PlayDialogueVoice(voiceKey, who, head)
+		else
+			prioNarr.pending = nil -- ลูกค้าพูดจบ / ไปแล้ว: ไม่ต้องขึ้นต่อ
+		end
+		return
+	end
 	if key then
-		narrationKey = nil -- ลูกค้าพูดทับข้อความบรรยาย
+		narrationKey = nil -- ลูกค้าพูดทับข้อความบรรยาย (เฉพาะข้อความทั่วไป)
 		setHeader(true)
 	elseif narrationKey then
 		return

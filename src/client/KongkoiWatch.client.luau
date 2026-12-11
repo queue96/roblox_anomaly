@@ -24,6 +24,9 @@ local FLASH_BURN_CUE = 0.45 -- ส่องโดนถึงเท่านี�
 local FLASH_DECAY = 1.2
 local FLASH_KEEP = 0.4
 local LIT_SEND = 0.25
+-- ระยะไล่กองกอยด้วยไฟฉาย = ระยะลำแสงจริง x เท่านี้ (ผู้ใช้ 2026-12-11 "ไกลไป"): ไฟฉายกบ 46 -> ~30 · ตราช้าง 60 -> ~39
+--   ต้องปล่อยให้มันเข้ามาใกล้ก่อนถึงไล่ได้ (server/Kongkoi FlashMaxDist ตรวจซ้ำ)
+local FLASH_RANGE_MUL = 0.65
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -90,10 +93,10 @@ local function flashRange(): number?
 	local origin = Workspace:FindFirstChild("CameraFlashlightOrigin")
 	local beam = origin and origin:FindFirstChild("CameraBeamLight") :: SpotLight?
 	if beam then
-		return if beam.Enabled then beam.Range else nil
+		return if beam.Enabled then beam.Range * FLASH_RANGE_MUL else nil
 	end
 	local bat = tool:GetAttribute("Battery")
-	return if type(bat) ~= "number" or bat > 0 then 46 else nil
+	return if type(bat) ~= "number" or bat > 0 then 46 * FLASH_RANGE_MUL else nil
 end
 
 -- ตัวนี้: คืน (มองอยู่, ส่องไฟฉายโดนอยู่)

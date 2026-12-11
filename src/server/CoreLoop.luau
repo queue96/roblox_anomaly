@@ -116,6 +116,8 @@ local CONFIG = {
 	BigMax = 2, -- คืนละไม่เกินเท่านี้
 	-- จังหวะผีลูกค้าทั้งคืน (ต้นคืนน้อย ช่วงท้ายถี่): server/GhostPlan
 	BigFromProgress = 0.4, -- ผีใหญ่มาได้หลังเงินถึงเท่านี้
+	BigRetry = { 30, 60 }, -- ถึงเวลาแล้วแต่ 2 นาทีไม่ได้จังหวะ (ไฟดับ/พักหายใจ/ผีปั่นป่วน): ลองใหม่ใน... (เดิมรอ BigEvery ใหม่ทั้งรอบ = มักหมดคืน 2026-12-11)
+	BigGuaranteeAt = 0.7, -- เงินถึงเท่านี้แล้วคืนนี้ยังไม่มีผีใหญ่: มาทันทีที่ได้จังหวะ ไม่รอ BigEvery (รับประกันคืนละ 1 ตัว)
 	BigOmenTime = 14, -- วินาที: ก่อนผีใหญ่มา จิ้งหรีดเงียบกริบ + หมาหอนแว่วจากหลังเขา (ร้านล็อกไม่ปล่อยลูกค้าระหว่างนี้)
 	BigHintLeadNew = 15, -- วินาที: เหมือน BigHintLead แต่ใช้เมื่อมีคนในห้องที่ยังไม่เคยรอดผีใหญ่ตัวนี้ (สมุด Big_<ชนิด>) ผู้ใช้ 2026-11-28
 	BigHintLead = 8, --วินาที: ข้อความ Big_Soon บอกวิธีรับมือ ขึ้นก่อนผีใหญ่โผล่เท่านี้ (ผู้ใช้ 2026-11-25: เตือนเร็วขึ้น)
@@ -3665,11 +3667,21 @@ function CoreLoop.Big.run(kind: string?)
 end
 
 function CoreLoop.Big.loop()
+	local retry = false
 	while true do
 		-- เวลา server ที่ผีใหญ่ตัวถัดไปจะเริ่มหาจังหวะมา (client/KrasueWisp: ไฟลางโผล่เฉพาะช่วงก่อนถึงเวลานี้)
-		local gap = rand(CONFIG.BigEvery)
+		-- รอบก่อนหาจังหวะไม่ได้ = ลองใหม่เร็ว (BigRetry) ไม่ใช่รอทั้งรอบ BigEvery
+		local gap = rand(if retry then CONFIG.BigRetry else CONFIG.BigEvery)
+		retry = false
 		remotes:SetAttribute("BigDueAt", Workspace:GetServerTimeNow() + gap)
-		task.wait(gap)
+		-- รับประกันคืนละ 1 ตัว: เงินถึง BigGuaranteeAt แล้วคืนนี้ยังไม่มีผีใหญ่ = เลิกรอ gap ไปหาจังหวะเลย
+		local tg = os.clock()
+		while os.clock() - tg < gap do
+			if CoreLoop.Big.count == 0 and not gameOver and remotes:GetAttribute("ShopOpen") == true and money >= CONFIG.TargetMoney * CONFIG.BigGuaranteeAt then
+				break
+			end
+			task.wait(1)
+		end
 		-- ต้นคืนยังไม่มีผีใหญ่: รอเงินถึง BigFromProgress ก่อน (ไม่นับรวมใน 2 นาทีข้างล่าง)
 		while money < CONFIG.TargetMoney * CONFIG.BigFromProgress and not gameOver do
 			task.wait(2)
@@ -3678,12 +3690,17 @@ function CoreLoop.Big.loop()
 		-- ไฟร้านดับอยู่ (รอสตาร์ทเครื่องปั่นไฟ) = ยังไม่มา: เคยไฟดับก่อนกระสือไม่กี่วิ ร้านมืดอยู่แล้วรอดฟรีโดยไม่ต้องสับคัตเอาต์ (บอททดสอบ 2026-11-30)
 		--   ไฟกลับมาแล้วได้ช่วงพักหายใจ (CalmAfterScare) ก่อนผีใหญ่ด้วย Calming() เดิม
 		local t0 = os.clock()
+		retry = true
 		while os.clock() - t0 < 120 do
 			if remotes:GetAttribute("ShopOpen") == true and not gameOver and not CoreLoop.Calming() and #queue == 0 and #shelters == 0 and not roadEventRunning and not CoreLoop.Linger.Active() and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true and ReplicatedStorage:GetAttribute("TestMode") ~= true and ReplicatedStorage:GetAttribute("PowerOn") ~= false then
 				CoreLoop.Big.run()
+				retry = false
 				break
 			end
 			task.wait(1)
+		end
+		if retry then
+			print("🌑 ผีใหญ่ยังไม่ได้จังหวะ (ไฟดับ/พักหายใจ/ร้านไม่ว่าง) ลองใหม่เร็วๆ นี้")
 		end
 	end
 end
