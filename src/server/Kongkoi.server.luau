@@ -51,6 +51,7 @@ local CONFIG = {
 	Every = { 420, 660 }, -- ห่างกันเท่านี้
 	MinProgress = 0.5, -- เงินยังไม่ถึงเท่านี้ยังไม่มา (ผู้ใช้ 2026-12-11: กลางคืนขึ้นไปถึงเกิด เดิม 0.15 = มาเร็วเกิน)
 	MaxPerNight = 2,
+	NightChance = 0.5, -- ทอยตอนเริ่มคืน: คืนนี้มีกองกอยไหม (ผู้ใช้ 2026-12-11 "ให้สุ่มบางคืน") · 1 = ทุกคืน · สมุดหมอผี/แผง admin เรียกได้เสมอ
 	-- ปรับความเร็วและความถี่ตามระดับความยากของห้อง (TeleportData.difficulty)
 	ByDifficulty = {
 		easy = { hopGap = 1.45, maxPerNight = 1 },
@@ -1073,12 +1074,15 @@ task.spawn(function()
 		end
 		shownTonight = 0
 		local nextAt = os.clock() + rand(CONFIG.FirstAfter)
+		local tonight = math.random() < CONFIG.NightChance
+		print("👣 [Kongkoi] คืนนี้" .. (if tonight then "มีกองกอย" else "ไม่มีกองกอย") .. " (โอกาส " .. math.floor(CONFIG.NightChance * 100 + 0.5) .. "%)")
 		while remotes:GetAttribute("ShopOpen") == true do
 			task.wait(1)
 			local progress = remotes:GetAttribute("NightProgress")
 			local early = type(progress) == "number" and progress < CONFIG.MinProgress
 			if
-				#actives == 0
+				tonight
+				and #actives == 0
 				and shownTonight < difficultyProfile().maxPerNight
 				and os.clock() >= nextAt
 				and not early
