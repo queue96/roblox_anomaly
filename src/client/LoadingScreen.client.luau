@@ -163,6 +163,7 @@ local BULB = Color3.fromRGB(255, 244, 204)
 local function makeLoadingGui(name: string): (ScreenGui, { [string]: any })
 	local sg = Instance.new("ScreenGui")
 	sg.Name = name
+	sg.AutoLocalize = false -- เลือกภาษาเองตาม Lang (ไม่ให้ Roblox แปลทับ)
 	sg.IgnoreGuiInset = true
 	sg.ScreenInsets = Enum.ScreenInsets.None -- เต็มจอจริงถึงขอบ
 	sg.ResetOnSpawn = false

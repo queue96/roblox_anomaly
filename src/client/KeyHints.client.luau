@@ -20,6 +20,7 @@ local FONT = Font.fromEnum(Enum.Font.SpecialElite)
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "KeyHints"
+gui.AutoLocalize = false -- ตัวอักษรปุ่ม (G / V / T) ห้ามถูกแปล
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 0

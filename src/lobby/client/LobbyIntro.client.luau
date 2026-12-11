@@ -165,6 +165,9 @@ end)
 local playerGui = player:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
 gui.Name = "LobbyIntro"
+-- ข้อความในหน้านี้เลือกภาษาเอง (ชื่อภาษา + LanguageModule) ห้าม Roblox แปลอัตโนมัติทับ
+--   (ผู้เล่นรายงาน 2026-12-11: หน้าเลือกภาษาปุ่ม "English" ถูกแปลเป็น "Thai" ซ้ำกับปุ่มไทย, "Español" -> "Spanish")
+gui.AutoLocalize = false
 gui.IgnoreGuiInset = true
 gui.ScreenInsets = Enum.ScreenInsets.None -- เต็มจอจริงถึงขอบ (มือถือมีติ่ง/ขอบโค้ง: ค่าเริ่มต้นถูกบีบไว้ใน safe area เหลือแถบเกินขอบ)
 gui.ResetOnSpawn = false

@@ -153,6 +153,7 @@ end
 -- ---------------------------------------------------------------- กรอบเรืองแสง + ป้าย
 local gui = Instance.new("ScreenGui")
 gui.Name = "TaskGlow"
+gui.AutoLocalize = false -- ข้อความจาก LanguageModule ตาม Lang แล้ว
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 

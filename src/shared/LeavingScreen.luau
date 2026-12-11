@@ -25,6 +25,7 @@ function LeavingScreen.Show()
 
 	local sg = Instance.new("ScreenGui")
 	sg.Name = "LeavingScreen"
+	sg.AutoLocalize = false -- ข้อความจาก LanguageModule ตาม Lang แล้ว
 	sg.IgnoreGuiInset = true
 	sg.ScreenInsets = Enum.ScreenInsets.None
 	sg.ResetOnSpawn = false
