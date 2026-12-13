@@ -24,3 +24,7 @@ assets/models/villager/upload/*.png
 
 # สร้างใหม่ได้ด้วย rojo sourcemap (ใช้ตรวจ type ในเครื่อง)
 sourcemap.json
+
+# แม่นาค: ไฟล์ทำงานชั่วคราว (glb ลดโพลี / T-pose) และ texture 4k ดิบ
+assets/models/MaeNak/work/
+assets/models/MaeNak/**/texture_full.png

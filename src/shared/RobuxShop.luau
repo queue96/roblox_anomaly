@@ -50,7 +50,7 @@ M.DONATE_PRODUCTS = {
 }
 
 -- สมุดหมอผี: ผีที่เรียกได้ (ลูกค้าผีอ่านจาก LanguageModule.BookOrder ที่ขึ้นต้น "Anomaly_")
-M.BOOK_BIG = { "Krasue", "Pret", "Saming" }
+M.BOOK_BIG = { "Krasue", "Pret", "Saming", "MaeNak" }
 M.BOOK_LINGER = { "knock", "circle", "roof" }
 M.BOOK_SCENERY = { "Tani", "Scarecrow", "Shadow", "HutShadow", "Dancer", "ShadowRun", "Kuman", "Kongkoi" }
 

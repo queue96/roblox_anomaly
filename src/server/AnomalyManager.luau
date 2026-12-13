@@ -1771,6 +1771,11 @@ function AnomalyManager.NewNight()
 	if saming then
 		(require(saming) :: any).ResetNight()
 	end
+	-- มะนาวที่แม่นาคทิ้งไว้บนเคาน์เตอร์ (server/MaeNakEvent)
+	local maenak = script.Parent:FindFirstChild("MaeNakEvent")
+	if maenak then
+		(require(maenak) :: any).ResetNight()
+	end
 end
 
 -- ผีตัวนี้ออกไปแล้วในคืนนี้ (สุ่มได้ / admin บังคับ / สวดเรียกมา)

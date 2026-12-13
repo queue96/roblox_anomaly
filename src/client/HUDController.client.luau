@@ -447,6 +447,9 @@ end
 local function typeLine(s: string)
 	typeToken += 1
 	local token = typeToken
+	-- ข้อความที่มีสีเน้น (<font ...> เช่น แม่นาค "ยืนชิดกำแพงหลังร้าน" ผู้ใช้ 2026-12-14) = เปิด RichText เฉพาะข้อความนั้น
+	--   (ข้อความอื่นมีตัว & ได้ ไม่เปิด RichText ให้ ไม่งั้นแสดงเพี้ยน)
+	line.RichText = string.find(s, "<font", 1, true) ~= nil
 	line.Text = s
 	line.MaxVisibleGraphemes = 0
 	task.spawn(function()
@@ -2036,10 +2039,12 @@ local function refreshLanguage()
 	if narrationKey and dialog.Visible then
 		typeToken += 1
 		line.Text = narrationText(narrationKey)
+		line.RichText = string.find(line.Text, "<font", 1, true) ~= nil
 		line.MaxVisibleGraphemes = -1
 	elseif bubbleKey and dialog.Visible then
 		typeToken += 1
 		line.Text = LanguageModule.GetText(bubbleKey, lang(), bubbleVars)
+		line.RichText = string.find(line.Text, "<font", 1, true) ~= nil
 		line.MaxVisibleGraphemes = -1
 	end
 	for p in pairs(trackedPrompts) do

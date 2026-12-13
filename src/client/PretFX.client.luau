@@ -165,6 +165,7 @@ local function roofPanels(): { { p: BasePart, cf: CFrame } }
 	return out
 end
 local handBusy = false
+local openPanels: { [BasePart]: boolean } = {} -- แผ่นที่กำลังถูกแหวก (partRoof): มือยุบหลังคาต้องไม่แตะ
 local function hand(t0: number, drag: number, hold: number, x0: number, x1: number, z: number)
 	if handBusy then
 		return
@@ -202,7 +203,7 @@ local function hand(t0: number, drag: number, hold: number, x0: number, x1: numb
 		end
 		-- แผ่นหลังคายุบตามแนวมือ
 		for _, r in ipairs(panels) do
-			if r.p.Parent then
+			if r.p.Parent and not openPanels[r.p] then
 				local off = r.cf.Position.X - x
 				local sag = 0.34 * math.exp(-(off / 3.4) ^ 2) * weight
 				r.p.CFrame = r.cf * CFrame.new(0, -sag, 0)
@@ -220,7 +221,7 @@ local function hand(t0: number, drag: number, hold: number, x0: number, x1: numb
 		if el > drag + hold or token ~= my then
 			conn:Disconnect()
 			for _, r in ipairs(panels) do
-				if r.p.Parent then
+				if r.p.Parent and not openPanels[r.p] then
 					r.p.CFrame = r.cf
 				end
 			end
@@ -233,8 +234,101 @@ local function hand(t0: number, drag: number, hold: number, x0: number, x1: numb
 	end)
 end
 
+-- ---------------------------------------------------------------- 5) แหวกสังกะสีหลังคา (ระหว่างเง้อหน้า: attribute PeerT0 บนตัวเปรต)
+--   ผู้ใช้ 2026-12-14: เง้อหน้าลอดช่องเหนือแผงไม่ตรงช่อง -> "ให้แหวกสังกะสีแทน"
+--   แผ่นสังกะสี 2 แผ่นตรงรอยต่อที่ใกล้หน้าเปรตที่สุด ยกขึ้นแบบบานประตูเปิดออกจากกัน (บานพับขอบนอก) ช่องยาวตามแนวหน้า-หลังร้าน
+--   หน้าเปรตก้มลงมาในช่อง (ท่าใน runGiant) · ปิดลงก่อนเปรตตบหลังคาตอนท้าย
+local function partRoof(t0: number, px: number, dur: number)
+	local my = token
+	local list = roofPanels()
+	table.sort(list, function(a, b)
+		return a.cf.Position.X < b.cf.Position.X
+	end)
+	local bi, bd = nil :: number?, math.huge
+	for i = 1, #list - 1 do
+		local d = math.abs((list[i].cf.Position.X + list[i + 1].cf.Position.X) / 2 - px)
+		if d < bd then
+			bi, bd = i, d
+		end
+	end
+	if not bi then
+		return
+	end
+	local LIFT = math.rad(50) -- 2 แผ่นยกเป็นทรงหลังคาเต็นท์ ช่องตรงยอดกว้าง ~3.5 (38° ช่องแคบ ~1.9)
+	local items = {}
+	for k, r in ipairs({ list[bi], list[bi + 1] }) do
+		local side = if k == 1 then -1 else 1 -- บานพับขอบนอก ขอบในยกขึ้น
+		local half = r.p.Size.X / 2
+		table.insert(items, {
+			p = r.p,
+			cf = r.cf,
+			hinge = CFrame.new(r.cf.Position.X + side * half, r.cf.Position.Y, r.cf.Position.Z),
+			dir = -side,
+		})
+		openPanels[r.p] = true
+	end
+	local seamX = (list[bi].cf.Position.X + list[bi + 1].cf.Position.X) / 2
+	local att = ShopFX.Emitter(Vector3.new(seamX, 12.8, 12), "PretPart")
+	local creak = SoundBank.CreateSound("ShutterOpenPull", att, 90)
+	if creak then
+		creak.RollOffMinDistance = 14
+		creak.PlaybackSpeed = 0.22 -- สังกะสีถูกง้างช้าๆ ครวญยาว
+		eq(creak, 5, 0, -8)
+		creak:Play()
+	end
+	local conn: RBXScriptConnection
+	conn = RunService.PreRender:Connect(function()
+		local el = now() - t0
+		local done = token ~= my or el > dur + 0.3
+		local k
+		if el < 1.4 then
+			local u = el / 1.4
+			k = u * u * (3 - 2 * u) * (1 + 0.05 * math.sin(el * 37)) -- ง้างออกแรง สั่นๆ
+		elseif el < dur - 0.25 then
+			k = 1 + 0.012 * math.sin(el * 21)
+		else
+			k = 1 - math.clamp((el - (dur - 0.25)) / 0.15, 0, 1) -- ปิดลงเร็ว
+		end
+		if creak and el > 1.4 then
+			creak.Volume *= 0.9
+		end
+		for _, it in ipairs(items) do
+			if it.p.Parent then
+				it.p.CFrame = if done
+					then it.cf
+					else it.hinge * CFrame.Angles(0, 0, it.dir * LIFT * k) * it.hinge:Inverse() * it.cf
+			end
+		end
+		if done then
+			conn:Disconnect()
+			for _, it in ipairs(items) do
+				openPanels[it.p] = nil
+			end
+			task.delay(2, function()
+				att:Destroy()
+			end)
+		end
+	end)
+end
+
 -- ---------------------------------------------------------------- ตัวเปรต: นั่งยองก้มตัว + มือขวาแตะหลังคา
 local DROP = 21 -- studs: สะโพกลดลงตอนก้มสุด
+-- เง้อหน้าลงมามองในร้านทางช่องหลังคาที่แหวก (attribute PeerT0 / PeerDur / PeerX จาก server/BigEvents · partRoof แหวกสังกะสีพร้อมกัน)
+--   ผู้ใช้ 2026-12-14: ลูกตาไม่สวย -> เง้อหน้าจริง · เง้อลอดช่องเหนือแผงแล้วหน้าไม่ถึงช่อง ตัวพุ่งไปไกลจนแขนทะลุเข้าร้าน -> แหวกสังกะสีแทน
+--   ท่าก้มเดิมหัวอยู่ราว (x, 24, 3) อยู่แล้ว = ขยับนิดเดียวก็ถึงหลังคา (หลังคา y ~12.8 ด้านหน้าเริ่ม z 5.5)
+--   ระหว่างก้ม: หมุนอกให้กระดูกหัวพุ่งไปที่ PEER_HEAD -> เลื่อนสะโพกตามส่วนต่าง (≤ PEER_MAX_SHIFT) -> หันหน้าลงมองในร้าน
+--   กระดูก head = โคนกะโหลก: หน้าก้มลง = กะโหลกชี้ไปทางร้าน ตา ~4 studs ข้างหน้า + ~2 ลงล่าง = ตาอยู่ราวเหนือช่องหลังคา
+--   มือขวาค้างบนหลังคาอยู่แล้ว + มือซ้ายวางหลังคาอีกฝั่ง = เหมือนสองมือแหวกสังกะสี
+--   ⚠️ ยังไม่ได้ทดสอบ Play (ผู้ใช้ทดสอบเอง): หน้าสูง/ต่ำเกิน ปรับ PEER_HEAD.Y · ใกล้/ไกลแผง ปรับ .Z · ก้มหน้ามากน้อย ปรับ PEER_LOOK_FWD
+local PEER_HEAD = Vector3.new(0, 14.5, 5.5) -- x ใช้ PeerX จาก server (16.5: หน้าลอยเหนือช่องยอดเต็นท์ ~2 studs วัด 2026-12-14)
+-- มือสองข้างวางบนหลังคาแผ่นข้างๆ คนละฝั่งของช่อง (ห่างรอยต่อ PEER_HAND_OUT) บนผิวหลังคา
+--   วัด 2026-12-14: มือวางตรงช่องที่แหวก (y 12.6-13.4 z 10.5) = มือ/แขนห้อยลงมาในร้าน + มือซ้ายวางผิดฝั่ง (เปรตหันหน้า +Z ฝั่งซ้ายมันคือ +X) แขนไขว้กัน
+--   นิ้วยาวมาก ชี้ตามแนวแขนท่อนล่าง (กระดูก hand: UpVector = ทิศนิ้ว): แขนลงมาจากข้อศอกสูง = นิ้วทะลุหลังคาห้อยลงในร้าน
+--   (วัด 2026-12-14 ที่ y 14.2 และ 18.5) -> หมุนมือให้นิ้ววางราบบนหลังคาชี้ไปทางหลังร้าน (PEER_FINGER) ฝ่ามืออยู่บนผิวหลังคา
+local PEER_HAND_OUT, PEER_HAND_Y, PEER_HAND_Z = 9, 16.2, 8 -- 14.6: ปลายนิ้วยังทะลุสังกะสีลอน (วัด 2026-12-14)
+local PEER_FINGER_DOWN = 0 -- นิ้วก้มลงเท่านี้ (0 = ราบ: ก้ม 0.12 ปลายนิ้วทะลุหลังคา)
+local PEER_LOOK_FWD = 0.6 -- หน้ามองลง + เอียงไปทางหลังร้านเท่านี้ (0 = มองดิ่งลงพื้น)
+local PEER_MAX_SHIFT = 8 -- studs: เลื่อนตัวได้มากสุด (เดิม 16 ตัวพุ่งเข้าร้าน แขนทะลุ)
 local BEND = { spine = -46, chest = -40, neck = 14, head = 6 } -- องศา (ลบ = ก้มไปข้างหน้า)
 local ORDER = { "hips", "spine", "chest", "neck", "head", "upper_arm.R", "forearm.R", "upper_arm.L", "forearm.L", "thigh.L", "shin.L", "thigh.R", "shin.R" }
 
@@ -289,6 +383,19 @@ local function runGiant(m: Model)
 	end
 	local mem: { [Bone]: { base: CFrame, wrote: CFrame } } = {}
 	local feet: { [string]: Vector3 } = {}
+	-- เริ่มเง้อหน้า = แหวกสังกะสีหลังคาพร้อมกัน
+	m:GetAttributeChangedSignal("PeerT0"):Connect(function()
+		local pt = m:GetAttribute("PeerT0")
+		if type(pt) == "number" then
+			local px = m:GetAttribute("PeerX")
+			local pd = m:GetAttribute("PeerDur")
+			partRoof(
+				pt + LAG,
+				if type(px) == "number" then px else m:GetPivot().Position.X,
+				if type(pd) == "number" then pd else 6
+			)
+		end
+	end)
 	local conn: RBXScriptConnection
 	conn = RunService.PreSimulation:Connect(function()
 		if not m:IsDescendantOf(Workspace) then
@@ -314,7 +421,14 @@ local function runGiant(m: Model)
 			local lift = 6 * (1 - smooth((el + 0.35) / 0.35) * smooth((drag + hold - el) / 0.35 + 0.0))
 			handAt = Vector3.new(x0 + (x1 - x0) * k, (m:GetAttribute("HandY") or 12.5) + lift, m:GetAttribute("HandZ") or 14)
 		end
-		if bow <= 0.001 and handW <= 0.001 then
+		local peer = 0
+		local pt0 = m:GetAttribute("PeerT0")
+		if type(pt0) == "number" then
+			local pd = m:GetAttribute("PeerDur") or 5
+			local el = t - pt0
+			peer = smooth(el / 1.6) * smooth((pd - el) / 0.9) -- ลงมา 1.6 วิ ค้าง แล้วถอยกลับ 0.9 วิ
+		end
+		if bow <= 0.001 and handW <= 0.001 and peer <= 0.001 then
 			-- ท่าเดินปกติ: ปล่อยให้ Animator คุมทั้งหมด (คืนท่าเดิมครั้งเดียว)
 			if next(mem) ~= nil then
 				for b, r in pairs(mem) do
@@ -343,6 +457,9 @@ local function runGiant(m: Model)
 		end
 		local pv = m:GetPivot()
 		local right, look = pv.RightVector, pv.LookVector
+		-- ทิศหน้าของหัวในพิกัดกระดูก head (วัดจากท่าปกติของเฟรมนี้ = หน้าหันไปทางตัว) ใช้ตอนเงยหน้ามองเข้าร้าน
+		local headB = bones.head
+		local faceLocal = if headB then headB.TransformedWorldCFrame.Rotation:VectorToObjectSpace(look) else look
 		-- เท้าอยู่ที่เดิม สะโพกลดลง เข่างอไปข้างหน้า
 		for _, s in ipairs({ "L", "R" }) do
 			local f = bones["foot." .. s]
@@ -354,6 +471,27 @@ local function runGiant(m: Model)
 		if hips then
 			addWorldOffset(hips, Vector3.new(0, -DROP * bow, 0) - look * (1.0 * bow))
 		end
+		for _, n in ipairs({ "spine", "chest", "neck", "head" }) do
+			local b = bones[n]
+			if b then
+				addWorldRotation(b, CFrame.fromAxisAngle(right, math.rad(BEND[n]) * bow))
+			end
+		end
+		-- เง้อหน้ามามองทางช่องหลังคาที่แหวก: อกหันให้หัวพุ่งไปที่เป้า -> เลื่อนทั้งตัวให้หัวถึงเป้า -> หน้ามองลงในร้าน
+		if peer > 0.001 and hips and headB and bones.chest then
+			local chestB = bones.chest
+			local target = Vector3.new(m:GetAttribute("PeerX") or pv.Position.X, PEER_HEAD.Y, PEER_HEAD.Z)
+			local C = chestB.TransformedWorldCFrame.Position
+			aim(chestB, headB.TransformedWorldCFrame.Position - C, target - C, peer)
+			local shift = (target - headB.TransformedWorldCFrame.Position) * peer
+			if shift.Magnitude > PEER_MAX_SHIFT then
+				shift = shift.Unit * PEER_MAX_SHIFT
+			end
+			addWorldOffset(hips, shift)
+			local face = headB.TransformedWorldCFrame.Rotation:VectorToWorldSpace(faceLocal)
+			aim(headB, face, (look * PEER_LOOK_FWD - Vector3.yAxis).Unit, peer)
+		end
+		-- ขา: ทำหลังสุด (สะโพกอาจเลื่อนตอนเง้อหน้า) เท้าอยู่ที่เดิม
 		for _, s in ipairs({ "L", "R" }) do
 			local th, sh, f = bones["thigh." .. s], bones["shin." .. s], bones["foot." .. s]
 			if th and sh and f and feet[s] then
@@ -361,25 +499,39 @@ local function runGiant(m: Model)
 				twoBone(th, sh, f, feet[s], look + out, 1)
 			end
 		end
-		for _, n in ipairs({ "spine", "chest", "neck", "head" }) do
-			local b = bones[n]
-			if b then
-				addWorldRotation(b, CFrame.fromAxisAngle(right, math.rad(BEND[n]) * bow))
-			end
-		end
-		-- แขนสองข้างยันพื้นข้างหน้า (ไม่งั้นแขนกางไปข้างหลังเหมือนปีก)
+		-- แขนสองข้างยันพื้นข้างหน้า (ไม่งั้นแขนกางไปข้างหลังเหมือนปีก) · เง้อหน้า = ยันไกลขึ้นไปทางร้าน
 		for _, s in ipairs({ "L", "R" }) do
 			local up, low, tip = bones["upper_arm." .. s], bones["forearm." .. s], bones["hand." .. s]
 			if up and low and tip then
 				local side = if s == "R" then 1 else -1
-				local to = pv:PointToWorldSpace(Vector3.new(side * 13, 5, -11))
-				twoBone(up, low, tip, to, right * side - look * 0.4, bow)
+				local to = pv:PointToWorldSpace(Vector3.new(side * 13, 5, -11 - 8 * peer))
+				twoBone(up, low, tip, to, right * side - look * 0.4, math.max(bow, peer))
 			end
+		end
+		-- รอยต่อแผ่นหลังคาที่แหวก (แผ่นห่างกัน 5 วางที่ x = -15..15 รอยต่อ = ±2.5, ±7.5, ±12.5) ตรงกับ partRoof
+		local seamX = 0
+		if peer > 0.001 then
+			local px = m:GetAttribute("PeerX")
+			px = if type(px) == "number" then px else pv.Position.X
+			seamX = math.clamp(math.floor(px / 5) * 5 + 2.5, -12.5, 12.5)
 		end
 		if handW > 0 then
 			local up, low, tip = bones["upper_arm.R"], bones["forearm.R"], bones["hand.R"]
 			if up and low and tip then
-				twoBone(up, low, tip, handAt, Vector3.new(0, 1, 0) + right * 0.5, handW)
+				-- เง้อหน้า: มือขวาย้ายไปวางหลังคาฝั่งขวาของมัน (-X) ข้างช่อง
+				local to = handAt:Lerp(Vector3.new(seamX - PEER_HAND_OUT, PEER_HAND_Y, PEER_HAND_Z), peer)
+				twoBone(up, low, tip, to, Vector3.new(0, 1, 0) + right * 0.5, handW)
+				if peer > 0.001 then
+					aim(tip, tip.TransformedWorldCFrame.UpVector, (look - Vector3.yAxis * PEER_FINGER_DOWN).Unit, peer)
+				end
+			end
+		end
+		if peer > 0.001 then -- มือซ้ายวางหลังคาฝั่งซ้ายของมัน (+X) ข้างช่อง = สองมือคร่อมช่องที่แหวก
+			local up, low, tip = bones["upper_arm.L"], bones["forearm.L"], bones["hand.L"]
+			if up and low and tip then
+				local to = Vector3.new(seamX + PEER_HAND_OUT, PEER_HAND_Y, PEER_HAND_Z)
+				twoBone(up, low, tip, to, Vector3.new(0, 1, 0) - right * 0.5, peer)
+				aim(tip, tip.TransformedWorldCFrame.UpVector, (look - Vector3.yAxis * PEER_FINGER_DOWN).Unit, peer)
 			end
 		end
 		for b, r in pairs(mem) do

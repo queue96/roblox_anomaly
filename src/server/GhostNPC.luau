@@ -20,7 +20,7 @@ end
 -- ผีฉากเกิดฝั่ง client (client/SceneryGhosts: แต่ละคนเห็นคนละตัว คนละเวลา) -> สำเนาแม่แบบไว้ใน ReplicatedStorage.GhostModels
 --   ทุกเครื่องโหลด mesh/ผิวของทุกตัวในนี้ (client/AnimPreload) -> ไม่ส่งตัวที่ไม่มีที่ไหนในเกมใช้แล้ว (ประหยัดแรมมือถือ)
 --   ตัวที่ server เสกเอง (ลูกค้าผี ผีใหญ่ ผีวน ร่างผีชาวบ้าน) ต้องอยู่: โหลดไว้ก่อน ตอนโผล่จะไม่เป็นก้อนเทาแวบหนึ่ง
-local CLIENT_SKIP = { ghost_mae_nak = true } -- แม่นาค: ผีฉากที่ตัดแล้ว (ปุ่ม admin "ไม่ใช้แล้ว" เรียกไม่ขึ้น)
+local CLIENT_SKIP: { [string]: boolean } = {} -- (ghost_mae_nak กลับมาเป็นร่างชั่วคราวของผีใหญ่แม่นาค 2026-12-13: ต้องโหลดไว้ก่อน)
 do
 	local src = templates()
 	local existing = ReplicatedStorage:FindFirstChild("GhostModels")

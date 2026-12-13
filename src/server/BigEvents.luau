@@ -30,8 +30,8 @@ BigEvents.Config = {
 	StillSpeed = 1.5, -- เร็วกว่านี้ (studs/วินาที) = ขยับ
 }
 -- ตัด Funeral (ขบวนแห่ศพ) ออกจากการสุ่มแล้ว (2026-11-16) · ตัด Pop (ปอบเคาะแผง) ออก (ผู้ใช้ 2026-11-21) เรียกได้จากแผง admin
--- ผีใหญ่ 3 ตัวสุ่มเกิดเท่ากัน (อย่างละ 1/3) และไม่ซ้ำตัวเดิมในคืนเดียว (CoreLoop.Big.roll)
-BigEvents.Kinds = { "Krasue", "Pret", "Saming" }
+-- ผีใหญ่ 4 ตัวสุ่มเกิดเท่ากัน (อย่างละ 1/4) และไม่ซ้ำตัวเดิมในคืนเดียว (CoreLoop.Big.roll) · แม่นาคเพิ่ม 2026-12-13 (server/MaeNakEvent)
+BigEvents.Kinds = { "Krasue", "Pret", "Saming", "MaeNak" }
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 if not remotes:FindFirstChild("BigFX") then -- เอฟเฟกต์เปรตบนเครื่องผู้เล่น (client/PretFX)
@@ -109,6 +109,7 @@ type Plan = {
 	giant: boolean?, -- เปรต: บทของตัวเอง (runGiant) แทนเดินตามผัง
 	knock: boolean?, -- เสียงเคาะแผงสังกะสีเป็นจังหวะตลอดช่วง Danger (ปอบเคาะแผง: เดิมเงียบ มีแค่ท่า 2026-11-08)
 	saming: boolean?, -- เสือสมิง (ต้นแบบ 2026-12-07): บทของตัวเองใน server/SamingEvent ตัวเสือชั่วคราวสร้างในโค้ด
+	maenak: boolean?, -- แม่นาค (2026-12-13): บทของตัวเองใน server/MaeNakEvent แขนยาวลอดช่องเหนือแผงควานครึ่งหน้าร้าน
 }
 
 -- ขบวนแห่ศพ: แบกโลง 2 คาน คานละ 2 คน (หน้า/หลัง ห่างกัน COFFIN_GAP) ศพห่อผ้าลอยตามหลัง
@@ -222,6 +223,13 @@ local function plans(): { [string]: Plan }
 			ghosts = {},
 			rules = SHUT_DARK,
 			saming = true,
+		},
+		-- แม่นาค (2026-12-13): ปิดแผง + ดับไฟเหมือนตัวอื่น + ถอยไปหลังร้าน (แขนควานครึ่งหน้า)
+		MaeNak = {
+			ghosts = {},
+			rules = SHUT_DARK,
+			maenak = true,
+			focus = "head",
 		},
 		Funeral = {
 			ghosts = procession(),
@@ -662,6 +670,9 @@ local function runGiant(kind: string, plan: Plan, ctx: any, group: Model, m: Mod
 		if not walk(stopX, 0.8) then
 			return false
 		end
+		-- ฟ้าแลบ (client/LightningFX) ตรงจังหวะสำคัญ: คนไม่กล้าเปิดไฟฉายก็ยังเห็นเปรต (ผู้ใช้ 2026-12-13)
+		--   มาหยุดหน้าร้าน / มือควานบนหลังคา (เริ่มลาก กลางทาง เคาะ: ผู้ใช้ขอให้ตรงจังหวะมือ) / หลอกว่าไปแล้วกลับมาตบหลังคา
+		fx:FireAllClients("flash", 1)
 		watch(true)
 		ctx.notice("Big_Danger", 10)
 		if not turn(Vector3.zAxis, 1.6) or not pause(1.2) then
@@ -675,12 +686,43 @@ local function runGiant(kind: string, plan: Plan, ctx: any, group: Model, m: Mod
 			return false
 		end
 		-- มือลูบหลังคา หยุดกลางร้าน แล้วเคาะ 1 ที
-		local x1 = x + 1.5
-		local z = handOnRoof(x - 10, x1, 2.8, 2.1)
-		if not pause(1.0 + 2.8 + 1.1) then
+		local x0h, x1 = x - 10, x + 1.5
+		-- จุดพีค (ผู้ใช้ 2026-12-13 "เปรตจืดสุด"): มือลากมาหยุดบนหลังคา แล้วเปรตแหวกสังกะสีหลังคา เง้อหน้าลงมามองในร้านทางช่องนั้น
+		--   (ผู้ใช้ 2026-12-14: งัดหลังคา+ลูกตาไม่สวย / เง้อลอดช่องเหนือแผงหน้าไม่ถึงช่อง -> "ให้แหวกสังกะสีแทน")
+		--   ท่าเง้อ + แหวกหลังคา = client/PretFX จาก attribute PeerT0/PeerDur/PeerX · ฟ้าแลบตอนหน้าลงมาถึงช่อง (แสงในร้านส่องหน้าจากข้างล่าง)
+		--   มือขวาค้างบนหลังคาตลอด แล้วตบหลังคาตอนถอยกลับ (หลังคาปิดลงก่อนนั้นนิดเดียว)
+		local PEER = 6.0 -- ลงมา 1.6 วิ + ค้างมอง + ถอยกลับ 0.9 วิ
+		local z = handOnRoof(x0h, x1, 2.8, 0.4 + PEER + 0.4)
+		-- ฟ้าแลบตอนมือลาก: แสงนอกร้านอยู่เหนือมือ (ส่องตัวมือ) แสงในร้าน 70% (เห็นหลังคาสั่น ฝุ่นร่วงตามมือ) · ฟ้าร้องครั้งแรกกับตอนหน้าลงมาถึงช่อง
+		--   ลองแสงในร้าน 35% ให้แสงลอดช่องหลังคาเด่น: หลังคาทึบ ลอดลงมาน้อย ในร้านมืดเกิน (ทดสอบ 2026-12-13)
+		local function flashHand(el: number, thunder: boolean)
+			local k = math.clamp(el / 2.8, 0, 1)
+			k = k * k * (3 - 2 * k)
+			fx:FireAllClients("flash", 1, Vector3.new(x0h + (x1 - x0h) * k, 24, z + 1), 0.7, thunder)
+		end
+		if not pause(1.0 + 0.5) then
 			return false
 		end
-		fx:FireAllClients("slam", Vector3.new(x1, 12, z), 0.8)
+		flashHand(0.5, true)
+		if not pause(1.4) then
+			return false
+		end
+		flashHand(1.9, false)
+		if not pause(1.3) then -- มือหยุด (1.0 + 2.8) แล้ว 0.4 วิ
+			return false
+		end
+		m:SetAttribute("PeerX", x)
+		m:SetAttribute("PeerDur", PEER)
+		m:SetAttribute("PeerT0", Workspace:GetServerTimeNow())
+		if not pause(1.7) then
+			return false
+		end
+		fx:FireAllClients("flash", 1, nil, 1, true) -- หน้าลงมาถึงช่องหลังคาที่แหวกพอดี
+		if not pause(PEER - 1.7) then
+			return false
+		end
+		m:SetAttribute("PeerT0", nil)
+		fx:FireAllClients("slam", Vector3.new(x1, 12, z), 0.9) -- ถอยกลับแล้วตบหลังคา
 		if not pause(1.6) then
 			return false
 		end
@@ -725,6 +767,7 @@ local function runGiant(kind: string, plan: Plan, ctx: any, group: Model, m: Mod
 			return false
 		end
 		fx:FireAllClients("slam", Vector3.new(x - 3, 12, z), 1)
+		fx:FireAllClients("flash", 1, Vector3.new(x - 3, 24, z + 1), 0.8, true)
 		if not pause(0.8) then
 			return false
 		end
@@ -749,6 +792,7 @@ local function runGiant(kind: string, plan: Plan, ctx: any, group: Model, m: Mod
 		-- จับได้: หยุด เล่นท่าโกรธ แล้วจางหายหลังผีหลอก
 		fx:FireAllClients("stop")
 		m:SetAttribute("HandT0", nil)
+		m:SetAttribute("PeerT0", nil)
 		m:SetAttribute("BowT0", nil)
 		GhostNPC.Play(m, "Shriek")
 		fx:FireAllClients("cry", headAt(false), 1.2, 1.1)
@@ -785,6 +829,17 @@ function BigEvents.Run(kind: string, ctx: { notice: (string, number, { Player }?
 			shutterClosed = shutterClosed,
 			activePlayers = activePlayers,
 			playerFault = playerFault,
+			checkOutside = checkOutside,
+			lightsOn = Power.LightsOn,
+			grace = cfg.Grace,
+			fade = fade,
+		})
+	end
+	if plan.maenak then
+		return require(script.Parent:WaitForChild("MaeNakEvent")).Run(kind, plan, ctx, group, {
+			groundAt = groundAt,
+			shutterClosed = shutterClosed,
+			activePlayers = activePlayers,
 			checkOutside = checkOutside,
 			lightsOn = Power.LightsOn,
 			grace = cfg.Grace,

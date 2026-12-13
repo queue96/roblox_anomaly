@@ -59,6 +59,7 @@ local FX = {
 	Big_Krasue = { focus = "rigged", tint = Color3.fromRGB(170, 20, 0) },
 	Big_Pret = { focus = "rigged", tint = Color3.fromRGB(50, 40, 30) },
 	Big_Saming = { focus = "rigged", tint = Color3.fromRGB(95, 25, 15) }, -- เสือสมิง: โคลนตัวเสือจริงเล็งตรงหน้าผ่าน EyeAnchor
+	Big_MaeNak = { focus = "rigged", tint = Color3.fromRGB(60, 70, 80) }, -- แม่นาค (server/MaeNakEvent): โคลนกลุ่ม เล็งหน้าผู้หญิง
 	-- ป้ายผี (server/RobuxShop): มีคนซื้อแกล้ง กระสือโผล่หลอกทุกคนในห้อง (source = แม่แบบ GhostModels.Krasue)
 	Prank_Poster = { focus = "rigged", tint = Color3.fromRGB(170, 20, 0) },
 	Big_Funeral = { focus = "rigged", tint = Color3.fromRGB(200, 200, 190), extra = "grey" },
