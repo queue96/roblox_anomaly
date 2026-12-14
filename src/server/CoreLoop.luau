@@ -26,6 +26,10 @@ local CONFIG = {
 	-- ครบยอดแล้ว: ฟ้าค่อยๆ สางนานเท่านี้ (วินาที) ระหว่างยังเล่นอยู่ แล้วจอดำ BlackFade วิ ค่อยเข้าคัทซีนเช้า (ผู้ใช้ 2026-11-06)
 	DawnSeconds = 14,
 	DawnBlackFade = 1.8,
+	-- ฉากจบ 6 PARANOID (ลูกค้าคนไหนก็ผีหมด!): ปิดแผงไล่ลูกค้าคนปกติครบเท่านี้ในคืนเดียว = จบคืนทันที (ผู้ใช้ 2026-12-15)
+	--   ไม่บวกกระดาน "รอดคืนมากที่สุด" และค่าเฝ้าร้าน 0฿ (กันปิดแผงใส่คน 10 คันเพื่อปั๊มจำนวนคืน) · ใบ้ขำๆ ตอนครบ ParanoidWarnAt
+	ParanoidRejects = 10,
+	ParanoidWarnAt = 8,
 	TargetMoney = 1000, -- เงินมาจากลูกค้าอย่างเดียว วัดจริงลูกค้ามาราย 95 วิ ได้ ~27-54 บาท/นาที (1200 -> 1000 ผู้ใช้ 2026-11-26; 1000 -> 1200 เมื่อ 2026-11-22 หลังดีเซลเหลือ 100; 1200 -> 1000 เมื่อ 2026-11-13; 800 -> 1200 เมื่อ 2026-11-08)
 	Prices = { 80, 100, 120 }, -- ราคาที่ผู้เล่นตอบได้ (เงินที่ได้ = ราคาที่ตอบ) [น้ำมันหลอด]
 	NormalPrice = 100, -- ไม่มีใครตอบ = ราคานี้
@@ -455,8 +459,8 @@ local offeringUntil = math.huge -- ศาลคุ้มครองถึงเ
 local offeringWarned = false
 -- สถิติคืนนี้ (หน้าสรุปผลตอนชนะ)
 type PStat = { name: string, fills: number, earned: number, ghosts: number, offerings: number }
-local stats = { anomalies = 0, caught = 0, fooled = 0, offerings = 0, incenseLost = 0, players = {} :: { [number]: PStat }, ghostLog = {} :: { { key: string, result: string, t: number } }, startedAt = 0 }
-local forcedEnding: string? = nil -- admin ทดสอบฉากจบแต่ละแบบ ("Ending_Normal" | "Ending_True" | "Ending_Secret")
+local stats = { anomalies = 0, caught = 0, fooled = 0, offerings = 0, incenseLost = 0, rejectedHumans = 0, players = {} :: { [number]: PStat }, ghostLog = {} :: { { key: string, result: string, t: number } }, startedAt = 0 }
+local forcedEnding: string? = nil -- admin ทดสอบฉากจบแต่ละแบบ ("Ending_Normal" | "Ending_True" | "Ending_Secret" | "Ending_Paranoid")
 local function pstat(who: string?): PStat?
 	local p = who and Players:FindFirstChild(who)
 	if not (p and p:IsA("Player")) then
@@ -471,6 +475,7 @@ local function pstat(who: string?): PStat?
 end
 local function resetStats()
 	stats.anomalies, stats.caught, stats.fooled, stats.offerings, stats.incenseLost = 0, 0, 0, 0, 0
+	stats.rejectedHumans = 0
 	table.clear(stats.players)
 	table.clear(stats.ghostLog)
 	stats.startedAt = os.clock()
@@ -1694,6 +1699,10 @@ devDecision.Event:Connect(function(choice: string)
 			else nil
 		money = math.max(money, CONFIG.TargetMoney) -- ลูปเกมจับได้แล้วเข้าคัทซีนเช้า + สรุปผล
 		broadcastHUD()
+	elseif choice == "win:paranoid" then
+		-- ฉากจบ 6: ทำเหมือนปิดแผงไล่ลูกค้าคนปกติครบโควตาแล้ว (ทางเดียวกับของจริง: ไม่บวกกระดาน ค่าเฝ้าร้าน 0)
+		forcedEnding = "Ending_Paranoid"
+		stats.rejectedHumans = math.max(stats.rejectedHumans, CONFIG.ParanoidRejects)
 	else
 		CoreLoop.Decide(choice, "DevDecision")
 	end
@@ -3264,7 +3273,11 @@ local function serveCustomer(c: Customer)
 			end)
 		else
 			say(SoundBank.PickLine({ "Rejected_1", "Rejected_2" }, speaker), speaker)
-			print("😤 ปิดร้านใส่ลูกค้าปกติ อดได้เงิน")
+			stats.rejectedHumans += 1
+			print("😤 ปิดร้านใส่ลูกค้าปกติ อดได้เงิน (คืนนี้ " .. stats.rejectedHumans .. " คน)")
+			if stats.rejectedHumans == CONFIG.ParanoidWarnAt then
+				Notice:FireAllClients("ParanoidWarn", 5) -- ใบ้รอบเดียว ไม่บอกตัวเลข
+			end
 		end
 		broadcastHUD()
 	elseif not leaveEarly then
@@ -3908,7 +3921,7 @@ end
 
 local function buildSummary(endingKey: string, newFor: { [number]: boolean }?): { [string]: any }
 	local trueBonus = endingKey == "Ending_True"
-	local bonusMult = if trueBonus then 1.2 else 1.0
+	local bonusMult = if trueBonus then 1.2 elseif endingKey == "Ending_Paranoid" then 0 else 1.0 -- PARANOID: ค่าเฝ้าร้าน 0฿
 	local rows = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		local s = stats.players[p.UserId] or { name = p.DisplayName, fills = 0, earned = 0, ghosts = 0, offerings = 0 }
@@ -3940,6 +3953,10 @@ local function pickWinEnding(): string
 		local f = forcedEnding
 		forcedEnding = nil
 		return f
+	end
+	-- ปิดแผงไล่ลูกค้าคนปกติครบโควตา -> ฉากจบ 6 (ลูกค้าคนไหนก็ผีหมด!) มาก่อนฉากจบอื่นทุกแบบ
+	if stats.rejectedHumans >= CONFIG.ParanoidRejects then
+		return "Ending_Paranoid"
 	end
 	-- ไม่เคยถวายขนมศาลเลยตลอดคืน -> ฉากจบลับ (กะดึกตลอดกาล)
 	if stats.offerings <= 0 then
@@ -4065,6 +4082,10 @@ function CoreLoop.Start()
 					-- ธูปดับหมด (เติมให้ผีครบ หรือทดสอบ) จบเกม
 					gameOver = true
 					print("💀 ธูปดับครบ 3 ดอก Game Over")
+				elseif stats.rejectedHumans >= CONFIG.ParanoidRejects then
+					-- ฉากจบ 6 PARANOID: จบคืนทันที (เช็กหลังลูกค้าคันที่ปิดแผงใส่ขับออกไปแล้ว) ไม่บวก "completions"
+					gameOver = true
+					print("🙈 ปิดแผงไล่ลูกค้าคนปกติครบ " .. CONFIG.ParanoidRejects .. " คน -> ฉากจบ PARANOID")
 				elseif money >= CONFIG.TargetMoney then
 					-- ครบโควตา (หลังลูกค้าคนล่าสุด หรือ admin สั่งชนะ)
 					gameOver = true

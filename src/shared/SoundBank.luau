@@ -292,6 +292,9 @@ SoundBank.DialogueUploadedIds = {
 	Outro_True_2 = "rbxassetid://87542475964114",
 	Outro_Secret_1 = "rbxassetid://104149202092747",
 	Outro_Secret_2 = "rbxassetid://113388967969022",
+	-- ฉากจบ 6 PARANOID (ลูกค้าคนไหนก็ผีหมด!) บทอีสาน อัดโดยผู้พัฒนา 2026-12-15
+	Outro_Paranoid_1 = "rbxassetid://97659135890309",
+	Outro_Paranoid_2 = "rbxassetid://106235841440308",
 
 	-- ขาจร: รถเครื่องเสียง / รถแห่
 	Party_Line = "rbxassetid://115037195700895",

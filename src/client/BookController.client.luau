@@ -263,6 +263,7 @@ local ENDING_ACCENT: { [string]: Color3 } = {
 	Ending_True = Color3.fromRGB(248, 212, 105),
 	Ending_Secret = Color3.fromRGB(205, 62, 98),
 	Ending_Beast = Color3.fromRGB(235, 138, 32),
+	Ending_Paranoid = Color3.fromRGB(245, 200, 75), -- ฉากจบ 6 สายฮา: เหลืองส้มอ่อน
 }
 local endingsList = new("ScrollingFrame", {
 	Name = "EndingsList",

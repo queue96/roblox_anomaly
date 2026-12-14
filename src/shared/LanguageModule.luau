@@ -238,6 +238,9 @@ LanguageModule.Dialogues = {
 	Outro_True_1 = { th = "โอ้โห! ยอดครบ แถมธูปที่ศาลยังติดครบสามดอกเลยเรอะ?", en = "Whoa! You hit the target and all three incense sticks are still burning?", es = "¡Guau! ¿Llegaste a la meta y los tres inciensos siguen encendidos?", pt = "Uau! Bateu a meta e os três incensos ainda estão acesos?", id = "Wah! Target tercapai dan ketiga dupa masih menyala semua?" },
 	Outro_True_2 = { th = "ของจริงว่ะ! งั้นมื้อนี้พี่เลี้ยงข้าวต้มพิเศษ แถมโบนัสให้ด้วย ขึ้นรถเลย!", en = "You're the real deal! Breakfast's on me, plus a bonus. Hop on!", es = "¡Eres increíble! El desayuno corre por mi cuenta, más un bono. ¡Sube!", pt = "Você mandou bem demais! O café é por minha conta, com bônus. Sobe aí!", id = "Hebat banget! Sarapan kutraktir, plus bonus. Ayo naik!" },
 	Outro_Secret_1 = { th = "เมื่อคืน... ไม่ได้เอาขนมไปให้ศาลใช่ไหม?", en = "Last night... you didn't leave any sweets at the shrine, did you?", es = "Anoche... no dejaste dulces en el santuario, ¿verdad?", pt = "Ontem à noite... você não deixou doces no santuário, né?", id = "Semalam... kamu tidak menaruh kue di rumah arwah, kan?" },
+	-- ฉากจบ 6 PARANOID (ผู้ใช้ 2026-12-15): เสียงพากย์อีสานใน SoundBank (Outro_Paranoid_1 / _2)
+	Outro_Paranoid_1 = { th = "นี่เอ็งพนมมือสวดใส่หน้าชาวบ้านแล้วดึงแผงปิดไล่เขาทั้งตำบลเลยเรอะ?!", en = "You prayed in the villagers' faces and slammed the shutter on the whole district?!", es = "¿¡Le rezaste en la cara a los vecinos y le cerraste la cortina a todo el pueblo?!", pt = "Você rezou na cara dos vizinhos e baixou a porta pro distrito inteiro?!", id = "Kamu berdoa di depan muka warga lalu menutup pintu seng ke seluruh kecamatan?!" },
+	Outro_Paranoid_2 = { th = "เขาโทรมาฟ้องพี่กันหมดแล้ว! ขึ้นรถเลย คืนหน้าไม่ต้องมาเฝ้าแล้ว!", en = "They've all called me to complain! Get on. Don't bother coming back tomorrow night!", es = "¡Ya me llamaron todos para quejarse! Súbete. ¡Mañana en la noche ni vengas!", pt = "Todo mundo me ligou pra reclamar! Sobe aí. Amanhã à noite nem precisa voltar!", id = "Semua orang sudah menelepon mengadu padaku! Naik. Besok malam tidak usah jaga lagi!" },
 	Outro_Secret_2 = { th = "ช่างเถอะ... ขึ้นรถสิ พี่จะพาไปส่ง", en = "Never mind... get in. I'll give you a ride.", es = "No importa... sube. Yo te llevo.", pt = "Deixa pra lá... entra aí. Eu te levo.", id = "Sudahlah... naik saja. Biar kuantar." },
 	-- ไม่ได้ถวายขนมศาล: ศาลไม่คุ้มครอง
 }
@@ -614,6 +617,8 @@ LanguageModule.UI = {
 	PrepPower = { th = "ติดเครื่องปั่นไฟ", en = "Start generator", es = "Arrancar generador", pt = "Ligar gerador", id = "Nyalakan genset" },
 	PrepFuel = { th = "เติมน้ำมันตู้", en = "Refuel pumps", es = "Cargar las bombas", pt = "Abastecer bombas", id = "Isi pompa" },
 	ShrineTimerCursed = { th = "ศาลไม่คุ้มครอง! ถวายขนม", en = "Unprotected! Offer sweets", es = "¡Sin protección! Ofrece dulces", pt = "Sem proteção! Ofereça doces", id = "Tidak terlindungi! Persembahkan kue" },
+	-- ฉากจบ 6 PARANOID: ใบ้ขำๆ รอบเดียวตอนปิดแผงไล่ลูกค้าคนปกติครบ CoreLoop CONFIG.ParanoidWarnAt (ไม่บอกตัวเลข)
+	ParanoidWarn = { th = "ชาวบ้านเริ่มซุบซิบกันทั้งตำบลแล้วว่าคนเฝ้าปั๊มเพี้ยน...", en = "The whole district is whispering that the pump attendant has lost it...", es = "Todo el pueblo ya murmura que el encargado de la gasolinera perdió la cabeza...", pt = "O distrito inteiro já está cochichando que o frentista pirou...", id = "Seluruh kecamatan mulai berbisik kalau penjaga pom sudah tidak waras..." },
 	ShrineOffered = { th = "ถวายขนมแล้ว ศาลคุ้มครองไปอีกพัก", en = "Sweets offered. The shrine will protect you for a while.", es = "Dulces ofrecidos. El santuario te protegerá por un rato.", pt = "Doces oferecidos. O santuário vai te proteger por um tempo.", id = "Kue sudah dipersembahkan. Rumah arwah akan melindungimu untuk sementara." },
 	-- สรุปผลจบคืน
 	SummaryTitle = { th = "รอดมาได้อีกคืน", en = "You Survived the Night", es = "Sobreviviste a la Noche", pt = "Você Sobreviveu à Noite", id = "Kamu Selamat Malam Ini" },
@@ -914,6 +919,7 @@ LanguageModule.AllEndingOrder = {
 	"Ending_True",
 	"Ending_Secret",
 	"Ending_Beast",
+	"Ending_Paranoid", -- ฉากจบ 6 (ผู้ใช้ 2026-12-15)
 }
 
 local BASE_ENDING_ORDER = {
@@ -1053,6 +1059,35 @@ LanguageModule.Endings = {
 			"Shift Malam Abadi",
 			"Kamu membiarkan rumah arwah kosong sepanjang malam...\nKendaraan penjemput di waktu subuh tak pernah sampai ke kota. Jalan tanah terus berputar kembali ke pom yang sama.\nPintu seng kembali terbuka... shift malammu tak akan pernah berakhir.",
 			"Apa yang terjadi... jika kamu membiarkan rumah arwah kosong semalaman?",
+		},
+	},
+	-- ฉากจบ 6 สายฮา (ผู้ใช้ 2026-12-15): ปิดแผงไล่ลูกค้าคนปกติครบ CoreLoop CONFIG.ParanoidRejects คนในคืนเดียว
+	Ending_Paranoid = {
+		label = "PARANOID ENDING",
+		th = {
+			"ลูกค้าคนไหนก็ผีหมด!",
+			"คุณระแวงหนักจนปิดแผงไล่ชาวบ้านผู้บริสุทธิ์ไปทั้งตำบล\nเช้าวันต่อมา พี่ชายขี่รถกลับมาด้วยสีหน้าเซ็งสุดขีดพร้อมกระป๋องเงินที่แทบว่างเปล่า\nอย่างน้อยคุณก็รอดมาได้ครบสามสิบสอง... ถึงจะโดนสั่งห้ามเข้าใกล้ปั๊มอีกตลอดชีวิตก็ตาม",
+			"จะเกิดอะไรขึ้น... ถ้าคุณมองลูกค้าคนไหนก็เป็นผีไปหมด จนไม่ยอมเปิดร้านให้ใครเลย?",
+		},
+		en = {
+			"Every Customer's a Ghost!",
+			"You got so paranoid you slammed the shutter on every innocent villager in the district.\nThe next morning, your brother rode back looking utterly fed up, holding a money tin that was almost empty.\nAt least you made it out in one piece... even if you're banned from the pump for life.",
+			"What happens... if every customer starts to look like a ghost, and you won't open up for anyone?",
+		},
+		es = {
+			"¡Todos los clientes son fantasmas!",
+			"Te pusiste tan paranoico que le cerraste la cortina a todos los vecinos inocentes del pueblo.\nA la mañana siguiente, tu hermano volvió con cara de hartazgo total y una lata de dinero casi vacía.\nAl menos saliste entero... aunque te prohibieron acercarte a la gasolinera de por vida.",
+			"¿Qué pasará... si todos los clientes te parecen fantasmas y no le abres a nadie?",
+		},
+		pt = {
+			"Todo Cliente é Fantasma!",
+			"Você ficou tão paranoico que baixou a porta na cara de todos os vizinhos inocentes do distrito.\nNa manhã seguinte, seu irmão voltou com cara de saco cheio e uma lata de dinheiro quase vazia.\nPelo menos você saiu inteiro... mesmo proibido de chegar perto do posto pelo resto da vida.",
+			"O que acontece... se todo cliente parecer um fantasma e você não abrir pra ninguém?",
+		},
+		id = {
+			"Semua Pembeli Itu Hantu!",
+			"Kamu begitu parno sampai menutup pintu seng di depan semua warga tak bersalah sekecamatan.\nKeesokan paginya, kakakmu datang dengan wajah super kesal sambil membawa kaleng uang yang hampir kosong.\nSetidaknya kamu selamat utuh... meski dilarang mendekati pom seumur hidup.",
+			"Apa yang terjadi... jika semua pembeli tampak seperti hantu, dan kamu tak mau melayani siapa pun?",
 		},
 	},
 	Ending_Beast = {

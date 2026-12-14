@@ -29,6 +29,7 @@ local ALLOWED = {
 	["curse:shake"] = true, ["curse:slow"] = true, ["curse:stumble"] = true,
 	intro = true, win = true, -- คัทซีนเปิดคืน / ชนะทันที (คัทซีนเช้า + สรุปผล)
 	["win:normal"] = true, ["win:true"] = true, ["win:secret"] = true, -- ทดสอบฉากจบแต่ละแบบ (ข้าวต้มมื้อเช้า / เจ้าที่คุ้มครอง / กะดึกตลอดกาล)
+	["win:paranoid"] = true, -- ฉากจบ 6 ลูกค้าคนไหนก็ผีหมด! (ไม่บวกกระดาน ค่าเฝ้าร้าน 0)
 	["linger:knock:build"] = true, ["linger:knock:mimic"] = true, ["linger:knock:fake"] = true, -- ปอบเคาะแผงแต่ละแบบ (shared/KnockPlan)
 	["linger:roof:fake"] = true, ["linger:roof:leave"] = true,
 	["linger:circle:inside"] = true, ["linger:circle:leave"] = true,
@@ -97,7 +98,7 @@ AdminRemote.OnServerEvent:Connect(function(p: Player, cmd: any)
 	end
 	-- คัทซีนแบบกำหนดจำนวนคน (Studio): "intro@3" / "win@5" / "win:secret@4" = ผู้เล่นจริง + หุ่นทดสอบเติมให้ครบ (Cutscene.luau อ่าน attribute ครั้งเดียวแล้วล้าง)
 	local cutKind, cutN = string.match(cmd, "^([%a:]+)@(%d)$")
-	if (cutKind == "intro" or cutKind == "win" or cutKind == "win:normal" or cutKind == "win:true" or cutKind == "win:secret") and RunService:IsStudio() then
+	if (cutKind == "intro" or cutKind == "win" or cutKind == "win:normal" or cutKind == "win:true" or cutKind == "win:secret" or cutKind == "win:paranoid") and RunService:IsStudio() then
 		local n = math.clamp(tonumber(cutN) or 0, 1, 6)
 		devDecision():SetAttribute("CutsceneDummies", math.max(0, n - #Players:GetPlayers()))
 		devDecision():Fire(cutKind)

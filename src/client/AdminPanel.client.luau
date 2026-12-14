@@ -443,6 +443,7 @@ local function start()
 	button(g, "🍚 จบ: ข้าวต้มมื้อเช้า", cutCmd("win:normal"))
 	button(g, "🙏 จบ: เจ้าที่คุ้มครอง", cutCmd("win:true"))
 	button(g, "🌑 จบ: กะดึกตลอดกาล", cutCmd("win:secret"))
+	button(g, "🙈 จบ: ลูกค้าคนไหนก็ผีหมด!", cutCmd("win:paranoid"))
 	button(g, "💀 จบ: สิ้นควันธูป", "lose", "danger")
 
 	-- ================================================================ แท็บ: ลูกค้า

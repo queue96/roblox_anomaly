@@ -1583,6 +1583,15 @@ local function outroBody(t: number, endingKey: string)
 	elseif endingKey == "Ending_Secret" then
 		line1, line2 = "Outro_Secret_1", "Outro_Secret_2"
 		hold1, hold2 = 3.4, 3.2
+	elseif endingKey == "Ending_Paranoid" then
+		-- ฉากจบ 6 (ลูกค้าคนไหนก็ผีหมด!): พี่ชายบ่นเซ็งๆ (เสียงยาวกว่า hold = รอจนพูดจบเอง) แล้วขับออกแบบฉากจบปกติ
+		line1, line2 = "Outro_Paranoid_1", "Outro_Paranoid_2"
+		hold1, hold2 = 4.2, 4.2
+		local drv = driverOf(v)
+		if drv then
+			local HumanEmotes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HumanEmotes")) :: any
+			HumanEmotes.Play(drv, "angry", hold1 + hold2 + 1.5)
+		end
 	end
 	if not say(t, line1, BROTHER, headOf(driverOf(v)), hold1) then
 		return v
