@@ -544,14 +544,25 @@ local function showBadEpilogue(endingKey: string, isNew: boolean, onDone: () -> 
 		TweenService:Create(titleLbl, TweenInfo.new(0.9), { TextTransparency = 0 }):Play()
 		TweenService:Create(rule, TweenInfo.new(0.9), { BackgroundTransparency = 0.25 }):Play()
 		task.wait(0.85)
-		canProceed = true
-		TweenService:Create(hintLbl, TweenInfo.new(0.6), { TextTransparency = 0.25 }):Play()
 		for _, l in ipairs(lineLabels) do
 			if badEpilogueToken ~= my or finished or not dead then return end
 			TweenService:Create(l, TweenInfo.new(0.85), { TextTransparency = 0 }):Play()
 			task.wait(1.35)
 		end
-		task.wait(4.5)
+		-- ไม่ข้ามเอง: ขึ้นครบทุกบรรทัดแล้วรอผู้เล่นกด/แตะไปต่อ (ผู้ใช้ 2026-12-11 "ผู้เล่นมักอ่านไม่ทัน")
+		--   กดได้หลังขึ้นครบเท่านั้น: กันกด/แตะค้างจากตอนผีหลอกแล้วการ์ดหายก่อนได้อ่าน
+		--   กันค้าง: มีคนกดเริ่มใหม่ = DeathChoice ปิดการ์ด · showDeath เผื่อปิดเองที่ BAD_EPILOGUE_MAX
+		canProceed = true
+		local waitStart = os.clock()
+		while not finished and badEpilogueToken == my and dead and os.clock() - waitStart < 150 do
+			TweenService:Create(hintLbl, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { TextTransparency = 0 }):Play()
+			task.wait(1.1)
+			if finished or badEpilogueToken ~= my or not dead then
+				break
+			end
+			TweenService:Create(hintLbl, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { TextTransparency = 0.55 }):Play()
+			task.wait(1.1)
+		end
 		proceed()
 	end)
 end
@@ -573,11 +584,14 @@ local function revealDeathUI()
 	end)
 end
 
+local deathSeq = 0
 local function showDeath()
 	if dead then
 		return
 	end
 	dead = true
+	deathSeq += 1
+	local myDeath = deathSeq
 	hideHud()
 	local rd = recapData
 	local isBeastEnding = rd ~= nil and rd.ending == "Ending_Beast"
@@ -613,8 +627,8 @@ local function showDeath()
 		local nf = rd.newFor
 		local isNew = type(nf) == "table" and (nf[localPlayer.UserId] == true or nf[tostring(localPlayer.UserId)] == true)
 		showBadEpilogue("Ending_Beast", isNew, revealDeathUI)
-		task.delay(25, function()
-			if dead and not buttons.Visible and restartBtn.Active then
+		task.delay(160, function() -- กันค้าง (การ์ดรอกดเอง 2026-12-11 เดิม 25 วิ)
+			if myDeath == deathSeq and dead and not buttons.Visible and restartBtn.Active then
 				closeBadEpilogue()
 				revealDeathUI()
 			end
@@ -688,13 +702,13 @@ local function showDeath()
 		local isNew = type(recapData.newFor) == "table" and (recapData.newFor[localPlayer.UserId] == true or recapData.newFor[tostring(localPlayer.UserId)] == true)
 		-- ให้กล้องแพนถอยขึ้นมองร่างตัวเองก่อน ~3.2 วิ แล้วขึ้นคำบรรยายฉากจบ "สิ้นควันธูป" -> ค่อยเข้าหน้าจอสรุป/เริ่มใหม่
 		task.delay(3.2, function()
-			if dead then
+			if myDeath == deathSeq and dead then
 				showBadEpilogue("Ending_Bad", isNew, revealDeathUI)
 			end
 		end)
 		-- กันค้าง: การ์ดปกติปิดเองไม่เกิน ~15 วิ ถ้ายังไม่มีปุ่ม = ปิดการ์ดแล้วขึ้นหน้าสรุป/ปุ่มเอง
-		task.delay(25, function()
-			if dead and not buttons.Visible and restartBtn.Active then -- (Active = false: มีคนกดเริ่มใหม่แล้ว ปุ่มซ่อนตั้งใจ)
+		task.delay(160, function() -- กันค้าง (การ์ดรอกดเอง 2026-12-11 เดิม 25 วิ)
+			if myDeath == deathSeq and dead and not buttons.Visible and restartBtn.Active then -- (Active = false: มีคนกดเริ่มใหม่แล้ว ปุ่มซ่อนตั้งใจ)
 				closeBadEpilogue()
 				revealDeathUI()
 			end

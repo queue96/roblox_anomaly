@@ -715,15 +715,25 @@ local function showEpilogue(endingKey: string, isNew: boolean, onDone: () -> ())
 		TweenService:Create(titleLbl, TweenInfo.new(0.9), { TextTransparency = 0 }):Play()
 		TweenService:Create(rule, TweenInfo.new(0.9), { BackgroundTransparency = 0.25 }):Play()
 		task.wait(0.85)
-		canProceed = true
-		TweenService:Create(hintLbl, TweenInfo.new(0.6), { TextTransparency = 0.25 }):Play()
 		for _, l in ipairs(lineLabels) do
 			if epilogueToken ~= my or finished then return end
 			TweenService:Create(l, TweenInfo.new(0.85), { TextTransparency = 0 }):Play()
 			task.wait(1.35)
 		end
-		-- อ่านจบแล้วรออีกพักค่อยไปหน้าสรุปอัตโนมัติ (ถ้ายังไม่กดข้าม)
-		task.wait(4.5)
+		-- กดไปต่อได้หลังขึ้นครบทุกบรรทัดเท่านั้น (กันกดค้างจากคัทซีนแล้วการ์ดหายก่อนได้อ่าน)
+		canProceed = true
+		-- ไม่ข้ามเอง: รอผู้เล่นกด/แตะไปต่อ (ผู้ใช้ 2026-12-11 "ผู้เล่นมักอ่านไม่ทัน") · ป้าย "แตะเพื่อไปต่อ" กะพริบช้าๆ ชวนกด
+		--   กันค้าง: server ปิดการ์ดเองตอนหมดเวลาหน้าสรุป (CoreLoop SummaryTimeout -> Summary "close") + เผื่อที่นี่อีก 150 วิ
+		local waitStart = os.clock()
+		while not finished and epilogueToken == my and os.clock() - waitStart < 150 do
+			TweenService:Create(hintLbl, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { TextTransparency = 0 }):Play()
+			task.wait(1.1)
+			if finished or epilogueToken ~= my then
+				break
+			end
+			TweenService:Create(hintLbl, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { TextTransparency = 0.55 }):Play()
+			task.wait(1.1)
+		end
 		proceed()
 	end)
 end
@@ -1027,10 +1037,6 @@ local function startCutscene(kind: string, endingKey: string?)
 	end
 	active = kind
 	clearSecretLight()
-	-- ล้างคิวเสียงลูกค้า/ผีที่ค้างจากก่อนเข้าคัทซีน เพื่อไม่ให้เสียงพากย์พี่ชายโดนรอคิวหรือดรอปทิ้ง
-	if SoundBank.ClearVoiceQueue then
-		pcall(SoundBank.ClearVoiceQueue)
-	end
 	if _G.ClearHauntEffects then
 		_G.ClearHauntEffects()
 	end
@@ -1093,9 +1099,6 @@ local function endCutscene(kind: string)
 		return
 	end
 	active = nil
-	if SoundBank.ClearVoiceQueue then
-		pcall(SoundBank.ClearVoiceQueue)
-	end
 	walkTarget = nil
 	table.clear(walkQueue)
 	clearOccluders() -- คืนความทึบตัวที่เคยจาง (คนอื่น / ชิ้นรถ)
@@ -1403,11 +1406,6 @@ remote.OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any)
 			end
 			if player.Character then
 				table.insert(list, player.Character)
-			end
-			if SoundBank.CutsceneVoiceInstances then
-				for _, snd in ipairs(SoundBank.CutsceneVoiceInstances()) do
-					table.insert(list, snd)
-				end
 			end
 			-- รถส่งมาแบบ Persistent: รอให้ชิ้นส่วนมาครบสักครู่ (จำนวนชิ้นหยุดเพิ่ม)
 			local last, still = -1, 0

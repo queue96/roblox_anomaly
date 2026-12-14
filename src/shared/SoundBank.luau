@@ -1334,6 +1334,7 @@ local VOICE_QUEUE_MAX_WAIT = 10 -- รอคิวนานเกินนี้
 local VOICE_GAP = 0.15 -- เว้นจังหวะหายใจระหว่างประโยค
 local voiceQueue: { { play: () -> Sound?, maxLen: number, t: number } } = {}
 local voiceQueueRunning = false
+local voiceQueueLastTick = 0
 local voiceQueueToken = 0
 local activeVoiceSound: Sound? = nil
 local playVoiceFile -- ประกาศไว้ก่อน ตัวจริงอยู่ท้ายไฟล์
@@ -1342,91 +1343,102 @@ local function isCutsceneKey(key: string): boolean
 	return string.sub(key, 1, 6) == "Intro_" or string.sub(key, 1, 6) == "Outro_"
 end
 
--- ล้างคิวเสียงพากย์และหยุดประโยคที่กำลังเล่นอยู่ (เรียกตอนเริ่ม/ข้ามคัทซีน เพื่อไม่ให้เสียงลูกค้าเก่ามาค้างหรือทำเสียงคัทซีนโดนดรอป)
+-- ล้างคิวเสียงพากย์ (กันค้าง: ไม่ทำให้ voiceQueueRunning ติดค้างเด็ดขาด)
 function SoundBank.ClearVoiceQueue()
 	voiceQueueToken += 1
 	table.clear(voiceQueue)
 	local s = activeVoiceSound
 	activeVoiceSound = nil
 	if s and s.Parent then
-		s:Stop()
-		s:Destroy()
+		pcall(function()
+			s:Stop()
+			s:Destroy()
+		end)
 	end
 end
 
 local function runVoiceQueue()
 	voiceQueueRunning = true
-	while #voiceQueue > 0 do
-		local myToken = voiceQueueToken
-		local item = table.remove(voiceQueue, 1)
-		if os.clock() - item.t > VOICE_QUEUE_MAX_WAIT then
-			if VOICE_LOG then
-				print("VOICE_DROP|รอคิวนานเกินเลยไม่ได้เล่น")
+	voiceQueueLastTick = os.clock()
+	local ok, err = pcall(function()
+		while #voiceQueue > 0 do
+			voiceQueueLastTick = os.clock()
+			local myToken = voiceQueueToken
+			local item = table.remove(voiceQueue, 1)
+			if not item then
+				break
 			end
-		else
-			local snd = item.play()
-			if snd then
-				activeVoiceSound = snd
-				local t0 = os.clock()
-				local loadWait = if snd.Parent == SoundService then 6 else 3
-				-- รอจนไฟล์โหลดและเล่นจบ (หรือถูกลบ / ครบเวลาสูงสุดของไฟล์นั้น / โหลดไม่ขึ้น)
-				while
-					voiceQueueToken == myToken
-					and snd.Parent
-					and (snd.IsPlaying or (not snd.IsLoaded and os.clock() - t0 < loadWait))
-					and os.clock() - t0 < item.maxLen
-				do
-					task.wait(0.05)
+			if os.clock() - item.t > VOICE_QUEUE_MAX_WAIT then
+				if VOICE_LOG then
+					print("VOICE_DROP|รอคิวนานเกินเลยไม่ได้เล่น")
 				end
-				if activeVoiceSound == snd then
-					activeVoiceSound = nil
-				end
-				if voiceQueueToken == myToken then
-					task.wait(VOICE_GAP)
+			else
+				local playOk, snd = pcall(item.play)
+				if playOk and snd then
+					activeVoiceSound = snd
+					local t0 = os.clock()
+					local loadWait = if snd.Parent == SoundService then 5 else 3
+					-- รอจนไฟล์โหลดและเล่นจบ (หรือถูกลบ / ครบเวลาสูงสุดของไฟล์นั้น / โหลดไม่ขึ้น)
+					while
+						voiceQueueToken == myToken
+						and snd.Parent
+						and (snd.IsPlaying or (not snd.IsLoaded and os.clock() - t0 < loadWait))
+						and os.clock() - t0 < item.maxLen
+					do
+						voiceQueueLastTick = os.clock()
+						task.wait(0.05)
+					end
+					if activeVoiceSound == snd then
+						activeVoiceSound = nil
+					end
+					if voiceQueueToken == myToken then
+						voiceQueueLastTick = os.clock()
+						task.wait(VOICE_GAP)
+					end
+				elseif not playOk then
+					warn("[SoundBank] เล่นเสียงพากย์พลาด:", snd)
 				end
 			end
 		end
+	end)
+	if not ok then
+		warn("[SoundBank] voiceQueue error:", err)
 	end
+	activeVoiceSound = nil
 	voiceQueueRunning = false
 end
 
 local function enqueueVoice(play: () -> Sound?, maxLen: number)
 	table.insert(voiceQueue, { play = play, maxLen = maxLen, t = os.clock() })
+	-- ตัวกู้คิวอัตโนมัติ: ถ้าคิวค้างไม่ขยับเกิน 5 วิ ให้ปลดล็อกแล้วเริ่มรันใหม่ทันที
+	if voiceQueueRunning and os.clock() - voiceQueueLastTick > 5 then
+		voiceQueueRunning = false
+	end
 	if not voiceQueueRunning then
 		task.spawn(runVoiceQueue)
 	end
 end
 
--- โหลดเสียงพากย์ทั้งหมดไว้ตั้งแต่เข้าเกม (ฝั่ง Client): โหลดเสียงคัทซีน (Intro_/Outro_) ก่อน แล้วค่อยแบ่งชุดโหลดเสียงลูกค้า
--- ไม่แบนไฟล์จาก TimedOut (เน็ตช้า/มือถือตอนเข้าเกมอาจโหลดไม่ทันชั่วคราว แต่เปิดเล่นจริงได้) และไม่แบนเสียงคัทซีนถาวร
-local badVoiceIds: { [string]: boolean } = {}
-local voicePreloadFolder: Folder? = nil
-local cutsceneVoiceList: { Sound } = {}
-
-local function ensureVoicePreloadFolder(): Folder
-	if voicePreloadFolder and voicePreloadFolder.Parent then
-		return voicePreloadFolder
+-- โหลดเสียงพากย์ทั้งหมดไว้ตั้งแต่เข้าเกม (ฝั่ง Client): เล่นได้ทันที ไม่ต้องรอดึงไฟล์ตอนลูกค้าพูด
+-- ไม่แบนไฟล์เสียงลง badVoiceIds ถาวร (ถ้าเน็ตสะดุดตอนเข้าเกมแล้วโดนแบนจะทำให้เสียงลูกค้าหายทั้งเกม)
+local voicePreloadStarted = false
+function SoundBank.PreloadVoices()
+	if voicePreloadStarted then
+		return
 	end
-	local existing = SoundService:FindFirstChild("VoicePreload")
-	if existing and existing:IsA("Folder") then
-		voicePreloadFolder = existing
-		return existing
+	voicePreloadStarted = true
+	local folder = SoundService:FindFirstChild("VoicePreload")
+	if not (folder and folder:IsA("Folder")) then
+		local nf = Instance.new("Folder")
+		nf.Name = "VoicePreload"
+		nf.Parent = SoundService
+		folder = nf
 	end
-	local folder = Instance.new("Folder")
-	folder.Name = "VoicePreload"
-	folder.Parent = SoundService
-	voicePreloadFolder = folder
-	return folder
-end
-
-function SoundBank.CutsceneVoiceInstances(): { Sound }
-	if #cutsceneVoiceList > 0 then
-		return cutsceneVoiceList
-	end
-	local folder = ensureVoicePreloadFolder()
+	local list: { Sound } = {}
+	local keyOf: { [string]: string } = {}
 	for key, id in pairs(SoundBank.DialogueUploadedIds) do
-		if isCutsceneKey(key) and type(id) == "string" and id ~= "" then
-			local s = folder:FindFirstChild(key)
+		if type(id) == "string" and id ~= "" then
+			local s = (folder :: Folder):FindFirstChild(key)
 			if not (s and s:IsA("Sound")) then
 				local ns = Instance.new("Sound")
 				ns.Name = key
@@ -1434,63 +1446,18 @@ function SoundBank.CutsceneVoiceInstances(): { Sound }
 				ns.Parent = folder
 				s = ns
 			end
-			table.insert(cutsceneVoiceList, s :: Sound)
-		end
-	end
-	return cutsceneVoiceList
-end
-
-function SoundBank.PreloadVoices()
-	local folder = ensureVoicePreloadFolder()
-	local cutsceneList = SoundBank.CutsceneVoiceInstances()
-	local otherList: { Sound } = {}
-	local keyOf: { [string]: string } = {}
-	for key, id in pairs(SoundBank.DialogueUploadedIds) do
-		if type(id) == "string" and id ~= "" then
+			table.insert(list, s :: Sound)
 			keyOf[id] = key
-			if not isCutsceneKey(key) then
-				local s = folder:FindFirstChild(key)
-				if not (s and s:IsA("Sound")) then
-					local ns = Instance.new("Sound")
-					ns.Name = key
-					ns.SoundId = id
-					ns.Parent = folder
-					s = ns
-				end
-				table.insert(otherList, s :: Sound)
-			end
 		end
 	end
 	task.spawn(function()
-		-- 1) เสียงคัทซีนมาก่อน (9 ไฟล์) ไม่ติดคิวหลังเสียงลูกค้า 150 ไฟล์
-		if #cutsceneList > 0 then
-			pcall(function()
-				ContentProvider:PreloadAsync(cutsceneList, function(contentId: string, status: Enum.AssetFetchStatus)
-					if status == Enum.AssetFetchStatus.Failure then
-						warn("[SoundBank] โหลดเสียงคัทซีนไม่ขึ้น: " .. tostring(keyOf[contentId]) .. " " .. contentId)
-					end
-				end)
+		pcall(function()
+			ContentProvider:PreloadAsync(list, function(contentId: string, status: Enum.AssetFetchStatus)
+				if status == Enum.AssetFetchStatus.Failure then
+					warn("[SoundBank] โหลดเสียงพากย์ไม่ขึ้น: " .. tostring(keyOf[contentId]) .. " " .. contentId)
+				end
 			end)
-		end
-		-- 2) เสียงลูกค้าแบ่งโหลดทีละ 20 ไฟล์ ลดโอกาสชนแบนด์วิดท์มือถือจน TimedOut
-		local BATCH = 20
-		for i = 1, #otherList, BATCH do
-			local chunk = {}
-			for j = i, math.min(i + BATCH - 1, #otherList) do
-				table.insert(chunk, otherList[j])
-			end
-			pcall(function()
-				ContentProvider:PreloadAsync(chunk, function(contentId: string, status: Enum.AssetFetchStatus)
-					if status == Enum.AssetFetchStatus.Failure then
-						local k = keyOf[contentId]
-						if not (k and isCutsceneKey(k)) then
-							badVoiceIds[contentId] = true
-						end
-						warn("[SoundBank] โหลดเสียงพากย์ไม่ขึ้น: " .. tostring(k) .. " " .. contentId)
-					end
-				end)
-			end)
-		end
+		end)
 	end)
 end
 
@@ -1542,7 +1509,7 @@ function SoundBank.PlayDialogueVoice(dialogueKey: string, speakerInfo: any, head
 	local dubbedId: string? = nil
 	for _, k in ipairs(candidates) do
 		local id = SoundBank.DialogueUploadedIds[k]
-		if type(id) == "string" and id ~= "" and not badVoiceIds[id] then
+		if type(id) == "string" and id ~= "" then
 			dubbedId, genderKey = id, k
 			break
 		end
