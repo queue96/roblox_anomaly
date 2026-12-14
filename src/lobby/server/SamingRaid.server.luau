@@ -12,7 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local ENABLED = true
+local ENABLED = false -- ปิด 2026-12-14: ธีมอัปเดตแม่นาค (MaeNakWard) แทน
 -- โปสเตอร์อัปเดต "เงาร้ายในพงไพร" (ผู้ใช้ 2026-12-09 ทำมาเอง ภาษาไทยอย่างเดียว ไม่บอกตรงๆ ว่าเป็นสมิง)
 --   ใส่ "rbxassetid://<รหัสรูป>" ทีละใบ · ว่าง = ใบนั้นไม่ขึ้น (ไม่มีกระดาษเปล่า)
 --   newspaper = หนังสือพิมพ์ "สยามวิกาล" (บอร์ดข้างป้ายเตือนหน้ากรง)

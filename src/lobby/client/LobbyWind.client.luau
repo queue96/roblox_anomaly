@@ -93,6 +93,14 @@ local function scan(container: Instance, background: boolean?)
 				local face = m.CFrame.LookVector
 				local axis = Vector3.new(0, 1, 0):Cross(Vector3.new(face.X, 0, face.Z))
 				add({ m }, top, 12, 0.9, { axis = if axis.Magnitude > 0.01 then axis.Unit else TILT_AXIS, flutter = 0.5 })
+			elseif m:IsA("BasePart") and name == "WardCloth" then
+				-- ผ้ายันต์/ธงผ้าบนสายสิญจน์ (server/MaeNakWardBuild): แกว่งรอบจุดที่ผูกกับด้าย
+				local top = m:GetAttribute("HangAt")
+				if typeof(top) == "Vector3" then
+					local face = m.CFrame.LookVector
+					local axis = Vector3.new(0, 1, 0):Cross(Vector3.new(face.X, 0, face.Z))
+					add({ m }, top, 10, 0.85, { axis = if axis.Magnitude > 0.01 then axis.Unit else TILT_AXIS, flutter = 0.45 })
+				end
 			end
 			continue
 		end
@@ -141,6 +149,17 @@ local forest = lobby:FindFirstChild("Forest")
 if forest then
 	scan(forest, true)
 end
+-- เขตอาคมแม่นาค (server/MaeNakWard สร้างตอนรัน): ผ้ายันต์ ธงผ้า ต้นกล้วยข้างฉัตร
+task.spawn(function()
+	if game:GetService("ReplicatedStorage"):GetAttribute("MaeNakWard") == false then
+		return
+	end
+	local ward = Workspace:WaitForChild("MaeNakWard", 20)
+	if ward then
+		task.wait(1) -- รอลูกๆ replicate ครบ
+		scan(ward)
+	end
+end)
 
 -- หมอกพื้นลอยตามลม
 for _, d in ipairs(lobby:GetDescendants()) do
