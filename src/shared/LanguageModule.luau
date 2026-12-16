@@ -266,6 +266,19 @@ LanguageModule.Dialogues = {
 	Outro_Paranoid_1 = { th = "นี่เอ็งพนมมือสวดใส่หน้าชาวบ้านแล้วดึงแผงปิดไล่เขาทั้งตำบลเลยเรอะ?!", en = "You prayed in the villagers' faces and slammed the shutter on the whole district?!", es = "¿¡Le rezaste en la cara a los vecinos y le cerraste la cortina a todo el pueblo?!", pt = "Você rezou na cara dos vizinhos e baixou a porta pro distrito inteiro?!", id = "Kamu berdoa di depan muka warga lalu menutup pintu seng ke seluruh kecamatan?!" },
 	Outro_Paranoid_2 = { th = "เขาโทรมาฟ้องพี่กันหมดแล้ว! ขึ้นรถเลย คืนหน้าไม่ต้องมาเฝ้าแล้ว!", en = "They've all called me to complain! Get on. Don't bother coming back tomorrow night!", es = "¡Ya me llamaron todos para quejarse! Súbete. ¡Mañana en la noche ni vengas!", pt = "Todo mundo me ligou pra reclamar! Sobe aí. Amanhã à noite nem precisa voltar!", id = "Semua orang sudah menelepon mengadu padaku! Naik. Besok malam tidak usah jaga lagi!" },
 	Outro_Secret_2 = { th = "ช่างเถอะ... ขึ้นรถสิ พี่จะพาไปส่ง", en = "Never mind... get in. I'll give you a ride.", es = "No importa... sube. Yo te llevo.", pt = "Deixa pra lá... entra aí. Eu te levo.", id = "Sudahlah... naik saja. Biar kuantar." },
+	-- ฉากจบคืนวันพระ 7–10 (คัทซีน 2026-12-16) ยังไม่มีเสียงพากย์: ขึ้นซับอย่างเดียว
+	Outro_Abbot_1 = { th = "คืนวันพระ... ผีแรงที่สุดในรอบเดือน", en = "Wan Phra night... the spirits are strongest of the whole month.", es = "La noche de Wan Phra... los espíritus son los más fuertes del mes.", pt = "A noite de Wan Phra... os espíritos ficam mais fortes do mês.", id = "Malam Wan Phra... roh-roh paling kuat sebulan ini." },
+	Outro_Abbot_2 = { th = "แต่โยมเอาอยู่ทุกตัว... เจริญพร", en = "Yet you held every one of them back... bless you.", es = "Y aun así los contuviste a todos... que tengas bendiciones.", pt = "Mesmo assim você segurou cada um deles... que seja abençoado.", id = "Tapi kamu menahan semuanya... semoga diberkahi." },
+	Outro_WanPhraAlms_1 = { th = "เห็นไหม เช้าวันพระแบบนี้พระเดินผ่านหน้าปั๊มพอดีเลย", en = "See that? On a Wan Phra morning like this, the monks walk right past the pump.", es = "¿Ves? En una mañana de Wan Phra como esta, los monjes pasan justo frente a la gasolinera.", pt = "Viu? Numa manhã de Wan Phra assim, os monges passam bem na frente do posto.", id = "Lihat? Pagi Wan Phra begini, para biksu lewat tepat di depan pom." },
+	Outro_WanPhraAlms_2 = { th = "ได้ใส่บาตรด้วยเหรอ? บุญหล่นทับเลยนะเอ็ง ขึ้นรถ ไปกินข้าวต้มกัน", en = "You even gave alms? That's a load of merit. Hop on, let's get rice soup.", es = "¿Hasta diste limosna? Eso es mucho mérito. Súbete, vamos por sopa de arroz.", pt = "Você até deu esmola? É muito mérito. Sobe aí, vamos tomar sopa de arroz.", id = "Kamu sempat bersedekah juga? Pahalamu banyak. Naik, kita makan bubur." },
+	Outro_WanPhraShaman_1 = { th = "เมื่อกี้หลวงตามาหยุดคุยกับเอ็งเหรอ? ปกติท่านไม่แวะคุยกับใครนะเว้ย", en = "Was that the abbot talking to you just now? He never stops to talk to anyone.", es = "¿Era el abad hablando contigo? Él nunca se detiene a hablar con nadie.", pt = "Era o abade falando com você agora há pouco? Ele nunca para pra conversar com ninguém.", id = "Tadi kepala biara berhenti bicara denganmu? Beliau tak pernah mampir bicara dengan siapa pun." },
+	Outro_WanPhraShaman_2 = { th = "ท่าทางเอ็งจะได้เป็นหมอผีประจำปั๊มแล้วล่ะ ขึ้นรถ!", en = "Looks like you're the pump's shaman now. Get on!", es = "Parece que ahora eres el chamán de la gasolinera. ¡Súbete!", pt = "Parece que agora você é o xamã do posto. Sobe!", id = "Sepertinya kamu sudah jadi dukun pom bensin. Naik!" },
+	Outro_WanPhraDark_1 = { th = "เมื่อคืนเงียบดีไหม?", en = "Was it quiet last night?", es = "¿Estuvo tranquila la noche?", pt = "A noite foi tranquila?", id = "Semalam sepi?" },
+	Outro_WanPhraDark_2 = { th = "...ไม่ต้องเล่าก็ได้ บางเรื่องก็ไม่ต้องรู้หรอก ขึ้นรถ", en = "...You don't have to tell me. Some things are better left unknown. Get in.", es = "...No tienes que contármelo. Hay cosas que es mejor no saber. Sube.", pt = "...Não precisa me contar. Certas coisas é melhor não saber. Entra.", id = "...Tak usah cerita. Ada hal yang lebih baik tak diketahui. Naik." },
+	Outro_Taken_1 = { th = "เฮ้ย... ไปไหนกันหมดวะ?", en = "Hey... where did everyone go?", es = "Oye... ¿adónde se fueron todos?", pt = "Ei... cadê todo mundo?", id = "Hei... semua pada ke mana?" },
+	Outro_Taken_2 = { th = "ไฟฉายยังเปิดค้างอยู่เลย...", en = "The flashlight's still on...", es = "La linterna sigue encendida...", pt = "A lanterna ainda está acesa...", id = "Senternya masih menyala..." },
+	Merit_ListTitle = { th = "รายนามผู้ล่วงลับ", en = "Names of the Departed", es = "Nombres de los Difuntos", pt = "Nomes dos Falecidos", id = "Nama-nama Mendiang" },
+	Merit_ListSub = { th = "อุทิศส่วนกุศล วันพระ ณ วัดท้ายทุ่ง", en = "Merit dedication · Wan Phra · Temple at the edge of the fields", es = "Dedicación de mérito · Wan Phra · Templo al final de los campos", pt = "Dedicação de mérito · Wan Phra · Templo no fim dos campos", id = "Persembahan pahala · Wan Phra · Kuil di ujung sawah" },
 	-- ไม่ได้ถวายขนมศาล: ศาลไม่คุ้มครอง
 }
 
@@ -287,6 +300,7 @@ LanguageModule.Names = {
 	Name_ParadeHost = { th = "เจ้าภาพงานบวช", en = "Ordination host", es = "Anfitrión de la ordenación", pt = "Anfitrião da ordenação", id = "Tuan rumah penahbisan" },
 	Name_ParadeCrowd = { th = "ขบวนแห่", en = "Parade crowd", es = "Comitiva", pt = "Cortejo", id = "Rombongan arak-arakan" },
 	Name_Brother = { th = "พี่ชาย", en = "Big Brother", es = "Hermano", pt = "Irmão", id = "Abang" },
+	Name_Abbot = { th = "หลวงตา", en = "Old Abbot", es = "Viejo abad", pt = "Velho abade", id = "Kepala biara tua" },
 }
 
 function LanguageModule.GetName(key: string, localeId: string?): string
@@ -389,6 +403,7 @@ LanguageModule.UI = {
 	GiveUpBtn = { th = "ออกจากเกม", en = "Leave game", es = "Salir del juego", pt = "Sair do jogo", id = "Keluar game" },
 	GiveUpConfirm = { th = "แน่ใจ? แตะอีกครั้ง", en = "Sure? Tap again", es = "¿Seguro? Toca otra vez", pt = "Certeza? Toque de novo", id = "Yakin? Tekan lagi" },
 	BookDetails = { th = "ลักษณะ", en = "Details", es = "Detalles", pt = "Detalhes", id = "Detail" },
+	BookNewBadge = { th = "ใหม่!", en = "NEW!", es = "¡NUEVO!", pt = "NOVO!", id = "BARU!" }, -- ป้ายผีใหม่ของอัปเดต (LanguageModule.NewInUpdate)
 	BookNotFound = { th = "ยังไม่พบ", en = "Not found yet", es = "Aún no encontrado", pt = "Ainda não encontrado", id = "Belum ditemukan" },
 	BookBack = { th = "กลับ", en = "Back", es = "Volver", pt = "Voltar", id = "Kembali" },
 	BookTraits = { th = "ลักษณะและวิธีสังเกต", en = "What to look for", es = "Cómo reconocerlo", pt = "Como reconhecer", id = "Ciri-cirinya" },
@@ -631,12 +646,16 @@ LanguageModule.UI = {
 	SpiritHouseName = { th = "ศาลพระภูมิ", en = "Spirit House", es = "Casa de los Espíritus", pt = "Casa dos Espíritos", id = "Rumah Arwah" },
 	ShrineHungry = { th = "ศาลพระภูมิยังไม่ได้รับของถวาย... รีบเอาขนมไปถวายก่อนจะมีเรื่อง", en = "The spirit house has no offering... bring sweets before something happens.", es = "La casa de los espíritus no tiene ofrenda... lleva dulces antes de que pase algo.", pt = "A casa dos espíritos está sem oferenda... leve doces antes que algo aconteça.", id = "Rumah arwah tidak punya sesaji... bawa kue sebelum sesuatu terjadi." },
 	ShrineCursed = { th = "ศาลไม่คุ้มครองแล้ว... เอาขนมไปถวายเดี๋ยวนี้!", en = "The shrine no longer protects you... offer sweets now!", es = "El santuario ya no te protege... ¡ofrece dulces ahora!", pt = "O santuário não te protege mais... ofereça doces agora!", id = "Rumah arwah tidak melindungimu lagi... persembahkan kue sekarang!" },
-	WanPhraStart = { th = "🌕 คืนนี้เป็นคืนวันพระ... พวกมันแรงกว่าปกติ! (เป้า 1,200฿ · รอด +2 คืน)", en = "🌕 Tonight is Wan Phra Night... they are far fiercer! (1,200฿ quota · +2 nights)", es = "🌕 Esta noche es Wan Phra... ¡son mucho más feroces! (Meta 1,200฿ · +2 noches)", pt = "🌕 Hoje é Noite de Wan Phra... eles estão bem mais ferozes! (Meta 1,200฿ · +2 noites)", id = "🌕 Malam ini Malam Wan Phra... mereka jauh lebih ganas! (Target 1,200฿ · +2 malam)" },
+	WanPhraStart = { th = "🌕 คืนนี้เป็นคืนวันพระ... พวกมันแรงกว่าปกติ! (เป้า 1,400฿ · รอด +2 คืน)", en = "🌕 Tonight is Wan Phra Night... they are far fiercer! (1,400฿ quota · +2 nights)", es = "🌕 Esta noche es Wan Phra... ¡son mucho más feroces! (Meta 1,400฿ · +2 noches)", pt = "🌕 Hoje é Noite de Wan Phra... eles estão bem mais ferozes! (Meta 1,400฿ · +2 noites)", id = "🌕 Malam ini Malam Wan Phra... mereka jauh lebih ganas! (Target 1,400฿ · +2 malam)" },
 	WanPhraFinalStretch = { th = "ใกล้รุ่งสางแล้ว... แต่พวกมันยังไม่ยอมปล่อยไป", en = "Dawn is close... yet they refuse to let you leave", es = "Casi amanece... pero aún no te dejan marchar", pt = "Quase amanhece... mas eles ainda não deixam você ir", id = "Fajar hampir tiba... namun mereka belum mau melepaskanmu" },
 	-- กองกอย (server/Kongkoi): ใบ้แค่เสียงกับนิสัยของมัน ไม่บอกทิศหรือเรื่องไฟฉาย ให้ผู้เล่นค้นพบเอง (ผู้ใช้เลือกข้อความ 2026-12-11)
 	Kongkoi_Hint = { th = "ก๊อย... ก๊อย... จ้องมันไว้! หันหนีเมื่อไหร่มันขยับ!", en = "Koi... koi... Keep staring at it! Look away and it moves!", es = "Koi... koi... ¡Míralo fijo! ¡Si apartas la vista, se mueve!", pt = "Koi... koi... Fique olhando pra ele! Se desviar, ele se move!", id = "Koi... koi... Terus tatap dia! Begitu berpaling, ia bergerak!" },
 	-- ผีโพง (server/PhiPhong แพทเทิร์นไฟดับที่ 2): ค้างไว้จนมันคลานผ่านไป (HUDController priority 1 เหมือนกองกอย)
-	PhiPhong_Hint = { th = "แสงเขียวเรี่ยดิน... ห้ามส่องไฟใส่มัน และอย่าเพิ่งเปิดไฟร้านจนกว่ามันจะไป!", en = "A pale green glow crawls outside... Don't shine your flashlight on it, and don't turn on the shop lights until it leaves!", es = "Un brillo verde se arrastra afuera... ¡No lo alumbres con la linterna ni enciendas las luces hasta que se vaya!", pt = "Um brilho verde rasteja lá fora... Não aponte a lanterna pra ele e não ligue as luzes da loja até ele ir embora!", id = "Cahaya hijau merangkak di luar... Jangan sorot dengan senter dan jangan nyalakan lampu toko sampai ia pergi!" },
+	PhiPhong_Hint = { th = "แสงเขียวเรี่ยดิน... มันตามแสงไฟ! อย่าเปิดไฟฉายค้างไว้ข้างนอก และอย่าเพิ่งเปิดไฟร้านจนกว่ามันจะไป!", en = "A pale green glow crawls outside... It follows light! Don't keep your flashlight on outside, and don't turn on the shop lights until it leaves!", es = "Un brillo verde se arrastra afuera... ¡Sigue la luz! No dejes la linterna encendida afuera ni enciendas las luces hasta que se vaya.", pt = "Um brilho verde rasteja lá fora... Ele segue a luz! Não deixe a lanterna acesa lá fora e não ligue as luzes da loja até ele ir embora!", id = "Cahaya hijau merangkak di luar... Ia mengikuti cahaya! Jangan biarkan senter menyala di luar, dan jangan nyalakan lampu toko sampai ia pergi!" },
+	-- บทลงโทษไฟฉาย (server/PhiPhong 2026-12-16): ถูกแสงล่อ (เห็นคนเดียว) / โกรธครั้งที่ 2 / คลั่ง (HUDController prioNarr.PHIPHONG_WARN = priority 1 ทับข้อความใบ้ได้)
+	PhiPhong_Lured = { th = "แสงเขียวหันมาทางคุณ... มันได้กลิ่นไฟฉาย! เก็บไฟฉายเดี๋ยวนี้!", en = "The green glow turns toward you... It smells your flashlight! Put it away now!", es = "El brillo verde se gira hacia ti... ¡Huele tu linterna! ¡Guárdala ya!", pt = "O brilho verde se vira pra você... Ele sente o cheiro da lanterna! Guarde agora!", id = "Cahaya hijau berbalik ke arahmu... Ia mencium sentermu! Simpan sekarang!" },
+	PhiPhong_Anger2 = { th = "มันเริ่มจำแสงไฟได้แล้ว... อีกครั้งเดียว มันจะคลั่งใส่ทุกคนที่อยู่ข้างนอก!", en = "It's starting to remember the light... One more time and it will rage at everyone outside!", es = "Empieza a recordar la luz... ¡Una vez más y atacará a todos los que estén afuera!", pt = "Ele está começando a lembrar da luz... Mais uma vez e ele vai atacar todo mundo lá fora!", id = "Ia mulai mengingat cahaya... Sekali lagi dan ia akan mengamuk pada semua yang di luar!" },
+	PhiPhong_Rampage = { th = "มันคลั่งแล้ว! <b><font color=\"#FF4A3D\">วิ่งเข้าร้านแล้วปิดแผง!</font></b>", en = "It's enraged! <b><font color=\"#FF4A3D\">Get inside and close the shutter!</font></b>", es = "¡Está enfurecido! <b><font color=\"#FF4A3D\">¡Entra y baja la persiana!</font></b>", pt = "Ele enlouqueceu! <b><font color=\"#FF4A3D\">Entre e feche a porta de enrolar!</font></b>", id = "Ia mengamuk! <b><font color=\"#FF4A3D\">Masuk dan tutup rolling door!</font></b>" },
 	PhiPhong_GenWarn = { th = "⚠ แสงเขียวยังอยู่ข้างนอก — อย่าเพิ่งเปิดไฟร้านจนกว่ามันจะไป!", en = "⚠ The green glow is still outside — don't turn on the shop lights yet!", es = "⚠ El brillo verde sigue afuera — ¡aún no enciendas las luces!", pt = "⚠ O brilho verde ainda está lá fora — não ligue as luzes ainda!", id = "⚠ Cahaya hijau masih di luar — jangan nyalakan lampu dulu!" },
 	-- ผีขี่คอ / ผีอำเพื่อน (server/ShoulderGhost + client/ShoulderGhostFX)
 	ShoulderGhostAttached = { th = "ไหล่หนักผิดปกติ... ลองก้มลงมอง หรือเรียกเพื่อนมาสวด [G] ใกล้ๆ!", en = "Your shoulders feel unbearably heavy... look down, or call a friend to pray [G] nearby!", es = "Sientes los hombros muy pesados... mira abajo o llama a un amigo para que rece [G] cerca!", pt = "Seus ombros estão pesados demais... olhe para baixo ou chame um amigo para rezar [G] por perto!", id = "Bahumu terasa sangat berat... lihat ke bawah, atau panggil teman untuk berdoa [G] di dekatmu!" },
@@ -758,6 +777,8 @@ LanguageModule.UI = {
 	QC_Shutter = { th = "ฉันลดแผงเอง", en = "I'll drop the shutter", es = "Yo bajo la cortina", pt = "Eu baixo a porta", id = "Aku tutup rolling door" },
 	QC_Generator = { th = "ไฟดับ! ไปสตาร์ทเครื่องปั่นไฟ", en = "Power's out! Start the generator", es = "¡Sin luz! Arranca el generador", pt = "Sem luz! Ligue o gerador", id = "Mati lampu! Nyalakan genset" },
 	QC_Help = { th = "ช่วยด้วย!", en = "Help!", es = "¡Ayuda!", pt = "Socorro!", id = "Tolong!" },
+	QC_ShoulderHelp = { th = "ผีขี่คอ! มาสวดให้หน่อย", en = "Ghost on my shoulders! Pray for me", es = "¡Un fantasma en mis hombros! Reza por mí", pt = "Fantasma nos meus ombros! Reze por mim", id = "Ada hantu di pundakku! Doakan aku" }, -- ตามสถานการณ์ (แทนช่วยด้วย)
+	QC_NoLight = { th = "เก็บไฟฉาย! ผีโพง ห้ามส่อง!", en = "Flashlights off! Phi Phong, don't shine it!", es = "¡Apaguen las linternas! Phi Phong, ¡no lo alumbren!", pt = "Desliguem as lanternas! Phi Phong, não iluminem!", id = "Matikan senter! Phi Phong, jangan disorot!" }, -- ตามสถานการณ์ (แทนฉันดับไฟเอง)
 	QC_Ok = { th = "โอเค!", en = "OK!", es = "¡OK!", pt = "OK!", id = "OK!" }, -- ไม่อยู่ในวงล้อแล้ว (2026-12-11 แทนด้วย QC_Kongkoi)
 	-- กองกอยขยับตอนไม่มีใครมอง: บอกเพื่อนให้จ้องไว้ (ไม่บอกเรื่องไฟฉาย ให้ผู้เล่นค้นพบเอง เหมือน Kongkoi_Hint)
 	QC_Kongkoi = { th = "กองกอยมา! จ้องมันไว้", en = "Kongkoi! Keep your eyes on it", es = "¡Kongkoi! No le quites la vista", pt = "Kongkoi! Não tire os olhos dele", id = "Kongkoi! Terus tatap dia" },
@@ -830,6 +851,20 @@ LanguageModule.BookOrder = {
 	"Anomaly_FieldEyes",
 	"Anomaly_Contorted",
 	-- "Anomaly_NoUmbrella" ตัดระบบฝนตกแล้ว (2026-11-16)
+}
+-- ผีใหม่ของอัปเดตล่าสุด: สมุดผีติดป้าย "ใหม่!" บนการ์ดจนกว่าผู้เล่นจะเจอตัวนั้น (ผู้ใช้ 2026-12-17)
+--   อัปเดตครั้งหน้า: เปลี่ยนรายการนี้เป็นผีของอัปเดตนั้น (ว่างไว้ = ไม่มีป้าย)
+LanguageModule.NewInUpdate = {
+	Big_MaeNak = true,
+	Scenery_PhiPhong = true,
+	Scenery_ShoulderGhost = true,
+	Scenery_Doppelganger = true,
+	Anomaly_Flies = true,
+	Anomaly_LongNeck = true,
+	Anomaly_Puppet = true,
+	Anomaly_PrayBack = true,
+	Anomaly_FieldEyes = true,
+	Anomaly_Contorted = true,
 }
 LanguageModule.Book = {
 	Anomaly_Headless = {
@@ -937,8 +972,8 @@ LanguageModule.Book = {
 		en = { "Phi Kongkoi", "A one-legged spirit in the rice fields calling \"koi... koi\". It only hops closer when no one is looking. Keep your eyes on it to hold it still, then shine your flashlight to drive it back into the dark." }, es = { "Phi Kongkoi", "Un espíritu de una sola pierna en los arrozales que llama \"koi... koi\". Solo salta más cerca cuando nadie mira. Mantenlo a la vista para detenerlo y alúmbralo con la linterna para hacerlo retroceder." }, pt = { "Phi Kongkoi", "Um espírito de uma perna só nos arrozais chamando \"koi... koi\". Ele só pula para mais perto quando ninguém está olhando. Mantenha os olhos nele para detê-lo e use a lanterna para fazê-lo recuar." }, id = { "Phi Kongkoi", "Hantu berkaki satu di sawah yang memanggil \"koi... koi\". Ia hanya melompat mendekat saat tak ada yang melihat. Terus awasi agar ia berhenti, lalu sorot dengan senter untuk mengusirnya mundur." },
 	},
 	Scenery_PhiPhong = {
-		th = { "ผีโพง", "ผีทุ่งจมูกเรืองแสงสีเขียวอ่อน โผล่มาคลานหาของกินตอนไฟดับ ห้ามเอาไฟฉายไปส่องใส่มัน และห้ามเปิดไฟร้านจนกว่ามันจะคลานผ่านไป ไม่งั้นมันจะคลั่งพุ่งเข้ามาทันที" },
-		en = { "Phi Phong", "A rural night spirit with a pale green glow from its nostrils that creeps across the fields during blackouts. Keep your flashlight beam off it and do not turn the shop lights back on until it has passed, or it will charge in a frenzy." }, es = { "Phi Phong", "Un espíritu rural con un brillo verde pálido en la nariz que se arrastra por los campos durante los apagones. No lo alumbres con la linterna ni enciendas las luces de la tienda hasta que pase, o embestirá enfurecido." }, pt = { "Phi Phong", "Um espírito rural com um brilho verde pálido saindo das narinas que rasteja pelos campos durante apagões. Não aponte a lanterna para ele e não ligue as luzes da loja até ele passar, ou ele avançará furioso." }, id = { "Phi Phong", "Hantu sawah dengan cahaya hijau pucat dari hidungnya yang merangkak saat listrik padam. Jangan sorot ia dengan senter dan jangan nyalakan lampu toko sebelum ia lewat, atau ia akan menerjang dengan ganas." },
+		th = { "ผีโพง", "ผีทุ่งจมูกเรืองแสงสีเขียวอ่อน โผล่มาคลานหาของกินตอนไฟดับ มันตามแสง: เปิดไฟฉายค้างไว้ข้างนอกมันจะคลานเข้าหา แสงสะท้อนน้ำในนาก็ทำให้มันรู้ตัว ห้ามส่องใส่มัน และห้ามเปิดไฟร้านจนกว่ามันจะคลานผ่านไป ถ้าทำให้มันโกรธครบ 3 ครั้งในคืนเดียว มันจะพุ่งใส่ทุกคนที่อยู่นอกร้าน" },
+		en = { "Phi Phong", "A rural night spirit with a pale green glow from its nostrils that creeps across the fields during blackouts. It follows light: keep a flashlight on outside and it crawls toward you, and even a beam glinting off the paddy water catches its eye. Keep your light off it and do not turn the shop lights back on until it has passed. Anger it three times in one night and it charges everyone outside." }, es = { "Phi Phong", "Un espíritu rural con un brillo verde pálido en la nariz que se arrastra por los campos durante los apagones. Sigue la luz: si dejas la linterna encendida afuera se arrastra hacia ti, y hasta el reflejo en el agua del arrozal lo alerta. No lo alumbres ni enciendas las luces de la tienda hasta que pase. Si lo enfureces tres veces en una noche, embiste a todos los que estén afuera." }, pt = { "Phi Phong", "Um espírito rural com um brilho verde pálido saindo das narinas que rasteja pelos campos durante apagões. Ele segue a luz: deixe a lanterna acesa lá fora e ele rasteja até você, e até o reflexo na água do arrozal o alerta. Não aponte a lanterna para ele e não ligue as luzes da loja até ele passar. Irrite-o três vezes numa noite e ele avança contra todos lá fora." }, id = { "Phi Phong", "Hantu sawah dengan cahaya hijau pucat dari hidungnya yang merangkak saat listrik padam. Ia mengikuti cahaya: biarkan senter menyala di luar dan ia merangkak mendekatimu, bahkan pantulan cahaya di air sawah pun membuatnya waspada. Jangan sorot ia dan jangan nyalakan lampu toko sebelum ia lewat. Buat ia marah tiga kali dalam satu malam dan ia menerjang semua yang di luar." },
 	},
 	Scenery_ShoulderGhost = {
 		th = { "ผีขี่คอ", "ผีเด็กที่แอบกระโดดเกาะคอเพื่อนในทีม ทำให้เดินช้าลงและก้มมองเห็นเท้าห้อยอยู่ข้างอก ตาเปล่ามองไม่เห็น เพื่อนต้องเปิดตาทิพย์ [G] แล้วเข้ามาสวดใกล้ๆ ครบ 3 วินาทีเพื่อไล่มันลง" },
@@ -1007,6 +1042,11 @@ LanguageModule.AllEndingOrder = {
 	"Ending_Secret",
 	"Ending_Beast",
 	"Ending_Paranoid", -- ฉากจบ 6 (ผู้ใช้ 2026-12-15)
+	-- ฉากจบคืนวันพระ 7–10 (ผู้ใช้ 2026-12-16): 7–9 ชนะคืนวันพระ (แทนจบปกติ) · 10 ธูปดับหมดในคืนวันพระ (แทนจบสิ้นควันธูป)
+	"Ending_WanPhraAlms",
+	"Ending_WanPhraShaman",
+	"Ending_WanPhraDark",
+	"Ending_WanPhraTaken",
 }
 
 local BASE_ENDING_ORDER = {
@@ -1016,8 +1056,35 @@ local BASE_ENDING_ORDER = {
 	"Ending_Secret",
 }
 
+-- สวิตช์ตัวเดียวสำหรับเปิด/ปิดฉากจบคืนวันพระ 7–10 (เลื่อนไปอัปเดต 1.3 ผู้ใช้ 2026-12-17 "ตอนนี้น่าจะไม่ทัน")
+--   false = ไม่ออกในเกม: ชนะคืนวันพระได้ฉากจบเดิม (จบปกติ ฯลฯ) · แพ้คืนวันพระได้สิ้นควันธูป · สมุดไม่โชว์ (นับ 6 ฉากจบ)
+--   โค้ดคัทซีน/ข้อความ/สถิติยังอยู่ครบ (server/Cutscene WP.*, CoreLoop.WanPhraWinEnding, NS_*) · เปิดคืน = ตั้ง true
+--   ใน Studio เปิดดูชั่วคราวได้ด้วย ReplicatedStorage:SetAttribute("EnableWanPhraEndings", true)
+LanguageModule.WanPhraEndingsEnabled = false
+LanguageModule.WAN_PHRA_ENDINGS = { Ending_WanPhraAlms = true, Ending_WanPhraShaman = true, Ending_WanPhraDark = true, Ending_WanPhraTaken = true }
+
+function LanguageModule.IsWanPhraEndingsEnabled(): boolean
+	if LanguageModule.WanPhraEndingsEnabled then
+		return true
+	end
+	return game:GetService("RunService"):IsStudio() and game:GetService("ReplicatedStorage"):GetAttribute("EnableWanPhraEndings") == true
+end
+
+local function withoutWanPhra(order: { string }, keep: boolean): { string }
+	if keep then
+		return order
+	end
+	local out = {}
+	for _, k in ipairs(order) do
+		if not LanguageModule.WAN_PHRA_ENDINGS[k] then
+			table.insert(out, k)
+		end
+	end
+	return out
+end
+
 -- ฉากจบที่เปิดให้ผู้เล่นเก็บในเกมจริงตอนนี้ (4 แบบเมื่อ BeastEndingEnabled = false, 5 แบบเมื่อ true)
-LanguageModule.EndingOrder = if LanguageModule.BeastEndingEnabled then LanguageModule.AllEndingOrder else BASE_ENDING_ORDER
+LanguageModule.EndingOrder = withoutWanPhra(if LanguageModule.BeastEndingEnabled then LanguageModule.AllEndingOrder else BASE_ENDING_ORDER, LanguageModule.WanPhraEndingsEnabled)
 
 function LanguageModule.IsBeastEndingVisible(): boolean
 	if LanguageModule.BeastEndingEnabled then
@@ -1029,10 +1096,8 @@ function LanguageModule.IsBeastEndingVisible(): boolean
 end
 
 function LanguageModule.ActiveEndingOrder(): { string }
-	if LanguageModule.IsBeastEndingVisible() then
-		return LanguageModule.AllEndingOrder
-	end
-	return BASE_ENDING_ORDER
+	local base = if LanguageModule.IsBeastEndingVisible() then LanguageModule.AllEndingOrder else BASE_ENDING_ORDER
+	return withoutWanPhra(base, LanguageModule.IsWanPhraEndingsEnabled())
 end
 
 LanguageModule.Endings = {
@@ -1203,6 +1268,119 @@ LanguageModule.Endings = {
 			"Suara dari Semak",
 			"Lampu gubuk tetap menyala... hingga bayangan besar menerjang masuk ke dalam gelap.\nKeesokan paginya, kakakmu kembali ke pom dan hanya menemukan pintu seng penuh cakaran yang terbuka, sebelah sandal di tanah, senter yang masih menyala di rerumputan, dan jejak kaki besar yang menghilang ke dalam hutan.\nMalam berikutnya... terdengar suara memanggil nama kakakmu dari tepi sawah.\nSuara yang sangat dikenalnya... suaramu sendiri.",
 			"Apa yang terjadi... jika kamu membiarkan lampu menyala dan pintu seng terbuka saat ada suara memanggil namamu dari sawah?",
+		},
+	},
+	-- ฉากจบคืนวันพระ 7–10 (ผู้ใช้ 2026-12-16) ไม่มีเลือด/ศพ ความหลอนมาจากการบอกเป็นนัย
+	Ending_WanPhraAlms = {
+		label = "ALMS ENDING",
+		th = {
+			"ใส่บาตรรุ่งเช้า",
+			"รุ่งเช้าหลังคืนวันพระ พระสงฆ์เดินบิณฑบาตเรียงแถวมาตามถนนลูกรัง\nคุณใส่ข้าวเหนียวลงบาตรด้วยมือที่ยังสั่นอยู่\nปลายทุ่งมีเงาจางๆ ของสิ่งที่มาเมื่อคืนยืนพนมมือรับส่วนบุญ... แล้วค่อยๆ เลือนหายไปกับแสงแดด",
+			"รอดจากคืนวันพระให้ได้",
+		},
+		en = {
+			"Morning Alms",
+			"The morning after Wan Phra, a line of monks walks the dirt road on their alms round.\nYou place sticky rice in their bowls with hands that are still shaking.\nAt the edge of the field, faint shapes from last night stand with palms pressed together, sharing the merit... then fade into the sunlight.",
+			"Survive Wan Phra Night.",
+		},
+		es = {
+			"Limosna al Amanecer",
+			"La mañana después de Wan Phra, una fila de monjes recorre el camino de tierra pidiendo limosna.\nPones arroz glutinoso en sus cuencos con las manos aún temblorosas.\nAl borde del campo, figuras tenues de anoche juntan las palmas para recibir el mérito... y se desvanecen con la luz del sol.",
+			"Sobrevive a la Noche de Wan Phra.",
+		},
+		pt = {
+			"Esmola ao Amanhecer",
+			"Na manhã depois de Wan Phra, uma fila de monges percorre a estrada de terra recolhendo esmolas.\nVocê coloca arroz glutinoso nas tigelas com as mãos ainda tremendo.\nNa beira do campo, vultos fracos da noite passada juntam as mãos para receber o mérito... e somem com a luz do sol.",
+			"Sobreviva à Noite de Wan Phra.",
+		},
+		id = {
+			"Sedekah Pagi",
+			"Pagi setelah Malam Wan Phra, barisan biksu berjalan di jalan tanah untuk menerima dana makanan.\nKamu menaruh ketan ke mangkuk mereka dengan tangan yang masih gemetar.\nDi ujung sawah, sosok-sosok samar dari semalam berdiri menangkupkan tangan menerima pahala... lalu memudar bersama sinar matahari.",
+			"Bertahanlah melewati Malam Wan Phra.",
+		},
+	},
+	Ending_WanPhraShaman = {
+		label = "SHAMAN ENDING",
+		th = {
+			"หมอผีประจำปั๊ม",
+			"คืนวันพระที่ผีแรงที่สุดในรอบเดือน คุณไล่สิ่งที่ปลอมเป็นเพื่อนและสิ่งที่ขี่คอเพื่อนได้ทุกตัว ไม่พลาดเลยสักครั้ง\nรุ่งเช้าหลวงตาเจ้าอาวาสเดินผ่านหน้าปั๊ม หยุดมองคุณนิ่งๆ แล้วพยักหน้าช้าๆ\nตั้งแต่วันนั้น ชาวบ้านแถวนี้เรียกคุณว่า \"หมอผีประจำปั๊ม\"",
+			"คืนวันพระ: ไล่ผีพรายจำแลงหรือผีขี่คอให้สำเร็จ โดยไม่พลาดผีพิเศษตัวไหนเลย",
+		},
+		en = {
+			"The Pump's Shaman",
+			"On the night the spirits are strongest, you drove off everything that wore a friend's face or rode a friend's shoulders, without a single slip.\nAt dawn the old abbot walks past the pump, studies you in silence, then slowly nods.\nFrom that day on, the villagers call you \"the pump's shaman.\"",
+			"Wan Phra Night: drive off the Shapeshifting Phrai or the Shoulder-Riding Ghost, and never fail against any special ghost.",
+		},
+		es = {
+			"El Chamán de la Gasolinera",
+			"En la noche en que los espíritus son más fuertes, ahuyentaste a todo lo que llevaba la cara de un amigo o cabalgaba sobre sus hombros, sin un solo error.\nAl amanecer, el viejo abad pasa por la gasolinera, te observa en silencio y asiente despacio.\nDesde ese día, los aldeanos te llaman \"el chamán de la gasolinera\".",
+			"Noche de Wan Phra: ahuyenta al Phrai Impostor o al Fantasma a Hombros sin fallar contra ningún fantasma especial.",
+		},
+		pt = {
+			"O Xamã do Posto",
+			"Na noite em que os espíritos são mais fortes, você expulsou tudo o que usava o rosto de um amigo ou montava em seus ombros, sem nenhum deslize.\nAo amanhecer, o velho abade passa pelo posto, te observa em silêncio e acena devagar.\nDesde aquele dia, os moradores te chamam de \"o xamã do posto\".",
+			"Noite de Wan Phra: expulse o Phrai Impostor ou o Fantasma nos Ombros sem falhar contra nenhum fantasma especial.",
+		},
+		id = {
+			"Dukun Pom Bensin",
+			"Di malam saat roh-roh paling kuat, kamu mengusir semua yang memakai wajah teman atau menunggangi bahunya, tanpa satu pun kesalahan.\nSaat fajar, kepala biara tua lewat di depan pom, menatapmu diam-diam, lalu mengangguk pelan.\nSejak hari itu, warga sekitar memanggilmu \"dukun pom bensin\".",
+			"Malam Wan Phra: usir Hantu Peniru (Phrai) atau Hantu Penunggang Bahu tanpa gagal melawan hantu khusus mana pun.",
+		},
+	},
+	Ending_WanPhraDark = {
+		label = "DARKNESS ENDING",
+		th = {
+			"ไม่เคยส่องมัน",
+			"ผีโพงคลานผ่านหน้าปั๊มในความมืด แสงเขียวจากจมูกมันลอยห่างออกไปทีละนิด\nคุณกำไฟฉายไว้แน่นตลอดเวลา แต่ไม่เคยกดเปิดใส่มันเลยสักครั้ง\nรุ่งเช้าพี่ชายถามว่าเมื่อคืนเงียบดีไหม คุณยิ้มแล้วตอบสั้นๆ ว่า \"บางอย่างก็ไม่ควรส่องดู\"",
+			"คืนวันพระ: ให้ผีโพงโผล่มาแล้วผ่านไป โดยที่มันไม่โกรธเลยสักครั้ง",
+		},
+		en = {
+			"Never Shone a Light",
+			"Phi Phong crawled past the pump in the dark, the green glow of its nose drifting slowly away.\nYou gripped your flashlight the whole time, but never once turned it on.\nIn the morning your brother asks if the night was quiet. You smile and say only, \"Some things are better left unseen.\"",
+			"Wan Phra Night: let Phi Phong appear and pass by without ever angering it.",
+		},
+		es = {
+			"Nunca lo Alumbré",
+			"Phi Phong pasó gateando frente a la gasolinera en la oscuridad, y el brillo verde de su nariz se alejó poco a poco.\nApretaste la linterna todo el tiempo, pero nunca la encendiste.\nPor la mañana tu hermano pregunta si la noche estuvo tranquila. Sonríes y solo dices: \"Hay cosas que es mejor no ver\".",
+			"Noche de Wan Phra: deja que Phi Phong aparezca y pase sin enojarlo ni una vez.",
+		},
+		pt = {
+			"Nunca Iluminei",
+			"Phi Phong passou rastejando pelo posto no escuro, e o brilho verde do nariz foi se afastando devagar.\nVocê segurou a lanterna o tempo todo, mas nunca a acendeu.\nDe manhã seu irmão pergunta se a noite foi tranquila. Você sorri e diz apenas: \"Certas coisas é melhor não ver\".",
+			"Noite de Wan Phra: deixe Phi Phong aparecer e passar sem irritá-lo nenhuma vez.",
+		},
+		id = {
+			"Tak Pernah Menyorotnya",
+			"Phi Phong merangkak melewati pom dalam gelap, cahaya hijau dari hidungnya perlahan menjauh.\nKamu menggenggam senter sepanjang waktu, tapi tak sekali pun menyalakannya.\nPaginya kakakmu bertanya apakah malam tadi sepi. Kamu tersenyum dan hanya berkata, \"Ada hal yang lebih baik tak dilihat.\"",
+			"Malam Wan Phra: biarkan Phi Phong muncul dan lewat tanpa membuatnya marah sekali pun.",
+		},
+	},
+	Ending_WanPhraTaken = {
+		label = "TAKEN ENDING",
+		th = {
+			"ถูกพาไปในงานบุญ",
+			"รุ่งเช้าพี่ชายมาถึงปั๊ม ร้านเงียบสนิท เหลือแค่ไฟฉายของคุณที่ยังเปิดค้างอยู่บนเคาน์เตอร์\nที่วัดท้ายทุ่ง หลวงตากำลังอ่านรายชื่อผู้ล่วงลับเพื่อกรวดน้ำอุทิศส่วนบุญของวันพระ\nชื่อสุดท้ายในใบนั้น... คือชื่อของคุณ",
+			"คืนวันพระ: ปล่อยให้ธูปดับจนหมดทั้ง 3 ดอก",
+		},
+		en = {
+			"Taken to the Merit Rite",
+			"At dawn your brother arrives at the pump. The shop is silent; only your flashlight is left on the counter, still switched on.\nAt the temple by the fields, the old monk reads the names of the departed for the Wan Phra merit dedication.\nThe last name on the list... is yours.",
+			"Wan Phra Night: let all three incense sticks go out.",
+		},
+		es = {
+			"Llevado al Rito de Mérito",
+			"Al amanecer tu hermano llega a la gasolinera. La tienda está en silencio; solo queda tu linterna sobre el mostrador, todavía encendida.\nEn el templo junto a los campos, el viejo monje lee los nombres de los difuntos para la dedicación de mérito de Wan Phra.\nEl último nombre de la lista... es el tuyo.",
+			"Noche de Wan Phra: deja que se apaguen los tres inciensos.",
+		},
+		pt = {
+			"Levado ao Rito de Mérito",
+			"Ao amanhecer seu irmão chega ao posto. A loja está em silêncio; só sobrou sua lanterna no balcão, ainda acesa.\nNo templo perto dos campos, o velho monge lê os nomes dos falecidos para a dedicação de mérito de Wan Phra.\nO último nome da lista... é o seu.",
+			"Noite de Wan Phra: deixe os três incensos se apagarem.",
+		},
+		id = {
+			"Dibawa ke Upacara Pahala",
+			"Saat fajar kakakmu tiba di pom. Toko sunyi; hanya tersisa sentermu di meja, masih menyala.\nDi kuil dekat sawah, biksu tua membacakan nama-nama mendiang untuk persembahan pahala Wan Phra.\nNama terakhir di daftar itu... adalah namamu.",
+			"Malam Wan Phra: biarkan ketiga dupa padam.",
 		},
 	},
 }

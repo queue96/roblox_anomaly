@@ -222,6 +222,8 @@ local FACE_SWAP: { [string]: { [string]: string } } = {
 	Anomaly_PrayBack = { human_base = "ghost_shroud", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
 	Anomaly_FieldEyes = { human_base = "ghost_shadow", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shadow" },
 	Anomaly_Contorted = { human_base = "ghost_funeral_man", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_man" },
+	-- ผีพรายจำแลง: ร่างปลอมเป็นเพื่อน (HumanNPC ตัวเดียวกับลูกค้า) ตอนหลอกเผยหน้าผีจริง (ผู้ใช้ 2026-12-16)
+	Scenery_Doppelganger = { human_base = "ghost_shadow", human_female = "ghost_shadow", human_elder_male = "ghost_shadow", human_elder_female = "ghost_shadow", human_child = "ghost_shadow", human_ajarn_dam = "ghost_shadow" }, -- ผู้ใช้เลือกตัวเงาดำทุกร่าง
 }
 local function swapBody(key: string?, driver: Instance): Model?
 	local set = key and FACE_SWAP[key]
@@ -358,7 +360,14 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 		return nil
 	end
 	local anomalyProps = Workspace:FindFirstChild("AnomalyProps")
-	if focus == "tani" and anomalyProps and anomalyProps:FindFirstChild("PhiTaniGhostModel") then
+	-- ผีพรายจำแลง: ร่างผีจาก GhostModels แทนหน้าเพื่อนที่มันปลอมมา (ท่า/ทิศเดียวกับตัวในฉาก)
+	local doppelDriver = if key == "Scenery_Doppelganger" and focus == "rigged" and source then source:FindFirstChild("DriverNPC") else nil
+	local doppelGhost = if doppelDriver then swapBody(key, doppelDriver) else nil
+	if doppelDriver and doppelGhost then
+		table.insert(roots, doppelDriver)
+		doppelGhost.Parent = m
+		focusPart = boneFocus(doppelGhost, "head")
+	elseif focus == "tani" and anomalyProps and anomalyProps:FindFirstChild("PhiTaniGhostModel") then
 		local c = addClone(anomalyProps.PhiTaniGhostModel)
 		for _, d in ipairs(c:GetDescendants()) do
 			if d:IsA("BasePart") and d.Name ~= "RootPart" then

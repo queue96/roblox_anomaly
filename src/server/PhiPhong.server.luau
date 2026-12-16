@@ -21,16 +21,18 @@ local Workspace = game:GetService("Workspace")
 local AnomalyBook = require(script.Parent:WaitForChild("AnomalyBook"))
 local Power = require(script.Parent:WaitForChild("Power"))
 local NetSmooth = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NetSmooth")) :: any
-local SoundBank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SoundBank")) :: any
 
 local CONFIG = {
 	-- 4 เส้นทางคลานหากินอยู่ในทุ่งนา (~140-145 studs @ 2.8 studs/วิ + หยุดดม 4-5 ครั้ง x 3.2 วิ ≈ 65-70 วิ)
-	--   · แปลงนาหน้าปั๊ม (PaddyWater z -25.4..-79.8): วนหากินช่วง z -32..-44 (เห็นชัดจากหน้าร้าน ไม่โดนหมอกกลืน)
+	--   · แปลงนาหน้าปั๊ม (PaddyWater z -25.4..-79.8): วนหากินในกรอบ x -60..56, z -36..-54 ตามวงเขียวที่ผู้ใช้วาดบนภาพมุมบน (2026-12-16)
+	--     (วงเขียว ~x -64..60, z -31..-56 · ขอบล่างล้ำหน้ากำแพงล่องหน z -37.9 เล็กน้อย = ช่วงใกล้สุดคนเดินเข้าไปถึงได้)
+	--     หลบเถียงนา (x -38.6..-27.4, z ≤ -55.6) และหุ่นไล่กา (x 8..16.4, z -46.6..-44.5)
+	--     (ประวัติ: เดิม z -32..-44 -> ลองลึก -44..-62 แล้วลึกเกินวงเขียว)
 	Routes = {
-		{ { -48, -34 }, { -32, -38 }, { -18, -32 }, { -2, -34 }, { 12, -42 }, { -4, -44 }, { 6, -32 }, { 20, -36 }, { 34, -32 }, { 48, -38 } }, -- ลุยนาจากฝั่งศาล -> วนหากินแปลงกลาง -> ฝั่งดงกล้วย
-		{ { 48, -36 }, { 34, -32 }, { 20, -40 }, { 6, -32 }, { -6, -42 }, { 10, -44 }, { -4, -32 }, { -20, -38 }, { -34, -32 }, { -48, -36 } }, -- ลุยนาจากฝั่งดงกล้วย -> วนหากินแปลงกลาง -> ฝั่งศาล
-		{ { -18, -50 }, { -16, -38 }, { -2, -32 }, { 14, -34 }, { 28, -32 }, { 16, -42 }, { 0, -38 }, { -18, -34 }, { -34, -38 }, { -46, -46 } }, -- โผล่จากกลางนาลึก -> วนหากินแปลงหน้าปั๊ม -> ถอยเข้าทุ่งฝั่งศาล
-		{ { 20, -50 }, { 16, -38 }, { 4, -32 }, { -14, -34 }, { -30, -32 }, { -18, -42 }, { -2, -38 }, { 14, -34 }, { 32, -38 }, { 46, -46 } }, -- โผล่จากนาลึกฝั่งดงกล้วย -> วนหากินแปลงหน้าปั๊ม -> ถอยเข้าทุ่งฝั่งดงกล้วย
+		{ { -60, -40 }, { -48, -46 }, { -36, -38 }, { -22, -44 }, { -8, -50 }, { 2, -40 }, { 20, -38 }, { 24, -50 }, { 40, -44 }, { 56, -40 } }, -- ลุยนาจากฝั่งศาล -> วนหากินแปลงกลาง -> ฝั่งดงกล้วย
+		{ { 56, -46 }, { 44, -38 }, { 30, -48 }, { 18, -52 }, { 2, -50 }, { -6, -38 }, { -18, -48 }, { -30, -42 }, { -44, -50 }, { -60, -44 } }, -- ลุยนาจากฝั่งดงกล้วย -> วนหากินแปลงกลาง -> ฝั่งศาล
+		{ { -20, -54 }, { -14, -42 }, { 0, -36 }, { 14, -40 }, { 30, -36 }, { 36, -46 }, { 22, -50 }, { 2, -52 }, { -16, -46 }, { -36, -50 }, { -58, -48 } }, -- โผล่จากกลางนาลึก -> วนหากินแปลงหน้าปั๊ม -> ถอยเข้าทุ่งฝั่งศาล
+		{ { 24, -54 }, { 20, -42 }, { 6, -36 }, { -12, -38 }, { -30, -36 }, { -24, -48 }, { -6, -46 }, { 6, -52 }, { 32, -48 }, { 54, -50 } }, -- โผล่จากนาลึกฝั่งดงกล้วย -> วนหากินแปลงหน้าปั๊ม -> ถอยเข้าทุ่งฝั่งดงกล้วย
 	},
 	Height = 3.5, -- ความสูงร่างคลาน (ใหญ่ชัดเหนือน้ำและกอข้าว แต่ยังเตี้ยคลานต่างจากกองกอย 4.6)
 	RigStandHeight = 6, -- โมเดลมีกระดูก: สูงตอนยืนตรง (ท่าคลานหลังสูง ~2.2 studs หัวเงยตอนชะงัก ~3.5)
@@ -53,10 +55,42 @@ local CONFIG = {
 	LightRestRange = 15,
 	LightAlert = 4.8,
 	LightAlertRange = 23,
-	-- เสียง (ใช้เสียงที่มีอยู่จริงใน Roblox / SoundBank)
+	-- เสียงเท้า/ชนแผง (เสียงที่มีอยู่ใน Roblox)
 	StepId = "rbxasset://sounds/action_footsteps_plastic.mp3",
 	SlamId = "rbxasset://sounds/action_jump_land.mp3",
+	-- เสียงตัวผีโพง: สังเคราะห์เอง tools/audio/generate_phiphong_voices.py (ฟังเทียบ assets/sounds/phiphong/phiphong_voices.html) · อัปโหลด 2026-12-16 (queue966)
+	SniffId = "rbxassetid://90511793703262", -- 01 ดมฟุดฟิด (2.5 วิ) ตอนหยุดดม/คุ้ยนา
+	CrawlIds = { -- ตอนคลาน สุ่มจากถุง ครบทุกแบบก่อนค่อยวนใหม่
+		"rbxassetid://140120058339014", -- 02 ครางหิวในลำคอ
+		"rbxassetid://83555690097396", -- 04 คลิกกลวงในคอ
+		"rbxassetid://113908583787670", -- 06 คลิกรัวหาเหยื่อ
+		"rbxassetid://103179654786674", -- 07 คลิกทับเสียงสำลัก
+	},
+	ScreechId = "rbxassetid://133350155014926", -- 08 คลิกถี่ (0-1.05 วิ) แล้วกรีดขู่ (1.05 วิ-) · ชะงัก = ช่วงคลิก / ชาร์จ = ช่วงกรีด
+	ScreechAt = 0.95, -- ชาร์จ/ลงโทษ: เริ่มเล่นตรงนี้ (ก่อนกรีดนิดเดียว ได้คลิกรัวติดนำเข้า)
+	AlertClickLen = 1.05, -- ชะงัก: เล่นแค่ช่วงคลิกถี่ขึ้น แล้วหยุดก่อนกรีด (เตือนให้เก็บไฟทัน)
+	CallGap = { 1.5, 3.5 }, -- เว้นระหว่างเสียงคลาน (วิ) นับจากเสียงก่อนหน้าจบ (จุดหยุดดมถี่ ~ทุก 9 วิ: เว้นนานกว่านี้ = ไม่ได้ยินเสียงคลานเลย ทดสอบ Play 2026-12-16)
+	VoiceVolume = 1.6,
+	VoiceRollMin = 12,
+	VoiceRollMax = 120, -- ได้ยินจากหน้าร้านถึงกลางนา (ผีอยู่ห่างร้าน ~50-60 studs)
 	HintTime = 85,
+	-- บทลงโทษไฟฉาย (ผู้ใช้ 2026-12-16 "บทลงโทษยังน้อยไป แค่ไม่ส่องผีโพง" -> เลือกข้อ 1 + 2 + 5)
+	--   ข้อ 1 แสงล่อมัน: ถือไฟฉายเปิดค้างนอกร้าน (ไม่ต้องส่องโดน) ในระยะ LureRange สะสมครบ LureStart วิ = ออกจากเส้นทางคลานเข้าหาคนนั้น
+	--         เก็บไฟ/เข้าร้านครบ StalkLoseAfter วิ = เสียเป้า กลับเส้นทาง · เข้าใกล้ถึง StalkChargeDist ขณะไฟยังเปิด = พุ่งชาร์จ
+	--   ข้อ 2 แสงสะท้อนน้ำ: client/PhiPhongWatch (ลำแสงตกน้ำใกล้ตัว = ส่องครึ่งเดียว)
+	--   ข้อ 5 จำหน้าได้: นับครั้งที่มันชะงัก/ถูกล่อจนชาร์จทั้งคืน (ReplicatedStorage "PhiPhongAnger") ครั้งที่ 2 เหลือ 0.6 วิก่อนพุ่ง + เตือนทั้งทีม
+	--         ครบ AngerRampage = กรีดแล้วชาร์จใส่ทุกคนที่อยู่นอกร้าน (ในร้านที่ปิดแผงแล้วรอด) แล้วหนีหายไป · ล้างตอนเริ่มคืนใหม่
+	LureRange = 70,
+	LureStart = 2.0,
+	LureDecay = 1.0,
+	StalkSpeed = 3.6, -- เร็วกว่าคลานปกติ 2.8 แต่ช้ากว่าคนเดิน 10 (หนีทัน ถ้ารู้ตัว)
+	StalkLoseAfter = 2.0,
+	StalkChargeDist = 16,
+	StalkMax = 30, -- ตามคนเดียวนานสุด (กันค้างตามไม่จบ) แล้วเลิก
+	AngerRampage = 3,
+	AngerEpisodeGap = 1.5, -- ชะงักซ้ำภายในเวลานี้ = ยังเป็นครั้งเดิม
+	RampageWindup = 1.5, -- กรีดค้างก่อนพุ่ง (ให้คนวิ่งเข้าร้านปิดแผงทัน)
+	ToolName = "FrogFlashlight",
 }
 
 ReplicatedStorage:SetAttribute("PhiPhongActive", false)
@@ -402,41 +436,115 @@ local function playStep(m: Model)
 	end)
 end
 
-local function playSniff(m: Model)
-	local host = soundHost(m)
-	if not host then
-		return
-	end
-	local s = SoundBank.CreateSound("Ghost_Tani", host, 75)
+-- เสียงตัวผีโพง (ดม/คราง/คลิก/กรีด) เล่นทีละเสียง: เสียงใหม่ตัดเสียงเก่า (มีผีโพงได้ทีละตัว)
+local voiceSound: Sound? = nil
+
+local function stopVoice()
+	local s = voiceSound
+	voiceSound = nil
 	if s then
-		s.Name = "PhiPhongSniff"
-		s.PlaybackSpeed = 0.68 + math.random() * 0.12
-		s.Volume = 1.15
-		s:Play()
-		task.delay(2.4, function()
-			if s.Parent then
-				s:Stop()
-				s:Destroy()
-			end
-		end)
+		s:Stop()
+		s:Destroy()
 	end
 end
 
-local function playHiss(m: Model, loud: boolean?)
+local function voiceBusy(): boolean
+	local s = voiceSound
+	return s ~= nil and s.Parent ~= nil
+end
+
+local function newVoice(m: Model, id: string, name: string): Sound?
 	local host = soundHost(m)
 	if not host then
+		return nil
+	end
+	stopVoice()
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = id
+	s.Volume = CONFIG.VoiceVolume
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = CONFIG.VoiceRollMin
+	s.RollOffMaxDistance = CONFIG.VoiceRollMax
+	s.Parent = host
+	voiceSound = s
+	s.Ended:Once(function()
+		if voiceSound == s then
+			voiceSound = nil
+		end
+		s:Destroy()
+	end)
+	task.delay(10, function() -- กันค้าง (โหลดไม่ขึ้น / ไม่มี Ended)
+		if s.Parent then
+			if voiceSound == s then
+				voiceSound = nil
+			end
+			s:Destroy()
+		end
+	end)
+	return s
+end
+
+-- หยิบเสียงคลานจากถุง: ครบทุกแบบก่อนค่อยสับใหม่ · แบบแรกของถุงใหม่ไม่ซ้ำแบบสุดท้ายของถุงเก่า (แบบเดียวกับกองกอย)
+local callBag: { string } = {}
+local lastCall = ""
+local function nextCallId(): string?
+	if #callBag == 0 then
+		callBag = table.clone(CONFIG.CrawlIds)
+		for k = #callBag, 2, -1 do
+			local j = math.random(k)
+			callBag[k], callBag[j] = callBag[j], callBag[k]
+		end
+		local n = #callBag
+		if n > 1 and callBag[n] == lastCall then
+			callBag[n], callBag[1] = callBag[1], callBag[n]
+		end
+	end
+	local id = table.remove(callBag)
+	lastCall = id or ""
+	return id
+end
+
+local function playCrawlCall(m: Model)
+	local id = nextCallId()
+	local s = if id then newVoice(m, id, "PhiPhongCall") else nil
+	if s then
+		s.PlaybackSpeed = 0.94 + math.random() * 0.1
+		s:Play()
+	end
+end
+
+local function playSniff(m: Model)
+	local s = newVoice(m, CONFIG.SniffId, "PhiPhongSniff")
+	if s then
+		s.PlaybackSpeed = 0.95 + math.random() * 0.1
+		s:Play()
+	end
+end
+
+-- loud = พุ่งชาร์จ/ลงโทษ (กระโดดไปช่วงกรีดของ 08) · ไม่ loud = ชะงักเตือน (เล่นแค่ช่วงคลิกถี่ขึ้น แล้วหยุดก่อนกรีด)
+local function playHiss(m: Model, loud: boolean?)
+	local s = newVoice(m, CONFIG.ScreechId, if loud then "PhiPhongScreech" else "PhiPhongAlert")
+	if not s then
 		return
 	end
-	local s = SoundBank.CreateSound("Ghost_Pop", host, 140)
-	if s then
-		s.Name = "PhiPhongHiss"
-		s.PlaybackSpeed = if loud then 1.28 else 1.48
-		s.Volume = if loud then 1.8 else 0.95
+	if loud then
+		s.Volume = CONFIG.VoiceVolume * 1.25
+		s.RollOffMaxDistance = CONFIG.VoiceRollMax * 1.25
+		s.TimePosition = CONFIG.ScreechAt
 		s:Play()
-		task.delay(if loud then 1.3 else 0.6, function()
-			if s.Parent then
-				s:Stop()
-				s:Destroy()
+		if not s.IsLoaded then -- โหลดไม่ทันบางเครื่อง TimePosition อาจถูกรีเซ็ต: ตั้งซ้ำตอนโหลดเสร็จ
+			s.Loaded:Once(function()
+				if s.Parent and s.TimePosition < CONFIG.ScreechAt then
+					s.TimePosition = CONFIG.ScreechAt
+				end
+			end)
+		end
+	else
+		s:Play()
+		task.delay(CONFIG.AlertClickLen, function()
+			if voiceSound == s then
+				stopVoice()
 			end
 		end)
 	end
@@ -475,10 +583,28 @@ type ActiveInst = {
 	chargedPlayers: { [Player]: boolean },
 	chargeCooldown: { [Player]: number },
 	punished: boolean,
+	-- บทลงโทษไฟฉาย (ข้อ 1 / 5)
+	lure: { [Player]: number }, -- วินาทีสะสมที่ถือไฟฉายเปิดค้างนอกร้านในระยะ
+	luredTold: { [Player]: boolean },
+	stalkTarget: Player?,
+	stalkSince: number,
+	stalkLostSince: number?,
+	lastAlertMsg: number,
+	rampage: boolean, -- โกรธครบ: กำลังกรีดเตรียมพุ่งใส่ทุกคนนอกร้าน
+	rampageAt: number,
+	rampageGo: boolean,
 }
 
 local current: ActiveInst? = nil
 local runToken = 0
+
+-- ครั้งที่ผีโพงชะงัก/ถูกล่อจนชาร์จในคืนนี้ (ข้อ 5) · client/PhiPhongWatch อ่านไปย่นเวลาก่อนพุ่ง
+local nightAnger = 0
+local function setAnger(n: number)
+	nightAnger = n
+	ReplicatedStorage:SetAttribute("PhiPhongAnger", n)
+end
+setAnger(0)
 
 local function getCoreLoop(): any
 	local ok, mod = pcall(function()
@@ -572,6 +698,93 @@ local function hitLighter(inst: ActiveInst, lighter: Player)
 	end
 end
 
+-- ---------------------------------------------------------------- บทลงโทษไฟฉาย (ข้อ 1 แสงล่อ / ข้อ 5 จำหน้าได้)
+-- ถือไฟฉายที่เปิดอยู่ (ไฟฉายเปิดเองตอนถือ: server/Flashlight ตั้ง attribute On) อยู่นอกร้าน และยังไม่ล้ม -> คืน root
+local function lightOutside(p: Player): BasePart?
+	local root = aliveRoot(p)
+	local char = p.Character
+	if not (root and char) or root.Anchored then
+		return nil
+	end
+	local tool = char:FindFirstChild(CONFIG.ToolName)
+	if not (tool and tool:IsA("Tool") and tool:GetAttribute("On") == true) then
+		return nil
+	end
+	if insideShop(root.Position) then
+		return nil
+	end
+	return root
+end
+
+-- คนที่โดนตอนผีโพงคลั่ง: ทุกคนที่ยังไม่ล้ม ยกเว้นคนที่อยู่ในร้านและแผงปิดแล้ว
+local function rampageVictims(from: Vector3): { Player }
+	local list: { Player } = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		local root = aliveRoot(p)
+		if root and not (insideShop(root.Position) and shutterClosed()) then
+			table.insert(list, p)
+		end
+	end
+	table.sort(list, function(a, b)
+		local ra, rb = aliveRoot(a), aliveRoot(b)
+		local da = if ra then (ra.Position - from).Magnitude else math.huge
+		local db = if rb then (rb.Position - from).Magnitude else math.huge
+		return da < db
+	end)
+	return list
+end
+
+-- ข้อความเตือนผีโพงทับข้อความใบ้ค้าง -> ขึ้นข้อความใบ้กลับมาหลังจบ (ถ้ามันยังอยู่)
+local function noticeThenHint(inst: ActiveInst, key: string, seconds: number, only: Player?)
+	if only then
+		Notice:FireClient(only, key, seconds)
+	else
+		Notice:FireAllClients(key, seconds)
+	end
+	task.delay(seconds + 0.2, function()
+		if inst.alive and not inst.rampage then
+			if only then
+				if only.Parent then
+					Notice:FireClient(only, "PhiPhong_Hint", CONFIG.HintTime)
+				end
+			else
+				Notice:FireAllClients("PhiPhong_Hint", CONFIG.HintTime)
+			end
+		end
+	end)
+end
+
+-- สถิติประจำคืนให้ CoreLoop เลือกฉากจบคืนวันพระ (ServerStorage attribute "NS_*" · CoreLoop ล้างเป็น 0 ตอนเปิดร้าน)
+local function bumpNightStat(key: string)
+	ServerStorage:SetAttribute(key, (tonumber(ServerStorage:GetAttribute(key)) or 0) + 1)
+end
+
+-- มันโกรธเพิ่ม 1 ครั้ง · คืน true = ครบแล้ว เริ่มคลั่ง (ผู้เรียกไม่ต้องสั่งชาร์จเดี่ยวต่อ)
+local function addAnger(inst: ActiveInst, why: string): boolean
+	if inst.fromBook or inst.rampage or inst.punished then
+		return inst.rampage
+	end
+	setAnger(nightAnger + 1)
+	bumpNightStat("NS_PhiPhongAnger")
+	print(("💚 [PhiPhong] โกรธ %d/%d (%s)"):format(nightAnger, CONFIG.AngerRampage, why))
+	if nightAnger >= CONFIG.AngerRampage then
+		bumpNightStat("NS_PhiPhongRampage")
+		inst.rampage = true
+		inst.rampageAt = os.clock() + CONFIG.RampageWindup
+		inst.rampageGo = false
+		inst.stalkTarget = nil
+		inst.chargeTarget = nil
+		inst.m:SetAttribute("Stalking", nil)
+		setNoseAlert(inst.m, true)
+		playHiss(inst.m, true)
+		Notice:FireAllClients("PhiPhong_Rampage", CONFIG.RampageWindup + 3)
+		return true
+	elseif nightAnger == CONFIG.AngerRampage - 1 then
+		noticeThenHint(inst, "PhiPhong_Anger2", 5)
+	end
+	return false
+end
+
 local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 	if current and current.alive then
 		return
@@ -610,6 +823,9 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 	fade(m, false, CONFIG.FadeIn)
 	CollectionService:AddTag(m, "PhiPhong")
 	ReplicatedStorage:SetAttribute("PhiPhongActive", true)
+	if fromBook ~= true then
+		bumpNightStat("NS_PhiPhongSeen") -- ฉากจบคืนวันพระ "ไม่เคยส่องมัน": ต้องเจอผีโพงจริงอย่างน้อย 1 ครั้ง
+	end
 
 	local inst: ActiveInst = {
 		m = m,
@@ -623,6 +839,15 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 		chargedPlayers = {},
 		chargeCooldown = {},
 		punished = false,
+		lure = {},
+		luredTold = {},
+		stalkTarget = nil,
+		stalkSince = 0,
+		stalkLostSince = nil,
+		lastAlertMsg = -1e9,
+		rampage = false,
+		rampageAt = 0,
+		rampageGo = false,
 	}
 	current = inst
 
@@ -642,6 +867,24 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 		local sniffUntil = 0
 		local sniffedWp: { [number]: boolean } = {}
 		local alertActive = false
+		-- เสียงคลาน: เว้น CallGap วิ นับจากเสียงตัวผีเสียงล่าสุดจบ (เสียงดมตอนโผล่ก็นับ)
+		local voiceQuietSince = os.clock()
+		local callGap = CONFIG.CallGap[1] + math.random() * (CONFIG.CallGap[2] - CONFIG.CallGap[1])
+		local function tryCall(now: number)
+			if now - voiceQuietSince >= callGap then
+				playCrawlCall(m)
+				voiceQuietSince = now
+				callGap = CONFIG.CallGap[1] + math.random() * (CONFIG.CallGap[2] - CONFIG.CallGap[1])
+			end
+		end
+		local function stopStalk(p: Player?)
+			inst.stalkTarget = nil
+			inst.stalkLostSince = nil
+			m:SetAttribute("Stalking", nil)
+			if p then
+				inst.lure[p] = 0
+			end
+		end
 
 		while inst.alive and m.Parent and runToken == myToken do
 			local dt = RunService.Heartbeat:Wait()
@@ -667,11 +910,46 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 			if now - t0 >= CONFIG.StayMax then
 				break
 			end
+			if voiceBusy() then
+				voiceQuietSince = now
+			end
+
+			-- ข้อ 1 แสงล่อ: สะสมเวลาที่แต่ละคนถือไฟฉายเปิดค้างนอกร้านในระยะ
+			for _, p in ipairs(Players:GetPlayers()) do
+				local root = lightOutside(p)
+				local near = root ~= nil
+					and (root.Position - pos).Magnitude <= CONFIG.LureRange
+					and (inst.chargeCooldown[p] or 0) <= now
+				local v = inst.lure[p] or 0
+				inst.lure[p] = if near then v + dt else math.max(0, v - dt * CONFIG.LureDecay)
+			end
+
+			-- ข้อ 5 โกรธครบ: กรีดค้าง RampageWindup วิ แล้วพุ่งใส่คนนอกร้านที่ใกล้สุด (ที่เหลือโดนตามหลังชาร์จจบ)
+			if inst.rampage and not inst.rampageGo then
+				if now >= inst.rampageAt then
+					local victims = rampageVictims(pos)
+					inst.rampageGo = true
+					if #victims == 0 then
+						print("💚 [PhiPhong] คลั่งแต่ทุกคนหลบในร้านปิดแผงทัน -> หนีหายไป")
+						setAnger(0)
+						cleanup(inst, true)
+						return
+					end
+					inst.chargeTarget = victims[1]
+				else
+					m:SetAttribute("PPState", "alert")
+					place(pos, face, 0.08, math.rad(18), math.sin(now * 34) * math.rad(6))
+					continue
+				end
+			end
 
 			-- โหมดพุ่งชาร์จใส่เฉพาะคนส่องไฟฉาย
 			local cTarget = inst.chargeTarget
 			if cTarget then
 				inst.chargeTarget = nil
+				if inst.stalkTarget then
+					stopStalk(inst.stalkTarget)
+				end
 				if not alertActive then
 					alertActive = true
 					setNoseAlert(m, true)
@@ -739,6 +1017,26 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 				if not inst.alive then
 					return
 				end
+				-- ข้อ 5 คลั่ง: ตัวแรกพุ่งถึงแล้ว (หรือชนแผง/หมดเวลา) -> คนนอกร้านที่เหลือโดนตามกันทีละคน แล้วหนีหายไป
+				if inst.rampage then
+					local k = 0
+					for _, p in ipairs(rampageVictims(pos)) do
+						if p ~= cTarget or not hitDone then
+							k += 1
+							task.delay(0.35 * k, function()
+								if aliveRoot(p) and not (insideShop((aliveRoot(p) :: BasePart).Position) and shutterClosed()) then
+									hitLighter(inst, p)
+								end
+							end)
+						end
+					end
+					print(("💚 [PhiPhong] คลั่งพุ่งใส่คนนอกร้าน %d คน แล้วหนีหาย"):format(k + (if hitDone then 1 else 0)))
+					setAnger(0)
+					task.delay(0.35 * k + 0.6, function()
+						cleanup(inst, true)
+					end)
+					return
+				end
 				-- พักสั้นๆ หลังชาร์จหรือชนแผง แล้วลดแสงเขียวกลับไปคลานต่อ
 				m:SetAttribute("PPState", "sniff")
 				local recoverEnd = os.clock() + (if hitDone then 1.1 elseif slammed then 0.9 else 0.5)
@@ -779,6 +1077,84 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 				inst.alertTarget = nil
 			end
 
+			-- ข้อ 1 แสงล่อ: เลือกคนที่เปิดไฟค้างนานสุด (ครบ LureStart) แล้วออกจากเส้นทางคลานเข้าหา
+			if not inst.stalkTarget then
+				local best: Player? = nil
+				local bestV = CONFIG.LureStart
+				for p, v in pairs(inst.lure) do
+					if v >= bestV and p.Parent then
+						best, bestV = p, v
+					end
+				end
+				if best then
+					inst.stalkTarget = best
+					inst.stalkSince = now
+					inst.stalkLostSince = nil
+					sniffUntil = 0
+					m:SetAttribute("Stalking", true)
+					playCrawlCall(m)
+					voiceQuietSince = now
+					print("💚 [PhiPhong] ได้กลิ่นแสงไฟฉายของ [" .. best.Name .. "] -> คลานเข้าหา")
+					if not inst.luredTold[best] then
+						inst.luredTold[best] = true
+						noticeThenHint(inst, "PhiPhong_Lured", 5, best)
+					end
+				end
+			end
+			local sTarget = inst.stalkTarget
+			if sTarget then
+				local sRoot = aliveRoot(sTarget)
+				local litRoot = lightOutside(sTarget)
+				if litRoot then
+					inst.stalkLostSince = nil
+				elseif not inst.stalkLostSince then
+					inst.stalkLostSince = now
+				end
+				local lost = inst.stalkLostSince
+				if not sRoot or (lost and now - lost >= CONFIG.StalkLoseAfter) or now - inst.stalkSince >= CONFIG.StalkMax then
+					-- เก็บไฟ/เข้าร้านทัน = เสียเป้า: ดมหาสักพักแล้วกลับเส้นทางเดิม
+					print("💚 [PhiPhong] เสียเป้าแสงไฟ -> กลับไปคลานหากิน")
+					stopStalk(sTarget)
+					sniffUntil = now + 1.6
+					continue
+				end
+				local tPos = (sRoot :: BasePart).Position
+				local gap = Vector3.new(tPos.X - pos.X, 0, tPos.Z - pos.Z)
+				local dist = gap.Magnitude
+				if litRoot and dist <= CONFIG.StalkChargeDist then
+					stopStalk(sTarget)
+					if not addAnger(inst, "ล่อจนถึงตัว " .. sTarget.Name) then
+						inst.chargeTarget = sTarget
+					end
+					continue
+				end
+				if dist > 0.01 then
+					face = face:Lerp(gap.Unit, math.min(1, dt * 4)).Unit
+				end
+				if litRoot then
+					-- คลานตรงเข้าหาแสง
+					m:SetAttribute("PPState", "crawl")
+					local nextPos = pos + face * (CONFIG.StalkSpeed * dt)
+					if inShackBox(nextPos) then
+						nextPos = pushOutShack(nextPos)
+					end
+					pos = Vector3.new(nextPos.X, groundAt(nextPos.X, nextPos.Z), nextPos.Z)
+					local phase = (now - t0) * 7.5
+					place(pos, face, math.abs(math.sin(phase)) * 0.1, math.rad(-6) + math.sin(phase) * math.rad(3), math.sin(phase) * math.rad(7))
+					stepAcc += dt
+					if stepAcc >= 0.5 then
+						stepAcc = 0
+						playStep(m)
+					end
+				else
+					-- ไฟเพิ่งดับ: หยุดนิ่งเงยหน้าดมหาทิศทาง (ให้รู้ว่ามันยังจ้องอยู่)
+					m:SetAttribute("PPState", "sniff")
+					place(pos, face, 0, math.rad(8) + math.sin(now * 5) * math.rad(4), 0)
+				end
+				tryCall(now)
+				continue
+			end
+
 			-- โหมดหยุดดม/คุ้ยพื้นเป็นระยะ
 			if now < sniffUntil then
 				m:SetAttribute("PPState", "sniff")
@@ -800,7 +1176,9 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 					sniffedWp[wpIdx] = true
 					if wpIdx == 4 or math.random() < 0.5 then
 						sniffUntil = now + CONFIG.SniffDur
-						playSniff(m)
+						if not voiceBusy() then -- ไม่ตัดเสียงคลานที่กำลังเล่น
+							playSniff(m)
+						end
 					end
 				end
 				wpIdx += 1
@@ -824,6 +1202,8 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 				stepAcc = 0
 				playStep(m)
 			end
+
+			tryCall(now)
 		end
 
 		if not inst.alive then
@@ -860,6 +1240,18 @@ LitRemote.OnServerEvent:Connect(function(p: Player, m: any, kind: any)
 	if (inst.chargeCooldown[p] or 0) > now then
 		return
 	end
+	if inst.rampage then
+		return -- กำลังคลั่งใส่ทุกคนอยู่แล้ว
+	end
+	if kind ~= "alert" and kind ~= "charge" then
+		return
+	end
+	-- ข้อ 5: เริ่มชะงักครั้งใหม่ (เงียบไปเกิน AngerEpisodeGap) = โกรธเพิ่ม 1 · ครบ = คลั่ง ไม่ชาร์จเดี่ยว
+	local newEpisode = now - inst.lastAlertMsg >= CONFIG.AngerEpisodeGap
+	inst.lastAlertMsg = now
+	if newEpisode and addAnger(inst, "ส่องไฟ " .. p.Name) then
+		return
+	end
 	if kind == "alert" then
 		inst.alertUntil = math.max(inst.alertUntil, now + CONFIG.AlertHold)
 		inst.alertTarget = p
@@ -873,6 +1265,26 @@ LitRemote.OnServerEvent:Connect(function(p: Player, m: any, kind: any)
 		end
 	end
 end)
+
+-- ข้อ 5: ความโกรธนับทั้งคืน ล้างตอนเริ่มคืนใหม่ (ShopOpen กลับเป็น true)
+remotes:GetAttributeChangedSignal("ShopOpen"):Connect(function()
+	if remotes:GetAttribute("ShopOpen") == true then
+		setAnger(0)
+	end
+end)
+
+-- คัทซีนฉากจบ 9 คืนวันพระ (server/Cutscene): ขอร่างผีโพงเปล่าๆ ไว้คลานผ่านหน้าร้าน (ไม่ติดตาม ไม่ไล่ ไม่นับสถิติ)
+--   ผู้เรียกเป็นคนตั้ง Parent / ขยับ / ลบเอง · ใส่ tag "PhiPhong" ให้ client/PhiPhongAnim จัดท่าคลาน
+local makeModelFn: BindableFunction = (ServerStorage:FindFirstChild("PhiPhongMakeModel") or Instance.new("BindableFunction")) :: any
+makeModelFn.Name = "PhiPhongMakeModel"
+makeModelFn.Parent = ServerStorage
+makeModelFn.OnInvoke = function()
+	local m = spawnModel()
+	m.Name = "CutscenePhiPhong"
+	m:SetAttribute("PPState", "crawl")
+	m:SetAttribute("CutsceneOnly", true)
+	return m
+end
 
 -- ---------------------------------------------------------------- แพทเทิร์นไฟดับอัตโนมัติ (Power.Cut สุ่ม 50-50 เป็น "PhiPhong")
 local forcedOutage = false

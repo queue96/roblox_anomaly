@@ -1764,12 +1764,16 @@ end
 --   2 = ผีใหญ่ (Big_*)  >  1 = กองกอย (Kongkoi_Hint)  >  0 = คำพูดลูกค้า / ข้อความอื่น
 --   ระหว่างข้อความสำคัญขึ้นอยู่: คำพูดลูกค้าไม่ทับ (เสียงพากย์ยังเล่น) เก็บประโยคล่าสุดไว้ขึ้นต่อเมื่อข้อความสำคัญจบ
 --   (รวมไว้ในตารางเดียว: ไฟล์นี้ใกล้เพดาน local 200 ตัว)
-local prioNarr = { prio = 0, pending = nil :: { key: string, who: any, vars: any }? }
+local prioNarr = {
+	prio = 0,
+	pending = nil :: { key: string, who: any, vars: any }?,
+	PHIPHONG_WARN = { PhiPhong_Lured = true, PhiPhong_Anger2 = true, PhiPhong_Rampage = true } :: { [string]: boolean },
+}
 function prioNarr.of(key: string): number
 	if string.sub(key, 1, 4) == "Big_" then
 		return 2
-	elseif key == "Kongkoi_Hint" or key == "PhiPhong_Hint" then
-		return 1
+	elseif key == "Kongkoi_Hint" or key == "PhiPhong_Hint" or prioNarr.PHIPHONG_WARN[key] then
+		return 1 -- คำเตือนผีโพง (server/PhiPhong) ทับข้อความใบ้ค้างได้ · server ขึ้นข้อความใบ้กลับมาเองหลังจบ
 	end
 	return 0
 end

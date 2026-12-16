@@ -215,11 +215,12 @@ local quitBtn = button(2)
 local ENDING_ACCENT: { [string]: Color3 } = {
 	Ending_Bad = Color3.fromRGB(220, 48, 40),
 	Ending_Beast = Color3.fromRGB(235, 138, 32),
+	Ending_WanPhraTaken = Color3.fromRGB(160, 140, 200), -- ฉากจบ 10 คืนวันพระ (ไม่ใช้แดงเพิ่ม)
 }
 
 local function drawTexts()
 	local endKey = recapData and recapData.ending
-	if endKey == "Ending_Bad" or endKey == "Ending_Beast" then
+	if endKey == "Ending_Bad" or endKey == "Ending_Beast" or endKey == "Ending_WanPhraTaken" then
 		local tagText, titleText = LanguageModule.GetEnding(endKey, lang())
 		local numText = LanguageModule.FormatEndingNumber(endKey, lang())
 		title.Text = titleText
@@ -388,7 +389,7 @@ local function showBadEpilogue(endingKey: string, isNew: boolean, onDone: () -> 
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiFit")).Attach(sg)
 	badEpilogueGui = sg
 
-	local startBlack = endingKey == "Ending_Beast"
+	local startBlack = endingKey == "Ending_Beast" or endingKey == "Ending_WanPhraTaken"
 	local bg = new("TextButton", {
 		Name = "Backdrop",
 		Size = UDim2.fromScale(1, 1),
@@ -594,7 +595,8 @@ local function showDeath()
 	local myDeath = deathSeq
 	hideHud()
 	local rd = recapData
-	local isBeastEnding = rd ~= nil and rd.ending == "Ending_Beast"
+	-- ฉากจบ 5 / 10: คัทซีนเช้าเล่นจบแล้ว ผู้เล่นหายตัวไป (ไม่มีร่าง) -> พื้นหลังมืดสนิท ไม่มีจอแดง/ไม่แพนกล้องหาร่าง
+	local isBeastEnding = rd ~= nil and (rd.ending == "Ending_Beast" or rd.ending == "Ending_WanPhraTaken")
 	if isBeastEnding and rd then
 		if _G.ClearSamingCatch then
 			_G.ClearSamingCatch()
@@ -615,7 +617,7 @@ local function showDeath()
 		red.BackgroundColor3 = Color3.fromRGB(10, 8, 6)
 		red.BackgroundTransparency = 0.06
 		edge.BackgroundTransparency = 0
-		title.TextColor3 = ENDING_ACCENT.Ending_Beast
+		title.TextColor3 = ENDING_ACCENT[rd.ending] or ENDING_ACCENT.Ending_Beast
 		local cam = Workspace.CurrentCamera
 		if cam then
 			cam.CameraType = Enum.CameraType.Scriptable
@@ -626,7 +628,7 @@ local function showDeath()
 		end
 		local nf = rd.newFor
 		local isNew = type(nf) == "table" and (nf[localPlayer.UserId] == true or nf[tostring(localPlayer.UserId)] == true)
-		showBadEpilogue("Ending_Beast", isNew, revealDeathUI)
+		showBadEpilogue(rd.ending, isNew, revealDeathUI)
 		task.delay(160, function() -- กันค้าง (การ์ดรอกดเอง 2026-12-11 เดิม 25 วิ)
 			if myDeath == deathSeq and dead and not buttons.Visible and restartBtn.Active then
 				closeBadEpilogue()
@@ -697,13 +699,14 @@ local function showDeath()
 	end
 	TweenService:Create(red, TweenInfo.new(1.2), { BackgroundTransparency = 0.6 }):Play()
 	TweenService:Create(edge, TweenInfo.new(1.5), { BackgroundTransparency = 0 }):Play()
-	local isBadEnding = recapData ~= nil and recapData.ending == "Ending_Bad"
-	if isBadEnding then
+	-- ฉากจบ 10 (คืนวันพระธูปดับหมด) ใช้จอตาย/การ์ดคำบรรยายแบบเดียวกับจบสิ้นควันธูป
+	local badKey = if recapData ~= nil and recapData.ending == "Ending_Bad" then recapData.ending else nil
+	if badKey and recapData then
 		local isNew = type(recapData.newFor) == "table" and (recapData.newFor[localPlayer.UserId] == true or recapData.newFor[tostring(localPlayer.UserId)] == true)
 		-- ให้กล้องแพนถอยขึ้นมองร่างตัวเองก่อน ~3.2 วิ แล้วขึ้นคำบรรยายฉากจบ "สิ้นควันธูป" -> ค่อยเข้าหน้าจอสรุป/เริ่มใหม่
 		task.delay(3.2, function()
 			if myDeath == deathSeq and dead then
-				showBadEpilogue("Ending_Bad", isNew, revealDeathUI)
+				showBadEpilogue(badKey :: string, isNew, revealDeathUI)
 			end
 		end)
 		-- กันค้าง: การ์ดปกติปิดเองไม่เกิน ~15 วิ ถ้ายังไม่มีปุ่ม = ปิดการ์ดแล้วขึ้นหน้าสรุป/ปุ่มเอง

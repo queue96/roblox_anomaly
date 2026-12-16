@@ -465,7 +465,7 @@ local function start()
 		local bigNext = remotes:GetAttribute("BigNext")
 
 		local isWp = mode == "nightmare"
-		local modeTxt = if isWp then "🌕 คืนวันพระ (1,200฿)" else "🌙 คืนปกติ (1,000฿)"
+		local modeTxt = if isWp then "🌕 คืนวันพระ (1,400฿)" else "🌙 คืนปกติ (1,000฿)"
 		local tierTxt = if tier == "newbie" then "👶 ห้องมือใหม่" elseif tier == "veteran" then "🎖️ ห้องเล่นเป็นแล้ว" else "รอเปิดร้าน..."
 		local extra = if type(vetInfo) == "string" and #vetInfo > 0 then " (" .. vetInfo .. ")" else ""
 		castModeLine.Text = modeTxt .. " · " .. tierTxt .. extra
@@ -489,7 +489,7 @@ local function start()
 	remotes:GetAttributeChangedSignal("BigNext"):Connect(paintNightCast)
 
 	g = section("shop", "คุมโหมดคืน & ชุดผีประจำคืน", "เปลี่ยนโหมด / จำลองห้องมือใหม่ / สุ่มชุดผีใหม่ได้ทันที")
-	button(g, "🌕 คืนวันพระ (1,200฿)", "nightmode:nightmare", "danger")
+	button(g, "🌕 คืนวันพระ (1,400฿)", "nightmode:nightmare", "danger")
 	button(g, "🌙 คืนปกติ (1,000฿)", "nightmode:normal")
 	button(g, "👶 จำลองห้องมือใหม่", "roomtier:newbie")
 	button(g, "🎖️ จำลองห้องเล่นเป็นแล้ว", "roomtier:veteran")
@@ -544,6 +544,10 @@ local function start()
 	button(g, "🙏 จบ: เจ้าที่คุ้มครอง", cutCmd("win:true"))
 	button(g, "🌑 จบ: กะดึกตลอดกาล", cutCmd("win:secret"))
 	button(g, "🙈 จบ: ลูกค้าคนไหนก็ผีหมด!", cutCmd("win:paranoid"))
+	-- ฉากจบคืนวันพระ 7–9 (บังคับฉากจบ ไม่สนสถิติ) · ฉากจบ 10 = กด "🌕 คืนวันพระ" แล้ว "💀 สิ้นควันธูป"
+	button(g, "🍚 จบ 7: ใส่บาตรรุ่งเช้า", "win:wpalms")
+	button(g, "🧿 จบ 8: หมอผีประจำปั๊ม", "win:wpshaman")
+	button(g, "🌑 จบ 9: ไม่เคยส่องมัน", "win:wpdark")
 	button(g, "💀 จบ: สิ้นควันธูป", "lose", "danger")
 
 	-- ================================================================ แท็บ: ลูกค้า
@@ -656,7 +660,7 @@ local function start()
 	button(g, "💡 1: แอบโผล่ตอนไฟดับ", "doppel:BlackoutIntruder")
 	button(g, "⛽ 2: ยืนเฝ้าตู้ปั๊ม", "doppel:PumpLoiter")
 	button(g, "🛕 3: จ้องข้างศาล", "doppel:ShrineWatcher")
-	button(g, "🌿 4: เดินผ่านหลังร้าน", "doppel:BackPathPasser")
+	button(g, "🧊 4: ยืนมุมถังน้ำแข็ง", "doppel:IceBoxCorner")
 	button(g, "ซ่อนผีพรายจำแลง", "doppel:hide")
 	g = section("scenery", "หุ่นไล่กา (Weeping Angel & ตอนไฟดับ)", "ย้ายจุดอัตโนมัติเมื่อละสายตา · ไฟดับหายตัว + สุ่มไปดักหลังผู้เล่น รอให้หันไปเจอเอง")
 	button(g, "🌾 ย้ายจุดหุ่นไล่กาถัดไป", "scarecrow:move")

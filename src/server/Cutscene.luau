@@ -1455,6 +1455,404 @@ function Cutscene.Intro()
 end
 
 -- ---------------------------------------------------------------- Outro
+-- ---------------------------------------------------------------- ฉากจบคืนวันพระ 7–10 (ผู้ใช้ 2026-12-16 "ต้องแก้ให้สมความพยายามของผู้เล่น")
+--   7 ใส่บาตรรุ่งเช้า : พระบิณฑบาตเดินผ่านหน้าปั๊ม ผู้เล่นยืนเรียงพนมมือ แล้วเห็นเงาจางๆ ของผีเมื่อคืนยืนรับบุญปลายทุ่งก่อนเลือนหาย
+--   8 หมอผีประจำปั๊ม  : หลวงตาเดินมาหยุดตรงหน้าผู้เล่น พยักหน้า พูดสั้นๆ แล้วเดินจากไป (ผู้เล่นพนมมือ)
+--   9 ไม่เคยส่องมัน   : เริ่มคัทซีนตอนยังมืด ผีโพงคลานผ่านหน้าร้านแล้วหายเข้าทุ่ง แสงเขียวลับไป ฟ้าค่อยๆ สาง
+--   10 ถูกพาไปในงานบุญ: (แพ้) เช้าหม่น พี่ชายมาเจอร้านว่าง ไฟฉายเปิดค้างบนเคาน์เตอร์ -> ใบรายนามกรวดน้ำวันพระ ชื่อสุดท้ายเป็นชื่อผู้เล่น
+--   ไม่มีเลือด/ศพ (กฎบัญชี queue966) · ร่างพระ: ใช้ ServerStorage.CutsceneModels.Monk / Abbot ถ้ามี (เจ้าของเกมปั้นเพิ่มได้)
+--     ไม่มี = ชาวบ้านสูงอายุหัวโล้น + จีวรชั่วคราวจากชิ้นส่วน (เห็นชัดสุดแค่ช็อตไกล/ย้อนแสง)
+local NetSmooth = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NetSmooth")) :: any
+local WP_PROPS_NAME = "WanPhraOutroProps"
+local WP = {} -- ของรวมของฉากจบคืนวันพระ (กันเพิ่ม local ระดับบนสุด)
+
+function WP.folder(): Folder
+	local f = Workspace:FindFirstChild(WP_PROPS_NAME)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = WP_PROPS_NAME
+		f.Parent = Workspace
+	end
+	return f :: Folder
+end
+
+function WP.clear()
+	local f = Workspace:FindFirstChild(WP_PROPS_NAME)
+	if f then
+		f:Destroy()
+	end
+end
+
+-- จีวรชั่วคราว (ชิ้นส่วนเชื่อมกับ RootPart) ใส่ทับร่างชาวบ้านที่ซ่อนเสื้อ/ผ้านุ่งไว้
+function WP.robe(m: Model, elder: boolean?)
+	local root = m.PrimaryPart
+	if not root then
+		return
+	end
+	local saffron = if elder then Color3.fromRGB(150, 74, 30) else Color3.fromRGB(196, 104, 34)
+	local saffronD = if elder then Color3.fromRGB(122, 58, 24) else Color3.fromRGB(168, 84, 26)
+	local robe = Instance.new("Model")
+	robe.Name = "Robe"
+	robe.Parent = m
+	local function piece(name: string, shape: Enum.PartType, size: Vector3, offset: CFrame, color: Color3)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = shape
+		p.Size = size
+		p.Material = Enum.Material.Fabric
+		p.Color = color
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CFrame = root.CFrame * offset
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = root
+		w.Part1 = p
+		w.Parent = p
+		p.Parent = robe
+	end
+	local up = CFrame.Angles(0, 0, math.rad(90))
+	piece("Torso", Enum.PartType.Cylinder, Vector3.new(2.5, 1.55, 1.15), CFrame.new(0, 4.3, 0) * up, saffron)
+	piece("Skirt", Enum.PartType.Cylinder, Vector3.new(3.05, 1.7, 1.3), CFrame.new(0, 1.75, 0) * up, saffronD)
+	piece("Sash", Enum.PartType.Block, Vector3.new(0.5, 2.5, 1.22), CFrame.new(-0.2, 4.35, 0) * CFrame.Angles(0, 0, math.rad(-24)), saffronD)
+	piece("ArmL", Enum.PartType.Cylinder, Vector3.new(1.9, 0.55, 0.55), CFrame.new(-0.95, 4.2, 0) * up, saffron)
+	piece("ArmR", Enum.PartType.Cylinder, Vector3.new(1.9, 0.5, 0.5), CFrame.new(0.95, 4.2, 0) * up, Color3.fromRGB(150, 110, 80))
+	piece("Neck", Enum.PartType.Cylinder, Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 5.6, 0) * up, Color3.fromRGB(150, 110, 80))
+	if not elder then
+		-- บาตรสีดำถือหน้าท้อง
+		piece("AlmsBowl", Enum.PartType.Ball, Vector3.new(0.95, 0.85, 0.95), CFrame.new(0, 3.2, -0.75), Color3.fromRGB(28, 26, 24))
+	end
+end
+
+function WP.monk(cf: CFrame, elder: boolean?): Model
+	local lib = game:GetService("ServerStorage"):FindFirstChild("CutsceneModels")
+	local tpl = lib and (lib:FindFirstChild(if elder then "Abbot" else "Monk") or lib:FindFirstChild("Monk"))
+	if tpl and tpl:IsA("Model") then
+		local m = tpl:Clone()
+		m.Name = "CutsceneMonk"
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		m:PivotTo(cf)
+		m.Parent = WP.folder()
+		return m
+	end
+	local m = HumanNPC.Build({ char = "human_elder_male", outfit = "elder_sarong", hair = "bald_grey" })
+	m.Name = "CutsceneMonk"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Name == "BodyUpper" or d.Name == "LowerSkirt" or string.find(d.Name, "Sash", 1, true)) then
+			d.Transparency = 1
+		end
+	end
+	WP.robe(m, elder)
+	m:PivotTo(cf)
+	m.Parent = WP.folder()
+	HumanNPC.SetMoving(m, false)
+	return m
+end
+
+function WP.setWalk(m: Model, on: boolean, speed: number?)
+	if HumanNPC.Is(m) then
+		pcall(HumanNPC.SetMoving, m, on, speed)
+	end
+end
+
+-- เดินเป็นเส้นตรงจาก from -> to (ไม่บล็อก) · หันหน้าตามทาง · คืนฟังก์ชันเช็กว่าถึงหรือยัง
+function WP.walk(t: number, m: Model, from: Vector3, to: Vector3, speed: number): () -> boolean
+	local done = false
+	NetSmooth.Track(m)
+	task.spawn(function()
+		local dir = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+		local dist = dir.Magnitude
+		if dist < 0.05 then
+			done = true
+			return
+		end
+		local flat = dir.Unit
+		local dur = dist / speed
+		WP.setWalk(m, true, speed)
+		local t0 = os.clock()
+		while m.Parent and token == t do
+			local a = math.min(1, (os.clock() - t0) / dur)
+			local p = from:Lerp(to, a)
+			m:PivotTo(CFrame.lookAt(p, p + flat))
+			if a >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+		WP.setWalk(m, false)
+		done = true
+	end)
+	return function()
+		return done
+	end
+end
+
+function WP.face(m: Model, at: Vector3)
+	local p = m:GetPivot().Position
+	local look = Vector3.new(at.X, p.Y, at.Z)
+	if (look - p).Magnitude > 0.05 then
+		m:PivotTo(CFrame.lookAt(p, look))
+	end
+end
+
+-- ผู้เล่นยืนเรียงริมถนนฝั่งร้าน หันหน้าออกถนน (ท่าพนมมือถ้า pray)
+function WP.lineUp(P: any, pray: boolean): Vector3
+	local ps = active()
+	local center = P.stop + P.shopDir * 2.6 - P.road * 2.5
+	local spots = freeSpotsNear(Vector3.new(center.X, P.stop.Y, center.Z), #ps, 2.1, {}, true)
+	for i, p in ipairs(ps) do
+		local pos = spots[i] or ground(center)
+		pin(p, nil, CFrame.lookAt(pos, pos - P.shopDir), false)
+		local _, hum = rootOf(p)
+		if hum then
+			hum:SetAttribute("PoseClip", if pray then "pray" else nil)
+		end
+	end
+	return ground(center)
+end
+
+function WP.unpray()
+	for _, p in ipairs(active()) do
+		local _, hum = rootOf(p)
+		if hum then
+			hum:SetAttribute("PoseClip", nil)
+		end
+	end
+end
+
+-- เงาผีจางๆ (โคลนจาก GhostModels) ยืนปลายทุ่ง แล้วค่อยๆ เลือนหาย
+function WP.ghost(name: string, pos: Vector3, faceTo: Vector3): Model?
+	local lib = game:GetService("ReplicatedStorage"):FindFirstChild("GhostModels")
+	local tpl = lib and lib:FindFirstChild(name)
+	if not (tpl and tpl:IsA("Model")) then
+		return nil
+	end
+	local m = tpl:Clone()
+	m.Name = "WanPhraFaintGhost"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BaseScript") or d:IsA("Sound") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+			d:SetAttribute("WPBaseT", d.Transparency)
+			if d.Transparency < 1 then
+				d.Transparency = math.max(d.Transparency, 0.62)
+			end
+		end
+	end
+	local base = CFrame.lookAt(pos, Vector3.new(faceTo.X, pos.Y, faceTo.Z))
+	m:PivotTo(base)
+	local cf, size = m:GetBoundingBox()
+	local bottom = cf.Position.Y - size.Y / 2
+	m:PivotTo(base + Vector3.new(0, pos.Y - bottom, 0))
+	m.Parent = WP.folder()
+	return m
+end
+
+function WP.fadeOut(m: Instance?, seconds: number)
+	if not m then
+		return
+	end
+	local TweenService = game:GetService("TweenService")
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			TweenService:Create(d, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { Transparency = 1 }):Play()
+		elseif d:IsA("Light") then
+			TweenService:Create(d, TweenInfo.new(seconds), { Brightness = 0 }):Play()
+		end
+	end
+end
+
+-- ฉากจบ 7: พระบิณฑบาต + เงาผีรับบุญปลายทุ่ง (ผู้เล่นอยู่หลังร้าน จอดำอยู่ตอนเรียก)
+function WP.almsBeat(t: number, P: any): boolean
+	WP.lineUp(P, true)
+	local lane = -P.shopDir * 1.2
+	local startC = ground(P.stop - P.road * 34 + lane)
+	local endC = ground(P.stop + P.road * 30 + lane)
+	local monks = {}
+	for i = 1, 3 do
+		local off = -P.road * ((i - 1) * 3.0)
+		local from = ground(startC + off)
+		local m = WP.monk(CFrame.lookAt(from, from + P.road))
+		monks[i] = { m = m, from = from, to = ground(endC + off) }
+	end
+	preloadScene(t, { WP.folder() }, { startC, P.stop })
+	-- ช็อต 1: กล้องต่ำกลางถนน มองย้อนไปทางแถวพระที่เดินเข้ามาในหมอกเช้า
+	fire("preset", "wpAlms", 0)
+	fire("fade", false, 1.0)
+	local walks = {}
+	for i, it in ipairs(monks) do
+		walks[i] = WP.walk(t, it.m, it.from, it.to, 3.4)
+	end
+	local cam1 = ground(P.stop + P.road * 10 + lane) + Vector3.new(0, 1.4, 0)
+	fire("cam", { mode = "fixed", pos = cam1, look = P.stop - P.road * 22 + Vector3.new(0, 3.2, 0), fov = 42 })
+	if not wait_(t, 5.0) then
+		return false
+	end
+	-- ช็อต 2: ข้ามถนนมองผู้เล่นยืนเรียงพนมมือ แถวพระเดินผ่านหน้า
+	fire("cam", { mode = "fixed", pos = ground(P.stop - P.shopDir * 9 - P.road * 1) + Vector3.new(0, 3.0, 0), look = P.stop + P.shopDir * 2.6 - P.road * 2.5 + Vector3.new(0, 3.0, 0), fov = 52 })
+	if not wait_(t, 6.5) then
+		return false
+	end
+	-- ช็อต 3: มองข้ามไหล่ผู้เล่นไปปลายทุ่ง เงาจางๆ ของผีเมื่อคืนยืนรับส่วนบุญ แล้วค่อยๆ เลือนไปกับแดด
+	local fieldC = P.stop - P.shopDir * 26
+	local ghosts = {}
+	for i, g in ipairs({ { "ghost_shroud", -7 }, { "ghost_child", -2.5 }, { "ghost_mirror", 2.5 }, { "ghost_funeral_m", 7 } }) do
+		local pos = ground(fieldC + P.road * g[2] + Vector3.new(0, 0, (i % 2) * 1.5))
+		ghosts[i] = WP.ghost(g[1], pos, P.stop)
+	end
+	fire("cam", { mode = "fixed", pos = P.stop + P.shopDir * 7 + Vector3.new(0, 4.6, 0), look = fieldC + Vector3.new(0, 2.6, 0), fov = 38 })
+	if not wait_(t, 2.2) then
+		return false
+	end
+	for _, g in ipairs(ghosts) do
+		WP.fadeOut(g, 4.5)
+	end
+	if not wait_(t, 5.0) then
+		return false
+	end
+	fire("fade", true, 0.6)
+	return wait_(t, 0.7)
+end
+
+-- ฉากจบ 8: หลวงตาเดินมาหยุดหน้าผู้เล่น พยักหน้า พูดสั้นๆ แล้วเดินจากไป
+function WP.shamanBeat(t: number, P: any): boolean
+	local center = WP.lineUp(P, false)
+	local meet = ground(center - P.shopDir * 4.2)
+	local from = ground(P.stop - P.road * 30 - P.shopDir * 1.2)
+	local abbot = WP.monk(CFrame.lookAt(from, from + P.road), true)
+	preloadScene(t, { WP.folder() }, { from, meet })
+	fire("preset", "wpShaman", 0)
+	fire("fade", false, 1.0)
+	-- ช็อต 1: ไกลๆ ข้ามถนน หลวงตาเดินช้าๆ มาตามถนนในแสงเช้าใส
+	fire("cam", { mode = "lookat", pos = ground(P.stop - P.shopDir * 11 - P.road * 6) + Vector3.new(0, 3.4, 0), target = abbot, look = Vector3.new(0, 3, 0), fov = 46, smooth = 4 })
+	local arrived = WP.walk(t, abbot, from, meet, 3.0)
+	local t0 = os.clock()
+	while not arrived() and os.clock() - t0 < 14 do
+		if not wait_(t, 0.1) then
+			return false
+		end
+	end
+	WP.face(abbot, center)
+	-- ช็อต 2: ข้ามไหล่หลวงตามองผู้เล่น ผู้เล่นยกมือไหว้
+	local ap = abbot:GetPivot()
+	fire("cam", { mode = "fixed", pos = ap.Position + ap.LookVector * -5.6 + ap.RightVector * 2.4 + Vector3.new(0, 5.6, 0), look = center + Vector3.new(0, 3.4, 0), fov = 46, pushMax = 1.2 })
+	if not wait_(t, 0.8) then
+		return false
+	end
+	for _, p in ipairs(active()) do
+		local _, hum = rootOf(p)
+		if hum then
+			hum:SetAttribute("PoseClip", "pray")
+		end
+	end
+	if not wait_(t, 1.6) then
+		return false
+	end
+	-- ช็อต 3: ด้านหน้าหลวงตา (จากฝั่งผู้เล่น) พยักหน้าช้าๆ แล้วพูด
+	local headPart = headOf(abbot)
+	local face = if headPart then headPart.Position else ap.Position + Vector3.new(0, 5.3, 0)
+	-- (คิดจากตำแหน่งจริง: ระหว่างผู้เล่นกับหลวงตา ค่อนมาทางผู้เล่น แล้วเยื้องไปข้างตามแนวถนน = ไม่มีใครบังหน้าท่าน)
+	local camBase = center:Lerp(Vector3.new(ap.Position.X, center.Y, ap.Position.Z), 0.3)
+	fire("cam", { mode = "fixed", pos = camBase + P.road * 2.6 + Vector3.new(0, face.Y - center.Y - 0.3, 0), look = face - Vector3.new(0, 0.15, 0), fov = 38, push = 0.08, pushMax = 0.6 })
+	if not wait_(t, 0.6) then
+		return false
+	end
+	fire("nod", abbot)
+	if not wait_(t, 1.4) then
+		return false
+	end
+	local who = { name = "Name_Abbot" }
+	if not say(t, "Outro_Abbot_1", who, headOf(abbot), 3.6) then
+		return false
+	end
+	if not say(t, "Outro_Abbot_2", who, headOf(abbot), 3.4) then
+		return false
+	end
+	fire("say", nil)
+	-- หลวงตาเดินจากไป ผู้เล่นยังพนมมือมองตาม
+	WP.unpray()
+	WP.walk(t, abbot, abbot:GetPivot().Position, ground(P.stop + P.road * 32 - P.shopDir * 1.2), 3.0)
+	if not wait_(t, 1.6) then
+		return false
+	end
+	-- ช็อต 4: มุมต่ำหน้าผู้เล่น ย้อนแสงเช้า (ฝั่งตรงข้ามทางที่หลวงตาเดินไป = ท่านไม่เดินตัดกล้อง)
+	fire("cam", { mode = "fixed", pos = ground(center - P.shopDir * 5.5 - P.road * 3.5) + Vector3.new(0, 1.2, 0), look = center + Vector3.new(0, 4.2, 0), fov = 48 })
+	if not wait_(t, 3.0) then
+		return false
+	end
+	fire("fade", true, 0.6)
+	return wait_(t, 0.7)
+end
+
+-- ฉากจบ 9: ยังมืดอยู่ ผีโพงคลานผ่านหน้าร้าน (ผู้เล่นยืนนิ่งหลังเคาน์เตอร์ ถือไฟฉายแต่ไม่เปิด) แล้วหายเข้าทุ่ง ฟ้าค่อยๆ สาง
+function WP.darkBeat(t: number, P: any): boolean
+	local fn = game:GetService("ServerStorage"):FindFirstChild("PhiPhongMakeModel")
+	local ok, pp = pcall(function()
+		return if fn and fn:IsA("BindableFunction") then fn:Invoke() else nil
+	end)
+	if not ok or typeof(pp) ~= "Instance" then
+		return true -- ไม่มีร่างผีโพง: ข้ามช่วงนี้ไป
+	end
+	local m = pp :: Model
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local a = ground(P.stop - P.road * 20 - P.shopDir * 2.0)
+	local b = ground(P.stop + P.road * 3 - P.shopDir * 2.8)
+	local c = ground(P.stop + P.road * 16 - P.shopDir * 24)
+	m:PivotTo(CFrame.lookAt(a, a + P.road))
+	m.Parent = WP.folder()
+	game:GetService("CollectionService"):AddTag(m, "PhiPhong")
+	local players = active()
+	for i, p in ipairs(players) do
+		local _, hum = rootOf(p)
+		if hum then
+			hum:SetAttribute("PoseClip", if i == 1 then "hold_flashlight" else nil)
+		end
+	end
+	fire("preset", "wpNight", 0)
+	preloadScene(t, { m }, { a, b })
+	-- ช็อต 1: จากหลังผู้เล่นในร้าน มองออกแผงที่เปิดอยู่ จุดไฟเขียวค่อยๆ คลานเข้ามาในเฟรม
+	fire("cam", { mode = "fixed", pos = P.ropeStand + P.shopDir * 2.6 + Vector3.new(2.0, 3.7, 0), look = P.stop - P.shopDir * 3 + Vector3.new(0, 1.0, 0), fov = 52 })
+	local reached = WP.walk(t, m, a, b, 3.2)
+	if not wait_(t, 4.2) then
+		return false
+	end
+	-- ช็อต 2: ระดับพื้นถนน เห็นแสงเขียวจากจมูกเลื่อนผ่านช้าๆ (ไม่มีใครเปิดไฟ)
+	fire("cam", { mode = "lookat", pos = ground(P.stop - P.shopDir * 6 + P.road * 2) + Vector3.new(0, 0.9, 0), target = m, look = Vector3.new(0, 0.8, 0), fov = 44, smooth = 3 })
+	local t0 = os.clock()
+	while not reached() and os.clock() - t0 < 10 do
+		if not wait_(t, 0.1) then
+			return false
+		end
+	end
+	local gone = WP.walk(t, m, m:GetPivot().Position, c, 3.4)
+	if not wait_(t, 3.0) then
+		return false
+	end
+	-- ช็อต 3: มองทุ่งกว้าง แสงเขียวลับหายไปในความมืด แล้วฟ้าค่อยๆ สาง
+	fire("cam", { mode = "fixed", pos = P.stop + P.shopDir * 3 + Vector3.new(0, 4.0, 0), look = c + Vector3.new(0, 0.5, 0), fov = 46 })
+	t0 = os.clock()
+	while not gone() and os.clock() - t0 < 9 do
+		if not wait_(t, 0.1) then
+			return false
+		end
+	end
+	WP.fadeOut(m, 1.6)
+	fire("preset", "dawn", 4.0)
+	if not wait_(t, 4.2) then
+		return false
+	end
+	WP.unpray()
+	return true
+end
+
 local function outroBody(t: number, endingKey: string)
 	local P = points()
 	local players = active()
@@ -1476,6 +1874,12 @@ local function outroBody(t: number, endingKey: string)
 		pin(p, nil, CFrame.lookAt(pos, pos - P.shopDir), false) -- ยืนเฉยๆ หลังโต๊ะ (ไม่ใช้ท่าดึงเชือก) แผงปิดลงเอง
 	end
 	fire("start", "outro", endingKey)
+	-- ฉากจบ 9 (ไม่เคยส่องมัน): ย้อนไปตอนยังมืด ผีโพงคลานผ่านหน้าร้านก่อน แล้วฟ้าค่อยๆ สาง
+	if endingKey == "Ending_WanPhraDark" then
+		if not WP.darkBeat(t, P) then
+			return v
+		end
+	end
 	local rope = P.rope
 	-- (มุมเฉียงจากขวา ไม่ให้ตู้น้ำมันบัง)
 	fire("cam", { mode = "fixed", pos = Vector3.new(rope.X + 9, P.stop.Y + 5.2, D.shutterDoor.Position.Z - 7.7), look = Vector3.new(rope.X + 0.5, P.stop.Y + 4.5, P.ropeStand.Z), fov = 50 })
@@ -1506,6 +1910,21 @@ local function outroBody(t: number, endingKey: string)
 		end
 		local pos = backAt[i]
 		pin(p, nil, CFrame.lookAt(pos, pos - P.shopDir), false)
+	end
+	-- ฉากจบ 7 / 8 คืนวันพระ: ช่วงพิเศษก่อนพี่ชายมาถึง (จบช่วงแล้วผู้เล่นกลับไปยืนหลังร้านที่เดิม)
+	if endingKey == "Ending_WanPhraAlms" or endingKey == "Ending_WanPhraShaman" then
+		local okBeat = if endingKey == "Ending_WanPhraAlms" then WP.almsBeat(t, P) else WP.shamanBeat(t, P)
+		if not okBeat then
+			return v
+		end
+		WP.unpray()
+		for i, p in ipairs(active()) do
+			local pos = backAt[i] or backAt[#backAt]
+			if pos then
+				pin(p, nil, CFrame.lookAt(pos, pos - P.shopDir), false)
+			end
+		end
+		fire("preset", "dawn", 0)
 	end
 	fire("fade", false, 0.6)
 	-- 2) พี่ชายขี่รถกลับมา: กล้องริมถนนหันตามหัวพี่ชาย (คนขับ) ไม่ใช่กลางรถ
@@ -1583,6 +2002,15 @@ local function outroBody(t: number, endingKey: string)
 	elseif endingKey == "Ending_Secret" then
 		line1, line2 = "Outro_Secret_1", "Outro_Secret_2"
 		hold1, hold2 = 3.4, 3.2
+	elseif endingKey == "Ending_WanPhraAlms" then
+		line1, line2 = "Outro_WanPhraAlms_1", "Outro_WanPhraAlms_2"
+		hold1, hold2 = 3.8, 3.6
+	elseif endingKey == "Ending_WanPhraShaman" then
+		line1, line2 = "Outro_WanPhraShaman_1", "Outro_WanPhraShaman_2"
+		hold1, hold2 = 3.8, 3.6
+	elseif endingKey == "Ending_WanPhraDark" then
+		line1, line2 = "Outro_WanPhraDark_1", "Outro_WanPhraDark_2"
+		hold1, hold2 = 3.0, 4.2
 	elseif endingKey == "Ending_Paranoid" then
 		-- ฉากจบ 6 (ลูกค้าคนไหนก็ผีหมด!): พี่ชายบ่นเซ็งๆ (เสียงยาวกว่า hold = รอจนพูดจบเอง) แล้วขับออกแบบฉากจบปกติ
 		line1, line2 = "Outro_Paranoid_1", "Outro_Paranoid_2"
@@ -1658,6 +2086,70 @@ local function outroBody(t: number, endingKey: string)
 		end
 		fire("fade", true, 0.15)
 		wait_(t, 0.55)
+		return v
+	elseif endingKey == "Ending_WanPhraAlms" or endingKey == "Ending_WanPhraShaman" or endingKey == "Ending_WanPhraDark" then
+		-- ฉากจบคืนวันพระ 7–9: รถขับออกไปแล้วตัดไปช็อตปิดเฉพาะของแต่ละฉากจบ
+		task.spawn(function()
+			pcall(D.driveTo, v, ground(D.exitPoint.Position), false, 18)
+		end)
+		if not wait_(t, 2.4) then
+			return v
+		end
+		local fieldC = P.stop - P.shopDir * 26
+		if endingKey == "Ending_WanPhraAlms" then
+			-- แดดเช้าส่องทุ่งกว้างที่เมื่อคืนเคยมีผียืน ตอนนี้ว่างเปล่า (กล้องเงยช้าๆ หาแสง)
+			fire("cam", { mode = "fixed", pos = P.stop + P.shopDir * 2 + Vector3.new(0, 3.2, 0), look = fieldC + Vector3.new(0, 9, 0), fov = 50 })
+			if not wait_(t, 3.4) then
+				return v
+			end
+		elseif endingKey == "Ending_WanPhraShaman" then
+			-- หลวงตาเดินลับไปไกลสุดถนน (ย้อนแสง)
+			local abbot = WP.folder():FindFirstChild("CutsceneMonk")
+			if abbot and abbot:IsA("Model") then
+				fire("cam", { mode = "lookat", pos = ground(P.stop - P.road * 4 - P.shopDir * 1) + Vector3.new(0, 2.6, 0), target = abbot, look = Vector3.new(0, 3, 0), fov = 30, smooth = 3 })
+			end
+			if not wait_(t, 3.4) then
+				return v
+			end
+		else
+			-- ทุ่งตอนเช้า ไกลสุดขอบทุ่งมีแสงเขียวจางๆ กะพริบครั้งเดียวแล้วดับ
+			local glowAt = ground(P.stop + P.road * 18 - P.shopDir * 40) + Vector3.new(0, 0.6, 0)
+			local gp = Instance.new("Part")
+			gp.Name = "FarGreenGlow"
+			gp.Anchored = true
+			gp.CanCollide = false
+			gp.CanQuery = false
+			gp.CanTouch = false
+			gp.Shape = Enum.PartType.Ball
+			gp.Size = Vector3.new(0.35, 0.35, 0.35)
+			gp.Material = Enum.Material.Neon
+			gp.Color = Color3.fromRGB(150, 255, 150)
+			gp.Transparency = 1
+			gp.Position = glowAt
+			local pl = Instance.new("PointLight")
+			pl.Color = Color3.fromRGB(140, 255, 140)
+			pl.Range = 6
+			pl.Brightness = 0
+			pl.Parent = gp
+			gp.Parent = WP.folder()
+			fire("cam", { mode = "fixed", pos = P.stop + P.shopDir * 3 + Vector3.new(0, 3.6, 0), look = glowAt, fov = 34 })
+			if not wait_(t, 1.6) then
+				return v
+			end
+			local TweenService = game:GetService("TweenService")
+			TweenService:Create(gp, TweenInfo.new(0.5), { Transparency = 0.1 }):Play()
+			TweenService:Create(pl, TweenInfo.new(0.5), { Brightness = 2 }):Play()
+			if not wait_(t, 0.9) then
+				return v
+			end
+			TweenService:Create(gp, TweenInfo.new(0.7), { Transparency = 1 }):Play()
+			TweenService:Create(pl, TweenInfo.new(0.7), { Brightness = 0 }):Play()
+			if not wait_(t, 1.4) then
+				return v
+			end
+		end
+		fire("fade", true, 1.2)
+		wait_(t, 1.4)
 		return v
 	elseif endingKey == "Ending_True" then
 		-- ฉากจบแท้ (เจ้าที่คุ้มครอง): รถขับออกไปแล้วตัดไปช็อตศาลพระภูมิ + ธูป 3 ดอกท่ามกลางแสงเช้าอุ่นๆ
@@ -2118,6 +2610,221 @@ function Cutscene.BeastMorning()
 	token += 1
 end
 
+-- ---------------------------------------------------------------- ฉากจบ 10 (ถูกพาไปในงานบุญ): คืนวันพระธูปดับหมด
+-- ไฟฉายของผู้เล่นวางเปิดค้างบนเคาน์เตอร์ (ไม่มีใครอยู่) -> ช็อตใกล้ไฟฉาย -> จอดำ เสียงสวด ใบรายนามกรวดน้ำ ชื่อสุดท้ายเป็นชื่อผู้เล่น
+function WP.counterFlashlight(): (Vector3?, Vector3?)
+	local counter = D.shack:FindFirstChild("CounterTable", true)
+	if not (counter and counter:IsA("BasePart")) then
+		return nil, nil
+	end
+	local cf, sz = counter.CFrame, counter.Size
+	local ext = (cf.RightVector * sz.X):Abs() + (cf.UpVector * sz.Y):Abs() + (cf.LookVector * sz.Z):Abs()
+	local topY = counter.Position.Y + ext.Y / 2
+	local base = Vector3.new(counter.Position.X + ext.X * 0.18, topY + 0.24, counter.Position.Z - ext.Z * 0.1)
+	local aim = base + Vector3.new(-0.55, -0.02, -1.0)
+	local flashCF = CFrame.lookAt(base, aim)
+	local model = Instance.new("Model")
+	model.Name = "CounterFlashlight"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local tplFlash = game:GetService("StarterPack"):FindFirstChild("FrogFlashlight")
+	local built = false
+	if tplFlash then
+		local handleRef = tplFlash:FindFirstChild("Handle")
+		local baseCF = if handleRef and handleRef:IsA("BasePart") then handleRef.CFrame else CFrame.new()
+		for _, d in ipairs(tplFlash:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name ~= "Handle" then
+				local cl = d:Clone()
+				for _, ch in ipairs(cl:GetChildren()) do
+					if ch:IsA("JointInstance") or ch:IsA("WeldConstraint") or ch:IsA("BaseScript") then
+						ch:Destroy()
+					end
+				end
+				local rel = baseCF:ToObjectSpace(d.CFrame)
+				cl.Anchored = true
+				cl.CanCollide = false
+				cl.CanQuery = false
+				cl.CanTouch = false
+				cl.CFrame = flashCF * CFrame.new(rel.Position) * (rel - rel.Position)
+				if cl.Name == "FlashlightLens" then
+					cl.Material = Enum.Material.Neon
+					cl.Color = Color3.fromRGB(255, 242, 200)
+				end
+				cl.Parent = model
+				built = true
+			end
+		end
+	end
+	if not built then
+		local fb = Instance.new("Part")
+		fb.Name = "Body"
+		fb.Shape = Enum.PartType.Cylinder
+		fb.Size = Vector3.new(1.0, 0.32, 0.32)
+		fb.CFrame = flashCF * CFrame.Angles(0, math.rad(90), 0)
+		fb.Color = Color3.fromRGB(92, 34, 28)
+		fb.Anchored = true
+		fb.CanCollide = false
+		fb.Parent = model
+	end
+	local holder = Instance.new("Part")
+	holder.Name = "Beam"
+	holder.Size = Vector3.new(0.1, 0.1, 0.1)
+	holder.Transparency = 1
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CFrame = flashCF * CFrame.new(0, 0, -0.6)
+	holder.Parent = model
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Front
+	spot.Color = Color3.fromRGB(255, 234, 176)
+	spot.Brightness = 7
+	spot.Range = 26
+	spot.Angle = 45
+	spot.Parent = holder
+	local a0 = Instance.new("Attachment")
+	a0.Parent = holder
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 0, -8)
+	a1.Parent = holder
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Width0 = 0.35
+	beam.Width1 = 3.6
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.Color = ColorSequence.new(Color3.fromRGB(255, 236, 185))
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5),
+		NumberSequenceKeypoint.new(0.55, 0.8),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beam.Parent = holder
+	model.Parent = WP.folder()
+	return base, aim
+end
+
+-- รายนามผู้ล่วงลับในใบกรวดน้ำ (ชื่อสมมติ) + ชื่อผู้เล่นทุกคนต่อท้าย
+WP.MERIT_NAMES = { "นายบุญมี ศรีสุข", "นางทองใบ แก้วมณี", "นายสมพงษ์ ใจกล้า", "ด.ช.ต้น บุญเรือง", "นางคำปุน ทองดี", "นายเฉลิม ไชยวงศ์", "นางบัวผัน สายสุด" }
+
+function WP.takenBody(t: number): Model?
+	local P = points()
+	for _, p in ipairs(active()) do
+		pin(p, nil, CFrame.new(0, -24, 8), false)
+	end
+	D.showShutterOpen()
+	local flashPos = WP.counterFlashlight()
+	local startPos = ground(D.spawnPoint.Position)
+	local stopPos = ground(P.stop + P.shopDir * 0.5)
+	local v = buildVehicle(1, CFrame.lookAt(startPos, startPos + P.road))
+	if not v then
+		return nil
+	end
+	local bro = walkerAt(CFrame.new(stopPos - Vector3.new(0, 120, 0)))
+	bro.Parent = WP.folder()
+	preloadScene(t, { v, bro, WP.folder() }, { startPos, stopPos, flashPos or P.stop })
+	fire("start", "taken", "Ending_WanPhraTaken")
+	-- ช็อต 1: พี่ชายขี่รถมาถึงปั๊มในเช้าหม่น
+	local shot = roadsideShot(P, stopPos, v)
+	shot.smooth = 6
+	shot.target = v
+	shot.look = Vector3.new(0, 2.4, 0)
+	fire("cam", shot)
+	if not run(t, function()
+		D.driveTo(v, stopPos - P.road * 9, false, 16)
+		D.driveTo(v, stopPos, true, 16)
+	end) then
+		return v
+	end
+	-- พี่ชายลงรถ เดินเข้ามาหน้าร้านช้าๆ
+	local drv = driverOf(v)
+	if drv then
+		for _, d in ipairs(drv:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then
+				d.Transparency = 1
+			end
+		end
+	end
+	local broStart = ground(stopPos + P.shopDir * 2.2 - P.road * 1.2)
+	local broEnd = ground(stopPos + P.shopDir * 5.4 - P.road * 0.4)
+	bro:PivotTo(CFrame.lookAt(broStart, broEnd))
+	-- ช็อต 2: หลังพี่ชาย มองเข้าไปในร้านที่ว่างเปล่า เห็นแสงไฟฉายบนเคาน์เตอร์
+	local inside = flashPos or (P.ropeStand + Vector3.new(0, 3, 0))
+	fire("cam", { mode = "fixed", pos = broStart - P.shopDir * 3.2 + P.road * 1.4 + Vector3.new(0, 4.6, 0), look = inside, fov = 50 })
+	local arrived = WP.walk(t, bro, broStart, broEnd, 2.4)
+	local t0 = os.clock()
+	while not arrived() and os.clock() - t0 < 8 do
+		if not wait_(t, 0.1) then
+			return v
+		end
+	end
+	if not say(t, "Outro_Taken_1", BROTHER, headOf(bro), 3.2) then
+		return v
+	end
+	fire("say", nil)
+	-- ช็อต 3: ใกล้ไฟฉายที่เปิดค้างบนเคาน์เตอร์ (ไม่มีใครอยู่แล้ว)
+	if flashPos then
+		fire("cam", { mode = "fixed", pos = flashPos + Vector3.new(1.6, 0.7, -1.4), look = flashPos + Vector3.new(0, 0.05, 0), fov = 36, push = 0.12, pushMax = 0.8 })
+		if not wait_(t, 3.0) then
+			return v
+		end
+	end
+	if not say(t, "Outro_Taken_2", BROTHER, headOf(bro), 3.0) then
+		return v
+	end
+	fire("say", nil)
+	-- จอดำ เสียงสวด ใบรายนามกรวดน้ำวันพระ ชื่อสุดท้ายคือผู้เล่น
+	fire("fade", true, 1.4)
+	if not wait_(t, 1.6) then
+		return v
+	end
+	local names = table.clone(WP.MERIT_NAMES)
+	local mine = {}
+	for _, p in ipairs(active()) do
+		if not isFake(p) then
+			table.insert(mine, p.DisplayName)
+		end
+	end
+	fire("meritList", names, mine)
+	wait_(t, 10.5)
+	return v
+end
+
+function Cutscene.TakenMorning()
+	local t = begin("taken")
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			participants[p] = true
+		end
+	end
+	if next(participants) == nil then
+		setRunning(nil)
+		return
+	end
+	local ok, v = pcall(WP.takenBody, t)
+	if not ok then
+		warn("[Cutscene] TakenMorning error:", v)
+	end
+	if typeof(v) == "Instance" and v.Parent then
+		v:Destroy()
+	end
+	WP.clear()
+	for _, d in ipairs(Workspace:GetChildren()) do
+		if d.Name == "BrotherVehicle" or d.Name == "BrotherWalker" then
+			d:Destroy()
+		end
+	end
+	-- จบคัทซีนโดยไม่ปล่อยผู้เล่นเดิน (DeathScreen รับช่วงต่อทันที เหมือนฉากจบ 5)
+	for _, p in ipairs(active()) do
+		send(p, "end", "taken")
+	end
+	table.clear(follow)
+	table.clear(participants)
+	setRunning(nil)
+	clearFakes()
+	token += 1
+end
+
 -- คัทซีนจบคืน (ชนะ): บล็อกจนจบหรือข้ามครบ แล้วผู้เล่นกลับมายืนในร้าน (ร้านปิด) — หน้าสรุปผลขึ้นฝั่ง Client
 function Cutscene.Outro(summary: { [string]: any })
 	local endingKey = tostring(summary.ending or "Ending_Normal")
@@ -2140,6 +2847,7 @@ function Cutscene.Outro(summary: { [string]: any })
 	if not ok then
 		warn("[Cutscene] Outro error:", v)
 	end
+	WP.clear()
 	if typeof(v) == "Instance" and v.Parent then
 		v:Destroy()
 	end

@@ -29,6 +29,26 @@ end
 
 -- ลำดับ = ตำแหน่งในวงล้อ (เริ่มบนสุด วนตามเข็ม) + ปุ่มเลข · เพิ่ม/ลด ต้องแก้ MAX ใน server/QuickChat ด้วย
 local QC_ORDER = { "QC_Ghost", "QC_NotGhost", "QC_BigGhost", "QC_Lights", "QC_Shutter", "QC_Generator", "QC_Help", "QC_Kongkoi" } -- ช่อง 8 เดิม QC_Ok "โอเค!" (ผู้ใช้ 2026-12-11 แทนด้วยกองกอย)
+-- ข้อความตามสถานการณ์ (ผู้ใช้ 2026-12-17): ช่องเดิมเปลี่ยนข้อความเองเมื่อเข้าเงื่อนไข ส่งเป็นเลขพิเศษ 9/10 (server/QuickChat ตรวจเงื่อนไขซ้ำ)
+--   ช่อง 7 "ช่วยด้วย!" -> "ผีขี่คอ! มาสวดให้หน่อย" ตอนตัวเองโดนผีขี่คอ (attribute ShoulderGhost)
+--   ช่อง 4 "ฉันดับไฟเอง" -> "เก็บไฟฉาย! ผีโพง ห้ามส่อง!" ตอนไฟดับเป็นผีโพง
+local QC_EXTRA = { [9] = "QC_ShoulderHelp", [10] = "QC_NoLight" }
+local function phiPhongOut(): boolean
+	return ReplicatedStorage:GetAttribute("PhiPhongActive") == true
+		or (ReplicatedStorage:GetAttribute("PowerOn") == false and ReplicatedStorage:GetAttribute("PowerOutPattern") == "PhiPhong")
+end
+-- ช่อง i ตอนนี้ส่งเลขอะไร (ปกติ = i)
+local function slotIndex(i: number): number
+	if i == 7 and player:GetAttribute("ShoulderGhost") == true then
+		return 9
+	elseif i == 4 and phiPhongOut() then
+		return 10
+	end
+	return i
+end
+local function keyOf(index: number): string?
+	return QC_ORDER[index] or QC_EXTRA[index]
+end
 -- ข้อความที่ชี้ตัว: สีกรอบ + ไอคอนป้าย
 local POINT = {
 	[1] = { color = Color3.fromRGB(255, 110, 50), icon = "👻" },
@@ -185,7 +205,7 @@ local function refreshTexts()
 	center.Text = ui("QuickChatTitle")
 	for i, b in ipairs(buttons) do
 		-- คอมมีเลขนำหน้า (กดปุ่มเลขส่งได้เลย) มือถือไม่ต้อง
-		b.Text = (if IS_TOUCH then "" else i .. ". ") .. ui(QC_ORDER[i]) .. (if i == 1 and not IS_TOUCH then " [Q]" else "")
+		b.Text = (if IS_TOUCH then "" else i .. ". ") .. ui(keyOf(slotIndex(i)) or QC_ORDER[i]) .. (if i == 1 and not IS_TOUCH then " [Q]" else "")
 	end
 	pcall(function()
 		ContextActionService:SetTitle("QuickChat", ui("QuickChatButton"))
@@ -264,7 +284,7 @@ local function send(i: number)
 	lastSend = os.clock()
 	local target = if POINT[i] and aimTarget and aimTarget.Parent then aimTarget else nil
 	if remote then
-		remote:FireServer(i, target)
+		remote:FireServer(slotIndex(i), target)
 	end
 	close()
 	clearAim()
@@ -595,7 +615,7 @@ local function showMark(target: Model, index: number, sender: Player)
 end
 
 remote.OnClientEvent:Connect(function(sender: any, index: any, target: any)
-	local key: string? = if type(index) == "number" then QC_ORDER[index] else nil
+	local key: string? = if type(index) == "number" then keyOf(index) else nil
 	if not key or typeof(sender) ~= "Instance" or not sender:IsA("Player") then
 		return
 	end

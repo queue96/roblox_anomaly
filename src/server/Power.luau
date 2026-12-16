@@ -43,6 +43,8 @@ local shockedUntil: { [Player]: number } = {}
 local saved: { { inst: Instance, prop: string, value: any } } = {}
 local runSound: Sound? = nil
 local prompt: ProximityPrompt? = nil
+-- คืนที่ชุดผีมีแค่ผีโพงตัวเดียว (เล่นคนเดียว): ไฟดับครั้งแรกของคืนเป็นผีโพง 100% (ล้างตอนเปิดร้านคืนใหม่)
+local phiPhongGuaranteedDone = false
 
 ReplicatedStorage:SetAttribute("PowerOn", true)
 ReplicatedStorage:SetAttribute("PowerOutPattern", nil)
@@ -180,7 +182,13 @@ function Power.Cut(silent: boolean?, forcedPattern: string?)
 			-- เช็ก NightCast ประจำคืน (ห้องมือใหม่หรือคืนที่ไม่มีผีโพงในชุดประจำคืน -> ใช้แพทเทิร์นหุ่นไล่กา)
 			local cast = ReplicatedStorage:GetAttribute("NightCast")
 			local allowPhiPhong = type(cast) ~= "string" or string.find("," .. cast .. ",", ",PhiPhong,", 1, true) ~= nil
-			pattern = if allowPhiPhong and math.random() < 0.5 then "PhiPhong" else "Scarecrow"
+			if cast == "PhiPhong" and not phiPhongGuaranteedDone then
+				-- ผีพิเศษคืนนี้มีแค่ผีโพง (ปกติไฟดับคืนละ 1–2 ครั้ง × 50% = บางคืนไม่เจอผีพิเศษเลย) -> ครั้งแรกให้เป็นผีโพงแน่นอน (2026-12-16)
+				phiPhongGuaranteedDone = true
+				pattern = "PhiPhong"
+			else
+				pattern = if allowPhiPhong and math.random() < 0.5 then "PhiPhong" else "Scarecrow"
+			end
 		end
 	end
 	powerOn = false
@@ -490,6 +498,11 @@ function Power.Start(active: () -> boolean, calm: (() -> boolean)?)
 	Players.PlayerRemoving:Connect(function(p)
 		sessions[p] = nil
 		shockedUntil[p] = nil
+	end)
+	remotes:GetAttributeChangedSignal("ShopOpen"):Connect(function()
+		if remotes:GetAttribute("ShopOpen") == true then
+			phiPhongGuaranteedDone = false
+		end
 	end)
 	-- ไฟดับเองเป็นระยะตอนร้านเปิด: เริ่มนับเมื่อไฟติดและร้านเปิดเท่านั้น ระหว่างนับถ้าไฟดับหรือร้านปิด ให้นับใหม่
 	-- (เดิมนับตั้งแต่เปิด server และไม่รีเซ็ต ไฟเลยดับซ้ำได้ทันทีหลังเพิ่งซ่อมเสร็จ)

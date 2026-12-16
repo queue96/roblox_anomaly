@@ -133,25 +133,21 @@ end)
 
 local starter: Model? = nil
 
--- แจก 6 ลุคชาวบ้านที่มี texture เสื้อคนละสีใน HumanNPC อยู่แล้วให้ไม่ซ้ำกันตามลำดับคนในห้อง (ไม่ต้องมีระบบสกิน/DataStore)
---   ทุกชุดเป็นกางเกง (ไม่ใช่ผ้าถุง/โสร่ง) เดินด้วยแอนิเมชันปกติ · ตัวเสื้อไม่ย้อมสี BodyUpper ตรงๆ (กันสีผิวแขนเพี้ยน)
---   tagColor = สีจุดประจำตัวบนป้ายชื่อระยะใกล้ (client/PlayerNameplates)
+-- ตัวผู้เล่น: ม่อฮ่อมทุกคน ผมสุ่ม ผ้าขาวม้าสีไม่ซ้ำกันในห้อง (กลับไปแบบเดิม ผู้ใช้ 2026-12-17: "มีชื่อบนหัวอยู่แล้ว")
+--   (เดิมช่วงอัปเดต 1.2 เคยแจก 6 ชุดสีต่างกัน: ตัดออก) · ไม่มีหมวกงอบ (กันชนผีขี่คอ)
+--   ผีพรายจำแลง (server/Doppelganger) อ่าน attribute PlayerOutfit / PlayerHair / PlayerSashColor / PlayerColor ไปก็อป
 local SASH_PARTS = { "Sash_pakama", "Cloth_mohom_sash", "Cloth_mohom_sash_tails" }
-type PlayerLook = {
-	outfit: string,
-	hair: string,
-	sash: Color3?,
-	tagColor: Color3,
-}
-local PLAYER_LOOKS: { PlayerLook } = {
-	{ outfit = "mohom", hair = "side_part", sash = Color3.fromRGB(255, 255, 255), tagColor = Color3.fromRGB(255, 165, 185) }, -- 1: ม่อฮ่อมกรมท่า + ผ้าขาวม้าชมพู
-	{ outfit = "wan_baggy", hair = "student", tagColor = Color3.fromRGB(255, 205, 95) }, -- 2: เสื้อวัยรุ่นกางเกงขากว้าง (ไม่ใส่งอบ กันชนผีขี่คอ)
-	{ outfit = "red_shirt", hair = "rong_song_sung", tagColor = Color3.fromRGB(255, 115, 105) }, -- 3: เสื้อแดงกางเกงขากว้าง
-	{ outfit = "white_shirt", hair = "side_part", tagColor = Color3.fromRGB(130, 225, 155) }, -- 4: เสื้อขาวครีมกางเกงขากว้าง
-	{ outfit = "wan_denim", hair = "student", tagColor = Color3.fromRGB(125, 195, 255) }, -- 5: เสื้อวัยรุ่นกางเกงยีนส์
-	{ outfit = "wan_flannel", hair = "rong_song_sung", tagColor = Color3.fromRGB(215, 155, 255) }, -- 6: เสื้อแดงกางเกงยีนส์
-	{ outfit = "mohom", hair = "student", sash = Color3.fromRGB(120, 200, 255), tagColor = Color3.fromRGB(115, 235, 235) }, -- สำรอง 7: ม่อฮ่อม + ผ้าขาวม้าฟ้า
-	{ outfit = "white_shirt", hair = "rong_song_sung", tagColor = Color3.fromRGB(210, 210, 210) }, -- สำรอง 8
+local PLAYER_OUTFIT = "mohom"
+local PLAYER_HAIRS = { "side_part", "student", "rong_song_sung" }
+local SASH_COLORS = {
+	Color3.fromRGB(255, 255, 255), -- ชมพู (สีเดิมของผ้า)
+	Color3.fromRGB(120, 200, 255), -- ฟ้าม่วง
+	Color3.fromRGB(140, 255, 140), -- เขียว
+	Color3.fromRGB(255, 230, 110), -- ส้ม
+	Color3.fromRGB(220, 140, 255), -- ม่วงบานเย็น
+	Color3.fromRGB(110, 255, 255), -- ฟ้าเขียว
+	Color3.fromRGB(255, 120, 110), -- แดง
+	Color3.fromRGB(170, 170, 170), -- เทา
 }
 local slotOf: { [Player]: number } = {}
 
@@ -163,20 +159,19 @@ local function slotIndex(p: Player): number
 	for _, i in pairs(slotOf) do
 		used[i] = true
 	end
-	local pick = math.random(#PLAYER_LOOKS)
-	for i = 1, #PLAYER_LOOKS do
+	local pick = math.random(#SASH_COLORS)
+	for i = 1, #SASH_COLORS do
 		if not used[i] then
 			pick = i
 			break
 		end
 	end
 	slotOf[p] = pick
-	local look = PLAYER_LOOKS[pick]
 	p:SetAttribute("PlayerSlot", pick)
-	p:SetAttribute("PlayerColor", look.tagColor)
-	p:SetAttribute("PlayerOutfit", look.outfit)
-	p:SetAttribute("PlayerHair", look.hair)
-	p:SetAttribute("PlayerSashColor", look.sash)
+	p:SetAttribute("PlayerColor", SASH_COLORS[pick])
+	p:SetAttribute("PlayerOutfit", PLAYER_OUTFIT)
+	p:SetAttribute("PlayerHair", PLAYER_HAIRS[math.random(#PLAYER_HAIRS)])
+	p:SetAttribute("PlayerSashColor", SASH_COLORS[pick])
 	return pick
 end
 
@@ -184,16 +179,15 @@ local function dress(char: Model, p: Player)
 	if not char:FindFirstChild("RootPart") or char:GetAttribute("Human") then
 		return
 	end
-	local look = PLAYER_LOOKS[slotIndex(p)]
-	HumanNPC.Dress(char, { outfit = look.outfit, hair = look.hair, noHelmet = true, noHat = true })
-	char:SetAttribute("PlayerColor", look.tagColor)
-	if look.sash then
-		for _, n in ipairs(SASH_PARTS) do
-			local part = char:FindFirstChild(n)
-			local sa = part and part:FindFirstChildOfClass("SurfaceAppearance")
-			if sa then
-				(sa :: any).Color = look.sash
-			end
+	local color = SASH_COLORS[slotIndex(p)]
+	local hair = p:GetAttribute("PlayerHair")
+	HumanNPC.Dress(char, { outfit = PLAYER_OUTFIT, hair = if type(hair) == "string" then hair else nil, noHelmet = true, noHat = true })
+	char:SetAttribute("PlayerColor", color)
+	for _, n in ipairs(SASH_PARTS) do
+		local part = char:FindFirstChild(n)
+		local sa = part and part:FindFirstChildOfClass("SurfaceAppearance")
+		if sa then
+			(sa :: any).Color = color
 		end
 	end
 end
@@ -212,7 +206,7 @@ local function onPlayer(p: Player)
 	end
 end
 Players.PlayerRemoving:Connect(function(p)
-	slotOf[p] = nil -- คืนลุค/สีให้คนที่เข้ามาใหม่
+	slotOf[p] = nil -- คืนสีผ้าขาวม้าให้คนที่เข้ามาใหม่
 end)
 
 local ok, err = pcall(function()

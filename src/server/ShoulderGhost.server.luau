@@ -137,7 +137,18 @@ local function pickVictim(): Player?
 	return candidates[#candidates].player
 end
 
+-- สถิติประจำคืนให้ CoreLoop เลือกฉากจบคืนวันพระ (ServerStorage attribute "NS_*" · CoreLoop ล้างเป็น 0 ตอนเปิดร้าน)
+local function bumpNightStat(key: string)
+	ServerStorage:SetAttribute(key, (tonumber(ServerStorage:GetAttribute(key)) or 0) + 1)
+end
+
 local function releaseVictim(victim: Player, reason: string)
+	-- สถิติฉากจบคืนวันพระ: เพื่อนสวดไล่สำเร็จ = NS_Handled · ปล่อยให้ขี่จนหมดเวลา = NS_Failed
+	if reason == "exorcised" then
+		bumpNightStat("NS_Handled")
+	elseif reason == "timeout" then
+		bumpNightStat("NS_Failed")
+	end
 	if activeVictim == victim then
 		activeVictim = nil
 	end

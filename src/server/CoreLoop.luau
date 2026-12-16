@@ -495,14 +495,18 @@ end
 -- (เก็บเป็นฟิลด์ของ CoreLoop ไม่ใช่ local: ไฟล์นี้ local ระดับบนสุดเต็มเพดาน 200 ของ Luau แล้ว)
 function CoreLoop.GhostFury(): number
 	local FURY_BY_DIFFICULTY = { easy = 0, normal = 0.25, hard = 0.5, nightmare = 0.75 }
-	local diff = "normal"
-	for _, p in ipairs(Players:GetPlayers()) do
-		local ok, data = pcall(function()
-			return p:GetJoinData().TeleportData
-		end)
-		if ok and type(data) == "table" and FURY_BY_DIFFICULTY[data.difficulty] then
-			diff = data.difficulty
-			break
+	-- อ่านโหมดคืนนี้ (NightMode) ก่อน: Lobby ส่ง difficulty = "normal" เสมอแล้ว (เลิกแยกโหมด) คืนวันพระเลยไม่เคยได้ 0.75 (แก้ 2026-12-16)
+	local mode = ReplicatedStorage:GetAttribute("NightMode")
+	local diff = if type(mode) == "string" and FURY_BY_DIFFICULTY[mode] then mode else "normal"
+	if type(mode) ~= "string" then
+		for _, p in ipairs(Players:GetPlayers()) do
+			local ok, data = pcall(function()
+				return p:GetJoinData().TeleportData
+			end)
+			if ok and type(data) == "table" and FURY_BY_DIFFICULTY[data.difficulty] then
+				diff = data.difficulty
+				break
+			end
 		end
 	end
 	local f = FURY_BY_DIFFICULTY[diff]
@@ -560,7 +564,7 @@ local function broadcastHUD(player: Player?)
 	if tin then
 		tin:SetAttribute("Money", money)
 	end
-	-- ไคลแมกซ์ช่วง 200฿ สุดท้ายของคืนวันพระ (1,400 -> 1,600฿): ขึ้นข้อความเตือน + เสาไฟกะพริบถี่ขึ้น + ผีฉากถี่ขึ้น
+	-- ไคลแมกซ์ช่วง 200฿ สุดท้ายของคืนวันพระ (1,200 -> 1,400฿): ขึ้นข้อความเตือน + เสาไฟกะพริบถี่ขึ้น + ผีฉากถี่ขึ้น
 	if
 		not gameOver
 		and ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
@@ -1734,6 +1738,11 @@ devDecision.Event:Connect(function(choice: string)
 			elseif choice == "win:secret" then "Ending_Secret"
 			else nil
 		money = math.max(money, CONFIG.TargetMoney) -- ลูปเกมจับได้แล้วเข้าคัทซีนเช้า + สรุปผล
+		broadcastHUD()
+	elseif choice == "win:wpalms" or choice == "win:wpshaman" or choice == "win:wpdark" then
+		-- ทดสอบฉากจบคืนวันพระ 7–9 (บังคับฉากจบ ไม่สนสถิติ)
+		forcedEnding = if choice == "win:wpalms" then "Ending_WanPhraAlms" elseif choice == "win:wpshaman" then "Ending_WanPhraShaman" else "Ending_WanPhraDark"
+		money = math.max(money, CONFIG.TargetMoney)
 		broadcastHUD()
 	elseif choice == "win:paranoid" then
 		-- ฉากจบ 6: ทำเหมือนปิดแผงไล่ลูกค้าคนปกติครบโควตาแล้ว (ทางเดียวกับของจริง: ไม่บวกกระดาน ค่าเฝ้าร้าน 0)
@@ -3842,67 +3851,71 @@ end
 
 -- จัดชุดผีพิเศษประจำคืน (Night Cast Budget) + ปกป้องคืนแรกของมือใหม่ (RoomTier = "newbie" | "veteran")
 --   - ห้องมือใหม่ (< 50% เคยจบ): บอสเฉพาะ กระสือ/เปรต · ผีพิเศษเฉพาะ กองกอย (+ ผีขี่คอ ถ้ามี 2+ คน) ไม่ยัดผีโพง/ผีพรายให้มึนคืนแรก
---   - คืนปกติ ห้องเล่นเป็นแล้ว (>= 50%): บอสครบ 4 ตัว · สุ่มผีพิเศษ 2 ตัว (1 คน = สุ่ม 1 จาก กองกอย/ผีโพง) เน้นไม่ซ้ำชุดคืนที่แล้ว
---   - คืนวันพระ (สุ่ม 25%): บอสครบ 4 ตัว (สูงสุด 2) · กองกอย 100% + สุ่มเพิ่ม 2 ตัว (รวม 3 ตัว · 1 คน = กองกอย+ผีโพง)
+--   - คืนปกติ ห้องเล่นเป็นแล้ว (>= 50%): บอสครบ 4 ตัว · สุ่มผีพิเศษ 2 ตัว (1 คน = สุ่ม 1 จาก กองกอย/ผีโพง)
+--   - คืนวันพระ (สุ่ม 25%): บอสครบ 4 ตัว (สูงสุด 2) · ผีพิเศษครบทั้ง 4 ตัว (1 คน = กองกอย+ผีโพง เพราะผีขี่คอ/ผีพรายต้อง 2+ คน)
+--     (เดิมกองกอย + สุ่ม 2 จาก 3 · ผู้ใช้ 2026-12-16 ให้เกิดได้หมดและซ้อนกันได้ต่างชนิด ยกเว้นกองกอยกับผีโพงที่กติกาขัดกัน)
+--   คืนค่า (ตัวบังคับ, กลุ่มให้สุ่ม, จำนวนที่สุ่มเพิ่ม) ใช้ร่วมกันตอนทอยต้นคืน และตอนจำนวนคนเปลี่ยนกลางคืน (RefitNightCast)
+function CoreLoop.CastRules(tier: string, isWp: boolean, isCoop: boolean): ({ string }, { string }, number)
+	if tier == "newbie" then
+		return { "Kongkoi" }, if isCoop then { "ShoulderGhost" } else {}, if isCoop then 1 else 0
+	elseif isWp then
+		return { "Kongkoi" }, if isCoop then { "PhiPhong", "ShoulderGhost", "Doppelganger" } else { "PhiPhong" }, if isCoop then 3 else 1
+	end
+	return {}, if isCoop then { "Kongkoi", "PhiPhong", "ShoulderGhost", "Doppelganger" } else { "Kongkoi", "PhiPhong" }, if isCoop then 2 else 1
+end
+
+-- สุ่ม count ตัวจาก candidates (ข้ามตัวใน exclude) โดยกันซ้ำคืนก่อน (prev) แบบไม่ตายตัว (2026-12-16):
+--   count >= 2: ตัวแรกเอาจากที่คืนก่อนไม่ได้ออก ที่เหลือสุ่มจากทั้งหมด (ซ้ำคืนก่อนได้บ้าง)
+--   count = 1 : ตัวที่คืนก่อนไม่ได้ออก 2/3 · ซ้ำตัวเดิม 1/3
+--   (เดิมเลือกตัวที่ไม่ได้ออกก่อนทุกช่อง -> co-op 4 เลือก 2 คืนถัดไปได้อีก 2 ตัวที่เหลือเป๊ะ / คนเดียวกองกอยกับผีโพงผลัดกันทุกคืน เดาได้)
+function CoreLoop.PickCast(candidates: { string }, count: number, prev: { [string]: boolean }, exclude: { [string]: boolean }?): { string }
+	local fresh: { string } = {}
+	local stale: { string } = {}
+	local all: { string } = {}
+	for _, id in ipairs(candidates) do
+		if not (exclude and exclude[id]) then
+			table.insert(all, id)
+			table.insert(if prev[id] then stale else fresh, id)
+		end
+	end
+	local out: { string } = {}
+	local function take(list: { string })
+		local id = list[math.random(#list)]
+		table.insert(out, id)
+		for _, l in ipairs({ all, fresh, stale }) do
+			local i = table.find(l, id)
+			if i then
+				table.remove(l, i)
+			end
+		end
+	end
+	if count >= 2 then
+		if #fresh > 0 then
+			take(fresh)
+		end
+	elseif count == 1 and #fresh > 0 and #stale > 0 then
+		take(if math.random() < 2 / 3 then fresh else stale)
+	end
+	while #out < count and #all > 0 do
+		take(all)
+	end
+	return out
+end
+
 function CoreLoop.RollNightCast(modeId: string, isVeteranRoom: boolean)
 	local isWp = modeId == "nightmare"
 	local tier = if isVeteranRoom or isWp then "veteran" else "newbie"
-	local pCount = #Players:GetPlayers()
-	local isCoop = pCount >= 2
+	local isCoop = #Players:GetPlayers() >= 2
 	local prev = (CoreLoop.Night.prevCast or {}) :: { [string]: boolean }
 
-	local function pickFrom(candidates: { string }, count: number): { string }
-		local fresh: { string } = {}
-		local stale: { string } = {}
-		for _, id in ipairs(candidates) do
-			if prev[id] then
-				table.insert(stale, id)
-			else
-				table.insert(fresh, id)
-			end
-		end
-		local function shuffle(t: { string })
-			for i = #t, 2, -1 do
-				local j = math.random(1, i)
-				t[i], t[j] = t[j], t[i]
-			end
-		end
-		shuffle(fresh)
-		shuffle(stale)
-		local out: { string } = {}
-		for _, id in ipairs(fresh) do
-			if #out >= count then
-				break
-			end
-			table.insert(out, id)
-		end
-		for _, id in ipairs(stale) do
-			if #out >= count then
-				break
-			end
-			table.insert(out, id)
-		end
-		return out
+	local mandatory, pool, extra = CoreLoop.CastRules(tier, isWp, isCoop)
+	local chosen: { string } = table.clone(mandatory)
+	local has: { [string]: boolean } = {}
+	for _, id in ipairs(chosen) do
+		has[id] = true
 	end
-
-	local chosen: { string } = {}
-	if tier == "newbie" then
-		-- ปกป้องคืนแรกของมือใหม่: กติกาง่ายและไม่รก (ไม่มีผีโพง / ผีพราย)
-		table.insert(chosen, "Kongkoi")
-		if isCoop then
-			table.insert(chosen, "ShoulderGhost")
-		end
-	elseif isWp then
-		-- คืนวันพระ: กองกอย 100% + สุ่มเพิ่ม 2 ตัวจากที่เหลือ (รวม 3 ตัว · เล่นคนเดียว = กองกอย + ผีโพง)
-		table.insert(chosen, "Kongkoi")
-		local rest = if isCoop then { "PhiPhong", "ShoulderGhost", "Doppelganger" } else { "PhiPhong" }
-		for _, id in ipairs(pickFrom(rest, if isCoop then 2 else 1)) do
-			table.insert(chosen, id)
-		end
-	else
-		-- คืนปกติ (ห้องเล่นเป็นแล้ว): คัด 2 ตัวให้แต่ละคืนมีธีมและจังหวะเงียบ (เล่นคนเดียว = สุ่ม 1 จาก กองกอย/ผีโพง)
-		local pool = if isCoop then { "Kongkoi", "PhiPhong", "ShoulderGhost", "Doppelganger" } else { "Kongkoi", "PhiPhong" }
-		chosen = pickFrom(pool, if isCoop then 2 else 1)
+	for _, id in ipairs(CoreLoop.PickCast(pool, extra, prev, has)) do
+		table.insert(chosen, id)
 	end
 
 	local nextPrev: { [string]: boolean } = {}
@@ -3918,6 +3931,62 @@ function CoreLoop.RollNightCast(modeId: string, isVeteranRoom: boolean)
 	ReplicatedStorage:SetAttribute("BigPool", bigPool)
 	print(("🎭 [NightCast] tier=%s · cast=[%s] · bigPool=[%s]"):format(tier, castStr, bigPool))
 end
+
+-- จำนวนคนเปลี่ยนกลางคืน (มีคนออก/เข้าหลังเปิดร้าน) -> ปรับชุดผีให้ยังเล่นได้ (2026-12-16)
+--   เหลือคนเดียว: ตัดผี co-op (ผีขี่คอ/ผีพราย) ออก ถ้าไม่เหลือผีพิเศษเลยเติมกองกอย/ผีโพงแทน 1 ตัว
+--   คนเดียวกลายเป็น 2+: เติมผีให้ครบจำนวนแบบห้อง co-op (ตัวเดิมที่อยู่แล้วยังอยู่)
+function CoreLoop.RefitNightCast()
+	local cur = ReplicatedStorage:GetAttribute("NightCast")
+	local tier = ReplicatedStorage:GetAttribute("RoomTier")
+	local n = #Players:GetPlayers()
+	if remotes:GetAttribute("ShopOpen") ~= true or type(cur) ~= "string" or type(tier) ~= "string" or n == 0 then
+		return
+	end
+	local isWp = ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
+	local mandatory, pool, extra = CoreLoop.CastRules(tier, isWp, n >= 2)
+	local allowed: { [string]: boolean } = {}
+	for _, id in ipairs(mandatory) do
+		allowed[id] = true
+	end
+	for _, id in ipairs(pool) do
+		allowed[id] = true
+	end
+	local kept: { string } = {}
+	local has: { [string]: boolean } = {}
+	for _, id in ipairs(mandatory) do
+		table.insert(kept, id)
+		has[id] = true
+	end
+	for id in string.gmatch(cur, "[^,]+") do
+		if allowed[id] and not has[id] then
+			table.insert(kept, id)
+			has[id] = true
+		end
+	end
+	local want = #mandatory + extra
+	if #kept < want then
+		for _, id in ipairs(CoreLoop.PickCast(pool, want - #kept, {}, has)) do
+			table.insert(kept, id)
+		end
+	end
+	local castStr = table.concat(kept, ",")
+	if castStr == cur then
+		return
+	end
+	local nextPrev: { [string]: boolean } = {}
+	for _, id in ipairs(kept) do
+		nextPrev[id] = true
+	end
+	CoreLoop.Night.prevCast = nextPrev
+	ReplicatedStorage:SetAttribute("NightCast", castStr)
+	print(("🎭 [NightCast] จำนวนผู้เล่นเปลี่ยนเป็น %d คน -> ปรับชุดผี [%s] -> [%s]"):format(n, cur, castStr))
+end
+Players.PlayerAdded:Connect(function()
+	task.delay(1, CoreLoop.RefitNightCast)
+end)
+Players.PlayerRemoving:Connect(function()
+	task.delay(1, CoreLoop.RefitNightCast)
+end)
 
 -- สุ่มโหมดคืนนี้: คืนวันพระ (nightmare) โอกาส 25% เมื่อผู้เล่นอย่างต่ำ 50% ในห้องเคยจบเกมอย่างน้อย 1 รอบ · ไม่งั้นเป็นคืนปกติ (normal)
 --   deferRoll = true ตอน resetGame (รอผู้เล่นเข้าห้องครบก่อนค่อยทอยจริงตอนเปิดร้านใน waitForShopOpen)
@@ -4093,6 +4162,8 @@ local function waitForShopOpen()
 	end
 	-- ทอยสุ่มโหมดคืนนี้จริงตอนดึงเชือกเปิดร้าน (ผู้เล่นเข้าห้องครบแล้ว + โหลดประวัติจบเกม Completions เสร็จแล้ว)
 	CoreLoop.ApplyMode(false)
+	CoreLoop.ResetNightStats()
+	CoreLoop.LogNightStart()
 	require(script.Parent:WaitForChild("GhostPlan")).NewNight(CONFIG.TargetMoney, nil, ReplicatedStorage:GetAttribute("NightMode") == "nightmare")
 	broadcastHUD()
 	remotes:SetAttribute("ShopOpen", true)
@@ -4186,6 +4257,56 @@ local function buildSummary(endingKey: string, newFor: { [number]: boolean }?): 
 	}
 end
 
+-- สถิติประจำคืนจากสคริปต์ผีพิเศษ (ServerStorage attribute "NS_*") ใช้เลือกฉากจบคืนวันพระ (ผู้ใช้ 2026-12-16)
+--   NS_Handled = ไล่ผีพรายด้วย [G] สำเร็จ / เพื่อนสวดไล่ผีขี่คอสำเร็จ · NS_Failed = เดินชนผีพราย / ปล่อยผีพรายหายเอง / ผีขี่คอขี่จนหมดเวลา
+--   NS_PhiPhongSeen = ผีโพงโผล่จริง (ไม่นับสมุดหมอผี) · NS_PhiPhongAnger = ผีโพงโกรธ (ครั้ง) · NS_PhiPhongRampage = คลั่ง
+CoreLoop.NIGHT_STATS = { "NS_Handled", "NS_Failed", "NS_PhiPhongSeen", "NS_PhiPhongAnger", "NS_PhiPhongRampage" }
+function CoreLoop.ResetNightStats()
+	for _, k in ipairs(CoreLoop.NIGHT_STATS) do
+		ServerStorage:SetAttribute(k, 0)
+	end
+end
+-- สถิติขึ้นแดชบอร์ด Creator Hub (server/NightAnalytics · AnalyticsService ส่งเฉพาะเกมที่ publish แล้ว) ผู้ใช้ 2026-12-17
+function CoreLoop.LogNightStart()
+	local ok, na = pcall(require, script.Parent:WaitForChild("NightAnalytics"))
+	if ok and na then
+		pcall(na.NightStart, ReplicatedStorage:GetAttribute("NightMode"), ReplicatedStorage:GetAttribute("RoomTier"), ReplicatedStorage:GetAttribute("NightCast"))
+	end
+end
+function CoreLoop.LogNightEnd(won: boolean, endingKey: string)
+	local ok, na = pcall(require, script.Parent:WaitForChild("NightAnalytics"))
+	if ok and na then
+		local minutes = math.max(0, os.clock() - (stats.startedAt or os.clock())) / 60
+		pcall(na.NightEnd, ReplicatedStorage:GetAttribute("NightMode"), won, endingKey, minutes, stats.incenseLost or 0)
+	end
+end
+
+function CoreLoop.NightStat(k: string): number
+	return tonumber(ServerStorage:GetAttribute(k)) or 0
+end
+
+-- ฉากจบคืนวันพระตอนชนะ (ต่อจาก Paranoid / Secret / True ที่มาก่อนเสมอ แทนที่เฉพาะ Normal):
+--   หมอผีประจำปั๊ม : ไล่ผีพราย/ผีขี่คอสำเร็จอย่างน้อย 1 ครั้ง และไม่พลาดผีพิเศษตัวไหนเลย (ไม่มีชน/ปล่อยหลุด/ผีโพงคลั่ง)
+--   ไม่เคยส่องมัน  : ผีโพงโผล่อย่างน้อย 1 ครั้ง และไม่โกรธเลยแม้แต่ครั้งเดียวทั้งคืน
+--   ใส่บาตรรุ่งเช้า : รอดคืนวันพระ (ที่เหลือทั้งหมด)
+-- ฉากจบคืนวันพระ 7–10 เปิดอยู่ไหม (shared/LanguageModule.WanPhraEndingsEnabled · ปิดไว้ เลื่อนไป 1.3)
+function CoreLoop.WanPhraEndingsOn(): boolean
+	local LM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LanguageModule")) :: any
+	return LM.IsWanPhraEndingsEnabled() == true
+end
+
+function CoreLoop.WanPhraWinEnding(): string
+	local handled = CoreLoop.NightStat("NS_Handled")
+	local failed = CoreLoop.NightStat("NS_Failed") + CoreLoop.NightStat("NS_PhiPhongRampage")
+	if handled >= 1 and failed == 0 then
+		return "Ending_WanPhraShaman"
+	end
+	if CoreLoop.NightStat("NS_PhiPhongSeen") >= 1 and CoreLoop.NightStat("NS_PhiPhongAnger") == 0 then
+		return "Ending_WanPhraDark"
+	end
+	return "Ending_WanPhraAlms"
+end
+
 local function pickWinEnding(): string
 	if forcedEnding then
 		local f = forcedEnding
@@ -4203,6 +4324,10 @@ local function pickWinEnding(): string
 	-- ถวายขนมศาล + ธูปไม่เคยดับเลยทั้งคืน -> ฉากจบแท้ (เจ้าที่คุ้มครอง)
 	if stats.incenseLost == 0 and incense >= CONFIG.StartIncense then
 		return "Ending_True"
+	end
+	-- คืนวันพระ: ฉากจบคืนวันพระแทนจบปกติ (ฉากจบ 7–9)
+	if ReplicatedStorage:GetAttribute("NightMode") == "nightmare" and CoreLoop.WanPhraEndingsOn() then
+		return CoreLoop.WanPhraWinEnding()
 	end
 	-- จบปกติ (ข้าวต้มมื้อเช้า)
 	return "Ending_Normal"
@@ -4233,6 +4358,7 @@ local function winSequence()
 	remotes:SetAttribute("Cursed", false)
 	ReplicatedStorage:SetAttribute("FinalStretch", false)
 	local endingKey = pickWinEnding()
+	CoreLoop.LogNightEnd(true, endingKey)
 	local newFor = AnomalyBook.UnlockEnding(endingKey)
 	-- ฟ้าค่อยๆ สาง (ทุกเครื่อง client/CutsceneController "dawnbreak") แล้วจอค่อยๆ ดำ ก่อนเข้าคัทซีนเช้า
 	-- ฉากจบลับ: ฟ้าไม่สว่าง กลายเป็นหมอกหม่นแทน
@@ -4359,6 +4485,7 @@ function CoreLoop.Start()
 				if not okCut then
 					warn("[CoreLoop] BeastMorning ล้ม:", errCut)
 				end
+				CoreLoop.LogNightEnd(false, endKey)
 				local beastNewFor = AnomalyBook.UnlockEnding(endKey)
 				local loseRecap = CoreLoop.Recap()
 				loseRecap.ending = endKey
@@ -4379,12 +4506,29 @@ function CoreLoop.Start()
 				losePending = true
 				restartBy = nil
 				clearQueue()
-				for _, p in ipairs(Players:GetPlayers()) do
-					collapse(p)
+				-- คืนวันพระธูปดับหมด = ฉากจบ 10 "ถูกพาไปในงานบุญ" แทนจบสิ้นควันธูป (ผู้ใช้ 2026-12-16)
+				--   ไม่ล้มนอนตาย: คัทซีนเช้าพี่ชายมาเจอร้านว่าง ไฟฉายเปิดค้าง -> ใบรายนามกรวดน้ำ (server/Cutscene.TakenMorning)
+				local loseKey = if ReplicatedStorage:GetAttribute("NightMode") == "nightmare" and CoreLoop.WanPhraEndingsOn() then "Ending_WanPhraTaken" else "Ending_Bad"
+				if loseKey == "Ending_WanPhraTaken" then
+					for _, p in ipairs(Players:GetPlayers()) do
+						Prayer.Stop(p)
+					end
+					ServiceMinigame:FireAllClients("close")
+					CustomerSpeech:FireAllClients(nil)
+					remotes:SetAttribute("Cursed", false)
+					local okCut, errCut = pcall(Cutscene.TakenMorning)
+					if not okCut then
+						warn("[CoreLoop] TakenMorning ล้ม:", errCut)
+					end
+				else
+					for _, p in ipairs(Players:GetPlayers()) do
+						collapse(p)
+					end
 				end
-				local badNewFor = AnomalyBook.UnlockEnding("Ending_Bad")
+				CoreLoop.LogNightEnd(false, loseKey)
+				local badNewFor = AnomalyBook.UnlockEnding(loseKey)
 				local loseRecap = CoreLoop.Recap()
-				loseRecap.ending = "Ending_Bad"
+				loseRecap.ending = loseKey
 				loseRecap.newFor = badNewFor
 				GameState:FireAllClients("Lose", loseRecap) -- จอตาย: ฉากจบสิ้นควันธูป + เวลาที่รอด + ผีที่พลาด
 				while not restartBy do

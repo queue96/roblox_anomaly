@@ -6,13 +6,16 @@
 --       1) BlackoutIntruder : โผล่มุมมืดหน้าร้าน/ในร้าน (โบนัสโอกาส 60% หลังไฟดับ 2–4 วิ -> จาก 2 คนกลายเป็น 3!)
 --       2) PumpLoiter       : ยืนเฝ้าตู้ปั๊ม + เดินสั้นๆ เลียบลานหน้าร้าน (เน้นปลอมเป็นคนที่อยู่หลังร้าน)
 --       3) ShrineWatcher    : ยืนจ้องข้างศาลพระภูมิ/ข้างเพิง -> พอคนเข้าใกล้จะค่อยๆ ก้าวถอยหลังล่อ
---       4) BackPathPasser   : เดินเอื่อยๆ ข้ามลานหลังร้าน/ข้างห้องน้ำ -> หยุดหันจ้องกลางทางแล้วลับเข้าดงกล้วย
+--       4) IceBoxCorner     : ยืนนิ่งในมุมหลังร้านข้างถังน้ำแข็ง (ในเพิง) หันหน้าเข้าเคาน์เตอร์ แล้วค่อยๆ หันตามคนที่ใกล้สุด
+--                             (แทน BackPathPasser เดินลานหลังร้าน 2026-12-16 ผู้ใช้: ปกติไม่มีใครไปเดินหลังร้านอยู่แล้ว)
 --   - เปิดตาทิพย์ [G] (client/DoppelgangerFX): เห็นร่างผีคอเอียงซีดเฉพาะจอคนที่กด [G] + ป้ายชื่อปลอมหายวับ
---     จ้องด้วยตาทิพย์จากระยะปลอดภัย (> 6.5 studs) สะสมครบ 3 วิ -> รู้ตัว ถอยหลังจมหาย + ปลดสมุด Scenery_Doppelganger
---   - หลงเดินเข้าใกล้ (<= 6.5 studs): Jumpscare เฉพาะคนนั้น + ล้มสะดุด 3 วิ (ไม่เสียธูป) แล้วผีหายไป
+--     ไล่ด้วยการสวด [G] สะสมครบ 3 วิ -> รู้ตัว ถอยหลังจมหาย + ปลดสมุด Scenery_Doppelganger
+--     เงื่อนไขเดียวกับผีเด็กขี่คอ (2026-12-16): หันไปมองมัน (<= 36 studs) หรือ สวดใกล้ๆ (<= 12 studs ไม่ต้องมอง)
+--     ถ้าไม่ไล่ ครบ 28 วิมันจะเฟดหายไปเอง
+--   - เดินชนตัวมันระยะประชิด (<= 2.6 studs): Jumpscare เฉพาะคนนั้น + ล้มสะดุด 3 วิ (ไม่เสียธูป) แล้วผีหายไป
 --   - ทดสอบใน Studio (1 คนก็ได้):
 --       game.ServerStorage.DoppelgangerTest:Fire() -- สุ่มแพทเทิร์น
---       game.ServerStorage.DoppelgangerTest:Fire("BlackoutIntruder" | "PumpLoiter" | "ShrineWatcher" | "BackPathPasser")
+--       game.ServerStorage.DoppelgangerTest:Fire("BlackoutIntruder" | "PumpLoiter" | "ShrineWatcher" | "IceBoxCorner")
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -43,10 +46,11 @@ local SASH_PARTS = { "Sash_pakama", "Cloth_mohom_sash", "Cloth_mohom_sash_tails"
 
 local CONFIG = {
 	MinPlayers = 2, -- เฉพาะห้อง 2–6 คน
-	DangerDist = 6.5, -- ระยะอันตราย: เดินเข้าใกล้กว่านี้โดนหลอก + ล้ม 3 วิ
+	DangerDist = 2.6, -- ระยะอันตราย: ต้องเดินชนตัวจริงๆ (ประชิด) ถึงโดนหลอก + ล้ม 3 วิ (เดิม 6.5)
 	StumbleSec = 3.0, -- เวลาล้มสะดุด (ไม่เสียธูป)
 	SpotTime = 3.0, -- จ้องด้วยตาทิพย์ [G] จากระยะปลอดภัยครบ 3 วิ -> มันรู้ตัวแล้วถอยจมหาย
-	SpotRange = 36, -- ระยะสูงสุดที่ส่อง [G] จับได้
+	SpotRange = 36, -- ระยะสูงสุดที่ส่อง [G] จับได้ (ต้องหันไปมองมัน)
+	NearPrayRange = 12, -- สวด [G] ใกล้ๆ ในระยะนี้ไม่ต้องหันไปมองก็ไล่ได้ (เงื่อนไขเดียวกับผีเด็กขี่คอ ExorciseRange 12)
 	Duration = 28, -- อยู่นานสุดต่อรอบก่อนเดิน/จมหายไปเอง
 	WalkSpeed = 3.8, -- เดินเอื่อยๆ ช้ากว่าคนปกติเล็กน้อย (ดูผิดธรรมชาติ)
 	MinSpawnFromPlayers = 8.5, -- ห้ามโผล่ประชิดตัวใครทันที (กันโดนชนโดยไม่ทันตั้งตัว)
@@ -71,6 +75,11 @@ type ActiveRun = {
 }
 
 local active: ActiveRun? = nil
+
+-- สถิติประจำคืนให้ CoreLoop เลือกฉากจบคืนวันพระ (ServerStorage attribute "NS_*" · CoreLoop ล้างเป็น 0 ตอนเปิดร้าน)
+local function bumpNightStat(key: string)
+	ServerStorage:SetAttribute(key, (tonumber(ServerStorage:GetAttribute(key)) or 0) + 1)
+end
 local nightCount = 0
 local nextSpawnAt = 0
 local lastBlackoutTryAt = 0
@@ -88,12 +97,20 @@ local function inNightCast(): boolean
 	return type(cast) ~= "string" or string.find("," .. cast .. ",", ",Doppelganger,", 1, true) ~= nil
 end
 
+-- ผีโพงอยู่ในฉาก: คืนปกติหลบให้ผีโพง · คืนวันพระเกิดซ้อนกันได้ (กติกาไม่ขัดกัน: ผีโพง = เก็บไฟฉาย/อย่าเปิดไฟ, ผีพราย = สวด [G]/อย่าเดินชน)
+--   ผู้ใช้ 2026-12-16: คืนวันพระให้ผีพิเศษซ้อนกันได้ต่างชนิด ยกเว้นกองกอยกับผีโพง
+local function phiPhongBlocks(): boolean
+	if isWanPhra() then
+		return false
+	end
+	return ReplicatedStorage:GetAttribute("PhiPhongActive") == true or ReplicatedStorage:GetAttribute("PowerOutPattern") == "PhiPhong"
+end
+
 local function isNightActive(): boolean
 	return remotes:GetAttribute("ShopOpen") == true
 		and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true
 		and remotes:GetAttribute("BigEvent") == nil
-		and ReplicatedStorage:GetAttribute("PhiPhongActive") ~= true
-		and ReplicatedStorage:GetAttribute("PowerOutPattern") ~= "PhiPhong"
+		and not phiPhongBlocks()
 		and ReplicatedStorage:GetAttribute("TestMode") ~= true
 end
 
@@ -152,9 +169,21 @@ local function groundAt(x: number, z: number, ignore: { Instance }): number
 	end
 	rp.FilterDescendantsInstances = list
 	-- ยิงจากระดับอก/เหนือพื้นภายในเพิง (~12 studs) เพื่อไม่ให้ติดหลังคาเพิงสังกะสี
-	local hit = Workspace:Raycast(Vector3.new(x, 12, z), Vector3.new(0, -30, 0), rp)
-	if hit then
-		return hit.Position.Y
+	--   ขอบเพิงฝั่งข้างหลังคาลาดต่ำกว่า 12 (มุมถังน้ำแข็ง TinRoofPanel ~y 11) -> ชิ้นหลังคา/ชิ้นที่ลอยสูงเกินระดับเคาน์เตอร์ ข้ามแล้วยิงต่อ
+	--   (2026-12-16 IceBoxCorner เคยไปยืนบนหลังคา)
+	local origin = Vector3.new(x, 12, z)
+	for _ = 1, 4 do
+		local hit = Workspace:Raycast(origin, Vector3.new(0, -30, 0), rp)
+		if not hit then
+			break
+		end
+		if hit.Position.Y > 8 and (string.find(hit.Instance.Name, "Roof") or not hit.Instance.CanCollide) then
+			table.insert(list, hit.Instance)
+			rp.FilterDescendantsInstances = list
+			origin = hit.Position - Vector3.new(0, 0.05, 0)
+		else
+			return hit.Position.Y
+		end
 	end
 	local high = Workspace:Raycast(Vector3.new(x, 45, z), Vector3.new(0, -90, 0), rp)
 	return if high then high.Position.Y else 0
@@ -318,7 +347,7 @@ local function tickRun(run: ActiveRun, dt: number, ignoreGuards: boolean?): bool
 
 	local mPos = run.model:GetPivot().Position
 
-	-- 1) หลงเดินเข้าใกล้ (<= 6.5 studs) -> พุ่งหลอกเฉพาะคนนั้น + ล้ม 3 วิ (ไม่เสียธูป)
+	-- 1) เดินชนตัวมัน (<= 2.6 studs) -> พุ่งหลอกเฉพาะคนนั้น + ล้ม 3 วิ (ไม่เสียธูป)
 	for _, p in ipairs(Players:GetPlayers()) do
 		local hum = humOf(p)
 		local root = rootOf(p)
@@ -340,6 +369,28 @@ local function tickRun(run: ActiveRun, dt: number, ignoreGuards: boolean?): bool
 				return false
 			end
 		end
+	end
+
+	-- 1.5) สวด [G] อยู่ใกล้ๆ (> 2.6 และ <= 12 studs) ไล่ได้แม้ไม่ได้หันไปมอง (เงื่อนไขเดียวกับผีเด็กขี่คอ)
+	--      ส่วนการหันไปมองจากไกลกว่านั้น (<= 36) Client ส่ง "spot" มาเหมือนเดิม
+	local nearPrayer = false
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute("Praying") == true then
+			local hum = humOf(p)
+			local root = rootOf(p)
+			if hum and root and hum.Health > 0 then
+				local d = flatDist(root.Position, mPos)
+				if d > CONFIG.DangerDist and d <= CONFIG.NearPrayRange then
+					nearPrayer = true
+					run.spotters[p] = true
+				end
+			end
+		end
+	end
+	if nearPrayer then
+		run.spotAccum = math.min(CONFIG.SpotTime, run.spotAccum + dt)
+		run.lastSpotAt = os.clock()
+		run.model:SetAttribute("SpotProgress", math.floor((run.spotAccum / CONFIG.SpotTime) * 100 + 0.5) / 100)
 	end
 
 	-- 2) ลดแถบจับผิดช้าๆ ถ้าไม่มีใครจ้องด้วย [G] แล้ว
@@ -442,7 +493,7 @@ local function pickSafePoint(candidates: { Vector3 }, preferUnseen: boolean): Ve
 end
 
 -- ---------------------------------------------------------------- รัน 1 ใน 4 แพทเทิร์นตายตัว
-local PATTERNS = { "BlackoutIntruder", "PumpLoiter", "ShrineWatcher", "BackPathPasser" }
+local PATTERNS = { "BlackoutIntruder", "PumpLoiter", "ShrineWatcher", "IceBoxCorner" }
 
 local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: boolean?)
 	if active ~= nil then
@@ -490,14 +541,21 @@ local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: b
 		startPos = pickSafePoint(spots, true) or spots[1]
 		facePos = shackCF.Position
 	else
-		-- BackPathPasser: เดินผ่านลานหลังร้าน (แถวถังน้ำมัน / ข้างห้องน้ำ)
-		local backZ = sz + hz + 8.5
+		-- IceBoxCorner: ยืนในมุมหลังร้านข้างถังน้ำแข็ง (ผู้ใช้ชี้จุดจากภาพในเพิง 2026-12-16)
+		--   ถังน้ำแข็ง AnomalyProps.IceBox (11, 23.8) · ผนังข้างด้านใน x ~15 (ป้ายกฎร้าน 14.8) · ลังน้ำอัดลม (6.5, 26.2)
+		--   จุดหลัก = ระหว่างหน้าถังน้ำแข็งกับผนังข้าง / สำรอง = หน้าถังฝั่งลังน้ำ (ห่างจากที่วางของ ไม่ยืนทับ)
+		local anomalyProps = Workspace:FindFirstChild("AnomalyProps")
+		local ice = anomalyProps and anomalyProps:FindFirstChild("IceBox")
+		local icePos = if ice and ice:IsA("Model")
+			then ice:GetPivot().Position
+			elseif ice and ice:IsA("BasePart") then ice.Position
+			else Vector3.new(sx + hx - 6.7, 0, sz + hz - 5.7)
 		local spots = {
-			Vector3.new(sx - 9.5, 0, backZ),
-			Vector3.new(sx + 9.5, 0, backZ),
+			Vector3.new(icePos.X + 1.8, 0, icePos.Z - 2.6),
+			Vector3.new(icePos.X - 2.6, 0, icePos.Z - 2.0),
 		}
 		startPos = pickSafePoint(spots, true) or spots[1]
-		facePos = Vector3.new(sx, 0, backZ)
+		facePos = Vector3.new(sx, 0, shutterPos.Z + 5) -- หันหน้าเข้าหาเคาน์เตอร์/หน้าร้าน
 	end
 
 	if not startPos then
@@ -574,15 +632,51 @@ local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: b
 			end
 		end
 	else
-		-- BackPathPasser: เดินข้ามลานหลังร้าน -> หยุดหันจ้องกลางทาง 5.5 วิ -> เดินลับเข้าเงาดงกล้วย
-		local midPt = Vector3.new(sx, y, spawnPos.Z)
-		local endX = if spawnPos.X < sx then sx + 10.5 else sx - 10.5
-		local endPt = Vector3.new(endX, y, spawnPos.Z)
-		if walkLine(run, midPt, CONFIG.WalkSpeed, false, ignoreGuards) then
-			if waitStill(run, 5.5, shackCF.Position, ignoreGuards) then
-				walkLine(run, endPt, CONFIG.WalkSpeed, false, ignoreGuards)
+		-- IceBoxCorner: ยืนนิ่งหันเข้าเคาน์เตอร์ 9 วิ -> ค่อยๆ หันตัวตามคนที่ใกล้สุด (ช้า 35°/วิ ไม่สะบัด) จนครบเวลา -> จางหาย
+		if waitStill(run, 9, facePos, ignoreGuards) then
+			local deadline = os.clock() + 15
+			local last = os.clock()
+			while os.clock() < deadline do
+				task.wait(0.08)
+				local now = os.clock()
+				local dt = now - last
+				last = now
+				if not tickRun(run, dt, ignoreGuards) then
+					break
+				end
+				local cf = m:GetPivot()
+				local here = cf.Position
+				local best: Vector3? = nil
+				local bestD = math.huge
+				for _, p in ipairs(Players:GetPlayers()) do
+					local r = rootOf(p)
+					if r then
+						local d = flatDist(r.Position, here)
+						if d < bestD then
+							best, bestD = r.Position, d
+						end
+					end
+				end
+				if best then
+					local want = Vector3.new(best.X - here.X, 0, best.Z - here.Z)
+					local cur = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+					if want.Magnitude > 0.1 and cur.Magnitude > 0.1 then
+						local a = math.atan2(-want.Unit.X, -want.Unit.Z)
+						local b = math.atan2(-cur.Unit.X, -cur.Unit.Z)
+						local diff = (a - b + math.pi) % (2 * math.pi) - math.pi
+						local turn = math.clamp(diff, -math.rad(35) * dt, math.rad(35) * dt)
+						m:PivotTo(CFrame.new(here) * CFrame.Angles(0, b + turn, 0))
+					end
+				end
 			end
 		end
+	end
+
+	-- สถิติฉากจบคืนวันพระ: ไล่สำเร็จ = NS_Handled · โดนชน/ปล่อยหายเอง = NS_Failed (ยกเลิกเพราะบอส/ปิดร้าน ไม่นับ)
+	if run.reason == "spotted" then
+		bumpNightStat("NS_Handled")
+	elseif run.reason == "scare" or run.reason == nil then
+		bumpNightStat("NS_Failed")
 	end
 
 	-- จบการทำงาน: แยกกรณีโดนส่องจับได้ / โดนชนหลอก / หมดเวลา
@@ -648,7 +742,8 @@ DoppelRemote.OnServerEvent:Connect(function(p: Player, action: any)
 		return
 	end
 	local dist = flatDist(root.Position, run.model:GetPivot().Position)
-	if dist <= CONFIG.DangerDist or dist > CONFIG.SpotRange then
+	-- ในระยะ NearPrayRange นับฝั่ง Server ใน tickRun แล้ว (ไม่ต้องมอง) -> ไม่บวกซ้ำ
+	if dist <= CONFIG.NearPrayRange or dist > CONFIG.SpotRange then
 		return
 	end
 	run.spotters[p] = true
@@ -665,8 +760,8 @@ ReplicatedStorage:GetAttributeChangedSignal("PowerOn"):Connect(function()
 	if active ~= nil or not isNightActive() or not inNightCast() or #Players:GetPlayers() < CONFIG.MinPlayers then
 		return
 	end
-	-- กันเกิดชนกับผีโพงในจังหวะไฟดับรอบเดียวกัน
-	if ReplicatedStorage:GetAttribute("PowerOutPattern") == "PhiPhong" then
+	-- คืนปกติ: กันเกิดชนกับผีโพงในจังหวะไฟดับรอบเดียวกัน (คืนวันพระ phiPhongBlocks() = false ซ้อนกันได้)
+	if phiPhongBlocks() then
 		return
 	end
 	local maxCount = if isWanPhra() then CONFIG.MaxWanPhra else CONFIG.MaxNormal
@@ -681,7 +776,7 @@ ReplicatedStorage:GetAttributeChangedSignal("PowerOn"):Connect(function()
 		if active ~= nil or not isNightActive() or not inNightCast() or ReplicatedStorage:GetAttribute("PowerOn") ~= false then
 			return
 		end
-		if ReplicatedStorage:GetAttribute("PowerOutPattern") == "PhiPhong" then
+		if phiPhongBlocks() then
 			return
 		end
 		if #Players:GetPlayers() < CONFIG.MinPlayers then
@@ -710,7 +805,7 @@ remotes:GetAttributeChangedSignal("ShopOpen"):Connect(function()
 end)
 
 -- ทดสอบเรียก/ซ่อนแพทเทิร์นได้ทันทีใน Studio (หรือผ่านแผง F2 AdminPanel):
---   game.ServerStorage.DoppelgangerTest:Fire("BlackoutIntruder" | "PumpLoiter" | "ShrineWatcher" | "BackPathPasser" | "hide", player?)
+--   game.ServerStorage.DoppelgangerTest:Fire("BlackoutIntruder" | "PumpLoiter" | "ShrineWatcher" | "IceBoxCorner" | "hide", player?)
 TestEvent.Event:Connect(function(pat: any, who: any)
 	if pat == "hide" then
 		if active then
@@ -750,7 +845,7 @@ task.spawn(function()
 		end
 		local pool = if ReplicatedStorage:GetAttribute("PowerOn") == false
 			then { "BlackoutIntruder", "BlackoutIntruder", "ShrineWatcher", "PumpLoiter" }
-			else { "PumpLoiter", "ShrineWatcher", "BackPathPasser", "BlackoutIntruder" }
+			else { "PumpLoiter", "ShrineWatcher", "IceBoxCorner", "BlackoutIntruder" }
 		local chosen = pool[math.random(#pool)]
 		nightCount += 1
 		local cd = if isWanPhra() then CONFIG.CooldownWanPhra else CONFIG.CooldownNormal

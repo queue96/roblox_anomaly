@@ -2,9 +2,9 @@
 -- ShoulderGhostFX.client.luau
 -- ภาพและเสียงของผีขี่คอเพื่อน (server/ShoulderGhost):
 --   1) มุมมอง "เพื่อนคนอื่น": โมเดล ghost_child ขี่คอบนกระดูก neck ของเหยื่อ (ติด tag GhostOnly -> มองปกติไม่เห็น ต้องกด [G] เปิดตาทิพย์ถึงเห็น!)
---      - ระหว่างเพื่อนกด [G] สวดไล่ใกล้ๆ: ผีสั่นดิ้นแรงขึ้น + ควันแสงจางๆ + แถบสวดไล่ 0..100% บนหัวเหยื่อ
---   2) มุมมอง "คนที่โดนเอง (First-Person)": ไม่แสดงลำตัว/แขนผี (กันบังกล้อง) แสดงเฉพาะขาและเท้าผีซีดๆ 2 ข้างห้อยแกว่งอยู่หน้าอกเวลาเงย/ก้มมอง
---      - เสียงหายใจข้างคอ (SoundBank BreathNeckLeft/Right) + แถบล่างจอเมื่อเพื่อนกำลังสวดไล่ให้
+--      - ระหว่างเพื่อนกด [G] สวดไล่ใกล้ๆ: ผีสั่นดิ้นแรงขึ้น + ควันแสงจางๆ (ไม่มีแถบบนหัว)
+--   2) มุมมอง "คนที่โดนเอง (First-Person)": โมเดล ghost_child ตัวเดียวกัน ซ่อนลำตัวบน/หัว/ผม (กันบังกล้อง) เห็นขาผีเด็กห้อยแกว่งหน้าอกเวลาก้มมอง
+--      - แถบล่างจอเมื่อเพื่อนกำลังสวดไล่ให้ (เสียงหายใจฟืดๆ ข้างคอตัดออกแล้ว 2026-12-16)
 --   3) ตอนสวดไล่สำเร็จ: เสียงไล่ + ผีลอยหายขึ้นฟ้าพร้อมควันจาง
 
 local CollectionService = game:GetService("CollectionService")
@@ -26,9 +26,6 @@ local FONT = Font.fromEnum(Enum.Font.GothamBold)
 local DARK = Color3.fromRGB(16, 14, 13)
 local CREAM = Color3.fromRGB(240, 232, 215)
 local GOLD = Color3.fromRGB(238, 196, 102)
-local LEG_COLOR = Color3.fromRGB(164, 170, 160)
-local HEM_COLOR = Color3.fromRGB(48, 45, 44)
-local EXORCISE_HINT_RANGE = 15
 
 local worldFolder = Instance.new("Folder")
 worldFolder.Name = "ShoulderGhostClientFX"
@@ -133,106 +130,15 @@ local selfFillCorner = Instance.new("UICorner")
 selfFillCorner.CornerRadius = UDim.new(1, 0)
 selfFillCorner.Parent = selfFill
 
--- ---------------------------------------------------------------- 1) ขาผีห้อยในมุมมอง First-Person ของ "คนโดนเอง"
-type FppLegs = {
-	model: Model,
-	leftPivot: BasePart,
-	rightPivot: BasePart,
-	nextBreathAt: number,
-}
-
-local function makeLimbPart(name: string, size: Vector3, color: Color3, shape: Enum.PartType?, parent: Instance): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	if shape then
-		p.Shape = shape
-	end
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Massless = true
-	p.CastShadow = false
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
--- สร้างขาผีเด็กซีด 1 ข้าง (น่อง + ข้อเท้า + เท้าเปล่า + ปลายนิ้วเท้า) ผูกกับ pivot ใต้เข่า (pivot อยู่ที่หัวเข่า)
-local function buildLeg(side: number, parent: Model): BasePart
-	local tag = if side < 0 then "L" else "R"
-	local pivot = makeLimbPart("Pivot_" .. tag, Vector3.new(0.18, 0.18, 0.18), HEM_COLOR, Enum.PartType.Ball, parent)
-	pivot.Transparency = 1
-
-	local function weldPart(child: Part, rel: CFrame)
-		child.Anchored = false
-		child.CFrame = pivot.CFrame * rel
-		local w = Instance.new("WeldConstraint")
-		w.Part0 = pivot
-		w.Part1 = child
-		w.Parent = pivot
-	end
-
-	-- ชายผ้าขุ่นสีเข้มช่วงบนน่อง (ให้ดูเหมือนขากางเกงเก่าขาด)
-	local hem = makeLimbPart("Hem_" .. tag, Vector3.new(0.26, 0.24, 0.26), HEM_COLOR, Enum.PartType.Cylinder, parent)
-	weldPart(hem, CFrame.new(0, -0.14, 0) * CFrame.Angles(0, 0, math.rad(90)))
-
-	-- น่องผอมซีด
-	local calf = makeLimbPart("Calf_" .. tag, Vector3.new(0.86, 0.19, 0.19), LEG_COLOR, Enum.PartType.Cylinder, parent)
-	weldPart(calf, CFrame.new(0, -0.60, 0) * CFrame.Angles(0, 0, math.rad(90)))
-
-	-- ข้อเท้า
-	local ankle = makeLimbPart("Ankle_" .. tag, Vector3.new(0.17, 0.17, 0.17), LEG_COLOR, Enum.PartType.Ball, parent)
-	weldPart(ankle, CFrame.new(0, -1.03, 0))
-
-	-- เท้าเปล่าชี้ออกข้างหน้าเล็กน้อย
-	local foot = makeLimbPart("Foot_" .. tag, Vector3.new(0.18, 0.11, 0.40), LEG_COLOR, nil, parent)
-	weldPart(foot, CFrame.new(0, -1.08, -0.15) * CFrame.Angles(math.rad(16), math.rad(side * -6), 0))
-
-	-- ปลายนิ้วเท้าโค้งเล็กน้อย
-	local toes = makeLimbPart("Toes_" .. tag, Vector3.new(0.17, 0.08, 0.12), LEG_COLOR, Enum.PartType.Ball, parent)
-	weldPart(toes, CFrame.new(0, -1.12, -0.34))
-
-	return pivot
-end
-
-local function createFppLegs(): FppLegs
-	local m = Instance.new("Model")
-	m.Name = "ShoulderGhostFppLegs"
-	m.Parent = worldFolder
-	local leftP = buildLeg(-1, m)
-	local rightP = buildLeg(1, m)
-	return {
-		model = m,
-		leftPivot = leftP,
-		rightPivot = rightP,
-		nextBreathAt = os.clock() + 1.0,
-	}
-end
-
--- ---------------------------------------------------------------- 2) โมเดลผีเด็กขี่คอฝั่ง "เพื่อนคนอื่น" (GhostOnly)
-type FriendGhost = {
-	model: Model,
-	bones: { [string]: Bone },
-	hipsRel: Vector3,
-	wisp: ParticleEmitter?,
-	bb: BillboardGui,
-	bbLabel: TextLabel,
-	bbFill: Frame,
-}
-
-local function createFriendGhost(target: Player): FriendGhost?
+-- ---------------------------------------------------------------- โคลน ghost_child (ใช้ทั้งมุมคนโดนเองและมุมเพื่อน)
+local function cloneChildGhost(name: string): (Model?, { [string]: Bone }, Vector3)
 	local models = ReplicatedStorage:FindFirstChild("GhostModels")
 	local tpl = models and models:FindFirstChild("ghost_child")
 	if not (tpl and tpl:IsA("Model")) then
-		return nil
+		return nil, {}, Vector3.zero
 	end
 	local m = tpl:Clone()
-	m.Name = "ShoulderGhost_" .. target.UserId
+	m.Name = name
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("AnimationController") or d:IsA("Sound") then
 			d:Destroy()
@@ -244,7 +150,6 @@ local function createFriendGhost(target: Player): FriendGhost?
 			d.Massless = true
 		end
 	end
-
 	local bones: { [string]: Bone } = {}
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("Bone") then
@@ -253,6 +158,52 @@ local function createFriendGhost(target: Player): FriendGhost?
 	end
 	local hips = bones["hips"]
 	local hipsRel = if hips then m:GetPivot():PointToObjectSpace(hips.WorldPosition) else Vector3.new(0, 1.4, 0)
+	return m, bones, hipsRel
+end
+
+-- ---------------------------------------------------------------- 1) ขาผีเด็กห้อยในมุมมอง First-Person ของ "คนโดนเอง"
+--   ใช้โมเดล ghost_child ตัวจริง (ผู้ใช้ 2026-12-16: ขาแท่งเดิมดูแปลก) ซ่อนลำตัวบน/หัว/ผม (อยู่ตรงกล้องพอดี จะบังจอ) เหลือสะโพก + ขา
+local FPP_HIDE = { BodyUpper = true, BodyHead = true }
+type FppLegs = {
+	model: Model,
+	bones: { [string]: Bone },
+	hipsRel: Vector3,
+}
+
+local function createFppLegs(): FppLegs?
+	local m, bones, hipsRel = cloneChildGhost("ShoulderGhostFppLegs")
+	if not m then
+		return nil
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CastShadow = false
+			if FPP_HIDE[d.Name] or string.sub(d.Name, 1, 5) == "Hair_" then
+				d.Transparency = 1
+			end
+		end
+	end
+	m.Parent = worldFolder
+	return {
+		model = m,
+		bones = bones,
+		hipsRel = hipsRel,
+	}
+end
+
+-- ---------------------------------------------------------------- 2) โมเดลผีเด็กขี่คอฝั่ง "เพื่อนคนอื่น" (GhostOnly)
+type FriendGhost = {
+	model: Model,
+	bones: { [string]: Bone },
+	hipsRel: Vector3,
+	wisp: ParticleEmitter?,
+}
+
+local function createFriendGhost(target: Player): FriendGhost?
+	local m, bones, hipsRel = cloneChildGhost("ShoulderGhost_" .. target.UserId)
+	if not m then
+		return nil
+	end
 
 	-- ควันแสงจางๆ ตอนเพื่อนกำลังสวดไล่
 	local wispHost = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
@@ -276,76 +227,13 @@ local function createFriendGhost(target: Player): FriendGhost?
 	-- ติด tag GhostOnly -> PrayerController ซ่อนจากตาปกติและเผยให้เห็นเฉพาะตอนเพื่อนกด [G] เปิดตาทิพย์!
 	CollectionService:AddTag(m, "GhostOnly")
 
-	-- แถบความคืบหน้าสวดไล่ (โชว์เฉพาะตอนเรากำลังกด [G] ใกล้เพื่อนที่โดน)
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "ExorciseBar_" .. target.UserId
-	bb.Size = UDim2.fromOffset(166, 36)
-	bb.StudsOffset = Vector3.new(0, 2.6, 0)
-	bb.AlwaysOnTop = true
-	bb.MaxDistance = 28
-	bb.LightInfluence = 0
-	bb.ResetOnSpawn = false
-	bb.AutoLocalize = false
-	bb.Enabled = false
-	bb.Parent = playerGui
-
-	local card = Instance.new("Frame")
-	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = DARK
-	card.BackgroundTransparency = 0.22
-	card.BorderSizePixel = 0
-	card.Parent = bb
-
-	local c1 = Instance.new("UICorner")
-	c1.CornerRadius = UDim.new(0, 8)
-	c1.Parent = card
-
-	local s1 = Instance.new("UIStroke")
-	s1.Color = GOLD
-	s1.Thickness = 1.2
-	s1.Transparency = 0.35
-	s1.Parent = card
-
-	local lbl = Instance.new("TextLabel")
-	lbl.Position = UDim2.fromOffset(6, 2)
-	lbl.Size = UDim2.new(1, -12, 0, 16)
-	lbl.BackgroundTransparency = 1
-	lbl.FontFace = FONT
-	lbl.TextSize = 12
-	lbl.TextColor3 = CREAM
-	lbl.Text = ""
-	lbl.AutoLocalize = false
-	lbl.Parent = card
-
-	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 8, 1, -11)
-	track.Size = UDim2.new(1, -16, 0, 6)
-	track.BackgroundColor3 = Color3.fromRGB(42, 38, 36)
-	track.BorderSizePixel = 0
-	track.Parent = card
-
-	local tc = Instance.new("UICorner")
-	tc.CornerRadius = UDim.new(1, 0)
-	tc.Parent = track
-
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = GOLD
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-
-	local fc = Instance.new("UICorner")
-	fc.CornerRadius = UDim.new(1, 0)
-	fc.Parent = fill
+	-- ไม่มีแถบสวดไล่บนหัวเพื่อนที่โดน (ผู้ใช้ 2026-12-16: "ไม่ต้องให้มีหลอดบนหัวเวลาเพื่อนสวด") เหลือแค่ผีสั่น + ควันแสง
 
 	return {
 		model = m,
 		bones = bones,
 		hipsRel = hipsRel,
 		wisp = wisp,
-		bb = bb,
-		bbLabel = lbl,
-		bbFill = fill,
 	}
 end
 
@@ -389,7 +277,6 @@ local function clearFriend(p: Player, banishAnim: boolean?)
 		return
 	end
 	friendActive[p] = nil
-	fg.bb:Destroy()
 	if banishAnim and fg.model.Parent then
 		-- ไล่สำเร็จ: ลอยขึ้นและจางหายใน 0.45 วิ
 		CollectionService:RemoveTag(fg.model, "GhostOnly")
@@ -516,8 +403,11 @@ RunService:BindToRenderStep("ShoulderGhostFXUpdate", Enum.RenderPriority.Camera.
 	if fppActive then
 		local char = localPlayer.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local head = char and char:FindFirstChild("Head") :: BasePart?
-		local neckPos, yawRot = if char then victimNeckAndYaw(char) else nil, CFrame.identity
+		-- (เดิมเขียน `if char then victimNeckAndYaw(char) else nil, CFrame.identity` = if-expression คืนค่าเดียว yawRot เลยเป็น identity เสมอ ขาไม่หันตามตัว)
+		local neckPos: Vector3?, yawRot = nil, CFrame.identity
+		if char then
+			neckPos, yawRot = victimNeckAndYaw(char)
+		end
 		local progress = tonumber(localPlayer:GetAttribute("ShoulderGhostProgress")) or 0
 
 		if char and root and neckPos then
@@ -526,20 +416,19 @@ RunService:BindToRenderStep("ShoulderGhostFXUpdate", Enum.RenderPriority.Camera.
 			local idleSwing = math.sin(now * 2.1) * 5
 			local kick = if progress > 0.01 then math.sin(now * 28) * (10 + progress * 22) else 0
 
-			-- วางจุดเข่าชิดไหล่ซ้าย/ขวา เยื้องมาด้านหน้าอกเล็กน้อย (-Z คือด้านหน้าตัว)
-			local base = CFrame.new(neckPos) * yawRot
-			local leftBase = base * CFrame.new(-0.62, -0.05, -0.42)
-			local rightBase = base * CFrame.new(0.62, -0.05, -0.42)
-
-			fppActive.leftPivot.CFrame = leftBase * CFrame.Angles(math.rad(14 + idleSwing + walkSwing + kick), math.rad(10), math.rad(-5))
-			fppActive.rightPivot.CFrame = rightBase * CFrame.Angles(math.rad(14 - idleSwing - walkSwing - kick), math.rad(-10), math.rad(5))
-
-			-- เสียงหายใจแผ่วข้างคอทุก ~8–11 วิ (เฉพาะคนโดน)
-			if head and now >= fppActive.nextBreathAt then
-				fppActive.nextBreathAt = now + 8 + math.random() * 3.5
-				local preset = if math.random() < 0.5 then "BreathNeckLeft" else "BreathNeckRight"
-				SoundBank.PlayOneShot(preset, head, 12)
+			-- ผีเด็กนั่งคร่อมคอ: สะโพกเยื้องไปหลังหัวกว่าที่เพื่อนเห็น (ไม่งั้นสะโพก/ต้นขาอยู่ตรงกล้องพอดี บังทั้งจอ)
+			-- ต้นขากางคร่อมไหล่ หน้าแข้งชี้มาด้านหน้าและหุบเข้า = มองตรงเห็นปลายเท้าโผล่ขอบล่างจอ ก้มมองเห็นหน้าแข้งเต็มๆ (จูนจากภาพใน Play 2026-12-16)
+			local hipCF = (CFrame.new(neckPos) * yawRot) * CFrame.new(0, 0.47, 0.64)
+			fppActive.model:PivotTo(hipCF * CFrame.new(-fppActive.hipsRel))
+			poseShoulderRide(fppActive.bones, now, progress)
+			local b = fppActive.bones
+			if b["thigh.L"] and b["thigh.R"] and b["shin.L"] and b["shin.R"] then
+				b["thigh.L"].Transform = CFrame.Angles(math.rad(-78), math.rad(18), math.rad(-40))
+				b["thigh.R"].Transform = CFrame.Angles(math.rad(-78), math.rad(-18), math.rad(40))
+				b["shin.L"].Transform = CFrame.Angles(math.rad(35 + idleSwing + walkSwing + kick), 0, math.rad(30))
+				b["shin.R"].Transform = CFrame.Angles(math.rad(35 - idleSwing - walkSwing - kick), 0, math.rad(-30))
 			end
+			-- (ตัดเสียงหายใจฟืดๆ ข้างคอออกแล้ว 2026-12-16 ผู้ใช้สั่ง)
 		end
 
 		if progress > 0.01 then
@@ -551,15 +440,11 @@ RunService:BindToRenderStep("ShoulderGhostFXUpdate", Enum.RenderPriority.Camera.
 		end
 	end
 
-	-- 2) มุมมอง "เพื่อนคนอื่น": ghost_child เกาะกระดูก neck + สั่นเมื่อโดนสวดไล่ + แถบสวดไล่เมื่อเรากำลังกด [G] ใกล้ๆ
-	local myChar = localPlayer.Character
-	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local amPraying = localPlayer:GetAttribute("Praying") == true
+	-- 2) มุมมอง "เพื่อนคนอื่น": ghost_child เกาะกระดูก neck + สั่นเมื่อโดนสวดไล่ (ไม่มีแถบบนหัว)
 
 	for target, fg in pairs(friendActive) do
 		local char = target.Character
 		if not (char and char.Parent) then
-			fg.bb.Enabled = false
 			continue
 		end
 		local neckPos, yawRot = victimNeckAndYaw(char)
@@ -577,17 +462,5 @@ RunService:BindToRenderStep("ShoulderGhostFXUpdate", Enum.RenderPriority.Camera.
 			fg.wisp.Enabled = progress > 0.01
 		end
 
-		local head = char:FindFirstChild("Head") :: BasePart?
-		local vRoot = char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if head then
-			fg.bb.Adornee = head
-		end
-		local near = myRoot ~= nil and vRoot ~= nil and (myRoot.Position - vRoot.Position).Magnitude <= EXORCISE_HINT_RANGE
-		local showBar = amPraying and (near or progress > 0.01)
-		fg.bb.Enabled = showBar
-		if showBar then
-			fg.bbLabel.Text = uiText("ShoulderGhostExorcising")
-			fg.bbFill.Size = UDim2.fromScale(math.clamp(progress, 0, 1), 1)
-		end
 	end
 end)

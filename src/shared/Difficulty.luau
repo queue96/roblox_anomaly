@@ -1,7 +1,7 @@
 --!strict
 -- Difficulty.luau — คืนปกติ vs อีเวนต์สุ่ม "คืนวันพระ" (โอกาสสุ่ม 25% ทุกคืนเมื่อเริ่มเกมปกติ — ไม่แยกโหมดใน Lobby)
 --   1) normal    = คืนปกติ (75%) — เป้า 1,000฿ · ธูป 3 ดอก · เวลาศาล 180 วิ · วงปั่นไฟ 93° · ผีใหญ่ 1 ตัว
---   2) nightmare = คืนวันพระ (สุ่ม 25%) — เป้า 1,200฿ · ธูป 3 ดอก · เวลาศาล 150 วิ · วงปั่นไฟ 80° · กองกอย 100% (ไม่จมหายจากไฟฉาย) · ผีใหญ่สูงสุด 2 ตัว · บรรยากาศอมแดง · ไคลแมกซ์ 200฿ สุดท้าย (ผีฉาก 2 ตัว) · ค่าเฝ้าร้าน ×2 · รอดคืน +2 คืน
+--   2) nightmare = คืนวันพระ (สุ่ม 25%) — เป้า 1,400฿ · ธูป 3 ดอก · เวลาศาล 150 วิ · วงปั่นไฟ 80° · กองกอย 100% (ไม่จมหายจากไฟฉาย) · ผีใหญ่สูงสุด 2 ตัว · บรรยากาศอมแดง · ไคลแมกซ์ 200฿ สุดท้าย (ผีฉาก 2 ตัว) · ค่าเฝ้าร้าน ×2 · รอดคืน +2 คืน
 
 local Difficulty = {}
 
@@ -72,17 +72,17 @@ Difficulty.Levels = {
 		pt = "Noite de Wan Phra",
 		idLang = "Malam Wan Phra",
 		desc = {
-			th = "เป้า 1,200฿ · ธูป 3 ดอก · กองกอย 100% & ผีแรงทุกชนิด · ค่าเฝ้าร้าน ×2 · รอด +2 คืน",
-			en = "1,200฿ quota · 3 incense · 100% Kongkoi & fierce ghosts · ×2 pay · +2 nights",
-			es = "Meta 1,200฿ · 3 inciensos · Kongkoi 100% y fantasmas feroces · paga ×2 · +2 noches",
-			pt = "Meta 1,200฿ · 3 incensos · Kongkoi 100% e fantasmas ferozes · paga ×2 · +2 noites",
-			id = "Target 1,200฿ · 3 dupa · Kongkoi 100% & hantu ganas · bayaran ×2 · +2 malam",
+			th = "เป้า 1,400฿ · ธูป 3 ดอก · กองกอย 100% & ผีแรงทุกชนิด · ค่าเฝ้าร้าน ×2 · รอด +2 คืน",
+			en = "1,400฿ quota · 3 incense · 100% Kongkoi & fierce ghosts · ×2 pay · +2 nights",
+			es = "Meta 1,400฿ · 3 inciensos · Kongkoi 100% y fantasmas feroces · paga ×2 · +2 noches",
+			pt = "Meta 1,400฿ · 3 incensos · Kongkoi 100% e fantasmas ferozes · paga ×2 · +2 noites",
+			id = "Target 1,400฿ · 3 dupa · Kongkoi 100% & hantu ganas · bayaran ×2 · +2 malam",
 		},
 		reward = 2,
 		anomalyMult = 1.4,
 		incense = 3,
-		targetMoney = 1200,
-		bigMax = 2, -- พอดีกับเป้า 1,200฿ (~21–23 นาที) และไม่ซ้ำตัวเดิมในคืนเดียว
+		targetMoney = 1400, -- 1,200 -> 1,400 (ผู้ใช้ 2026-12-16) คืนยาวขึ้น ~4 นาที (ประมาณ 25–27 นาที)
+		bigMax = 2, -- ไม่ซ้ำตัวเดิมในคืนเดียว (เป้า 1,400฿ มีเวลาพอให้มาครบ 2 ตัว)
 		offeringDuration = 150, -- สั้นกว่าคืนปกติ 30 วิ (แฟร์สำหรับไม่มีระบบอาชีพ)
 		genZoneDeg = 80, -- แคบกว่าปกติ 93° เล็กน้อย พอตึงมือไม่หัวร้อน
 		kongkoiNoBanish = true, -- กองกอยโดนไฟฉายแค่ถอย ไม่จมหายจนกว่าจะหมดเวลาหรือผีใหญ่มา

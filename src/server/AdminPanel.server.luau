@@ -29,6 +29,7 @@ local ALLOWED = {
 	["curse:shake"] = true, ["curse:slow"] = true, ["curse:stumble"] = true,
 	intro = true, win = true, -- คัทซีนเปิดคืน / ชนะทันที (คัทซีนเช้า + สรุปผล)
 	["win:normal"] = true, ["win:true"] = true, ["win:secret"] = true, -- ทดสอบฉากจบแต่ละแบบ (ข้าวต้มมื้อเช้า / เจ้าที่คุ้มครอง / กะดึกตลอดกาล)
+	["win:wpalms"] = true, ["win:wpshaman"] = true, ["win:wpdark"] = true, -- ฉากจบคืนวันพระ 7–9
 	["win:paranoid"] = true, -- ฉากจบ 6 ลูกค้าคนไหนก็ผีหมด! (ไม่บวกกระดาน ค่าเฝ้าร้าน 0)
 	["linger:knock:build"] = true, ["linger:knock:mimic"] = true, ["linger:knock:fake"] = true, -- ปอบเคาะแผงแต่ละแบบ (shared/KnockPlan)
 	["linger:roof:fake"] = true, ["linger:roof:leave"] = true,
@@ -123,7 +124,7 @@ AdminRemote.OnServerEvent:Connect(function(p: Player, cmd: any)
 	end
 	-- ผีพรายจำแลง (server/Doppelganger): สุ่ม / เจาะจง 4 แพทเทิร์น / ซ่อน
 	local dp = string.match(cmd, "^doppel:(%w+)$")
-	if dp == "random" or dp == "BlackoutIntruder" or dp == "PumpLoiter" or dp == "ShrineWatcher" or dp == "BackPathPasser" or dp == "hide" then
+	if dp == "random" or dp == "BlackoutIntruder" or dp == "PumpLoiter" or dp == "ShrineWatcher" or dp == "IceBoxCorner" or dp == "hide" then
 		local ev = ServerStorage:FindFirstChild("DoppelgangerTest") :: BindableEvent?
 		if ev then
 			ev:Fire(if dp == "random" then nil else dp, p)

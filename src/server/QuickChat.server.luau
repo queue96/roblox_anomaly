@@ -8,6 +8,16 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MAX = 8 -- จำนวนข้อความในวงล้อ (QC_ORDER ใน client/QuickChat)
+-- เลขพิเศษ: ข้อความตามสถานการณ์ (client/QuickChat QC_EXTRA) ส่งได้เฉพาะตอนเข้าเงื่อนไขจริง
+local EXTRA: { [number]: (Player) -> boolean } = {
+	[9] = function(p: Player): boolean -- "ผีขี่คอ! มาสวดให้หน่อย" = คนส่งโดนผีขี่คออยู่
+		return p:GetAttribute("ShoulderGhost") == true
+	end,
+	[10] = function(_p: Player): boolean -- "เก็บไฟฉาย! ผีโพง ห้ามส่อง!" = ไฟดับเป็นผีโพง / ผีโพงอยู่ในฉาก
+		return ReplicatedStorage:GetAttribute("PhiPhongActive") == true
+			or (ReplicatedStorage:GetAttribute("PowerOn") == false and ReplicatedStorage:GetAttribute("PowerOutPattern") == "PhiPhong")
+	end,
+}
 local MIN_GAP = 1.2
 local WINDOW, WINDOW_MAX = 10, 6
 
@@ -38,8 +48,14 @@ local function validTarget(player: Player, target: any): Model?
 end
 
 remote.OnServerEvent:Connect(function(player: Player, index: any, target: any)
-	if type(index) ~= "number" or index ~= math.floor(index) or index < 1 or index > MAX then
+	if type(index) ~= "number" or index ~= math.floor(index) or index < 1 then
 		return
+	end
+	if index > MAX then
+		local ok = EXTRA[index]
+		if not (ok and ok(player)) then
+			return
+		end
 	end
 	local now = os.clock()
 	local list = sent[player] or {}

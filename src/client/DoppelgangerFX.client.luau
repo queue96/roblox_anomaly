@@ -5,7 +5,7 @@
 --   - กด [G] เปิดตาทิพย์ (เฉพาะจอคนที่กด [G]):
 --       1) ป้ายชื่อปลอมหายวับทันที
 --       2) เผยร่างผีคอหักเอียง ~58° + กระตุกเบาๆ + ผิวหน้าซีดเย็น + เสียงกระซิบเย็นหลังคอ (ไม่มีหลอด UI บนหัว)
---       3) จ้องจากระยะปลอดภัย (> 6.5 studs) ส่งสัญญาณ "spot" ให้ Server สะสมครบ 3 วิ -> มันรู้ตัวแล้วถอยจมหาย
+--       3) จ้องจากระยะปลอดภัย (> 2.6 studs) ส่งสัญญาณ "spot" ให้ Server สะสมครบ 3 วิ -> มันรู้ตัวแล้วถอยจมหาย
 --   - ตอนจางหาย ("vanish"): เฟดตัวผีหายเข้าเงามืดอย่างนุ่มนวล
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,7 +27,7 @@ local INK = Color3.fromRGB(8, 7, 6)
 local NAME_COLOR = Color3.fromRGB(205, 196, 178)
 local PALE_SKIN = Color3.fromRGB(152, 166, 160)
 local MAX_NAME_DIST = 11
-local DANGER_DIST = 6.5
+local DANGER_DIST = 2.6 -- ต้องตรงกับ CONFIG.DangerDist ฝั่ง Server
 local SPOT_RANGE = 36
 
 local guiFolder = Instance.new("Folder")
@@ -174,9 +174,7 @@ if DoppelRemote then
 			if t then
 				t.vanishing = true
 				t.nameBB.Enabled = false
-				if t.headPart then
-					SoundBank.PlayOneShot("BreathBehindSlow", t.headPart, 30)
-				end
+				-- หายไปเงียบๆ ไม่มีเสียง (ผู้ใช้ 2026-12-16)
 			end
 			task.spawn(function()
 				local t0 = os.clock()
@@ -254,7 +252,7 @@ RunService:BindToRenderStep("DoppelgangerFXUpdate", Enum.RenderPriority.Camera.V
 			end
 		end
 
-		-- จ้องจับผิดด้วยตาทิพย์ [G] จากระยะปลอดภัย (> 6.5 และ <= 36 studs) แบบไม่มีหลอด UI บนหัว
+		-- จ้องจับผิดด้วยตาทิพย์ [G] จากระยะปลอดภัย (> 2.6 และ <= 36 studs) แบบไม่มีหลอด UI บนหัว
 		if sight and not cut and not t.vanishing and state == "active" and cam and myRoot and t.headPart then
 			local mp = m:GetPivot().Position
 			local dx, dz = myRoot.Position.X - mp.X, myRoot.Position.Z - mp.Z

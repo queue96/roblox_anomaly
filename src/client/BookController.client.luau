@@ -264,6 +264,11 @@ local ENDING_ACCENT: { [string]: Color3 } = {
 	Ending_Secret = Color3.fromRGB(205, 62, 98),
 	Ending_Beast = Color3.fromRGB(235, 138, 32),
 	Ending_Paranoid = Color3.fromRGB(245, 200, 75), -- ฉากจบ 6 สายฮา: เหลืองส้มอ่อน
+	-- ฉากจบคืนวันพระ 7–10
+	Ending_WanPhraAlms = Color3.fromRGB(240, 172, 70), -- สีจีวร/แดดเช้า
+	Ending_WanPhraShaman = Color3.fromRGB(120, 205, 190), -- เขียวหยก
+	Ending_WanPhraDark = Color3.fromRGB(140, 210, 120), -- เขียวจมูกผีโพง
+	Ending_WanPhraTaken = Color3.fromRGB(160, 140, 200), -- ม่วงหม่น (ไม่ใช้แดงเพิ่ม)
 }
 local endingsList = new("ScrollingFrame", {
 	Name = "EndingsList",
@@ -426,7 +431,7 @@ local function mountUnknown(holder: GuiObject)
 	new("UITextSizeConstraint", { MaxTextSize = 90 }, holder:FindFirstChild("Unknown") :: TextLabel)
 end
 
-type Card = { frame: Frame, pic: Frame, name: TextLabel, btn: TextButton, shown: string? }
+type Card = { frame: Frame, pic: Frame, name: TextLabel, btn: TextButton, newBadge: TextLabel, shown: string? }
 local cards: { [string]: Card } = {}
 local openDetail: (key: string) -> ()
 
@@ -488,7 +493,23 @@ for i, key in ipairs(LanguageModule.BookOrder) do
 			btn.BackgroundColor3 = C.Bar
 		end
 	end)
-	cards[key] = { frame = f, pic = pic, name = name, btn = btn, shown = nil }
+	-- ป้าย "ใหม่!" มุมขวาบน: ผีของอัปเดตล่าสุดที่ผู้เล่นยังไม่เจอ (LanguageModule.NewInUpdate)
+	local newBadge = new("TextLabel", {
+		Name = "NewBadge",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 10),
+		Size = UDim2.new(0, 58, 0, 20),
+		BackgroundColor3 = C.Ember,
+		BorderSizePixel = 0,
+		FontFace = FONT_BODY,
+		TextColor3 = C.Ink,
+		TextSize = 13,
+		Text = "",
+		Visible = false,
+		ZIndex = 7,
+	}, f)
+	new("UICorner", { CornerRadius = UDim.new(0, 3) }, newBadge)
+	cards[key] = { frame = f, pic = pic, name = name, btn = btn, newBadge = newBadge, shown = nil }
 end
 
 -- ---------------------------------------------------------------- เปลี่ยนหน้า
@@ -760,6 +781,8 @@ local function refresh()
 		card.btn.Text = if isFound then ui("BookDetails") else ui("BookNotFound")
 		card.btn.TextColor3 = if isFound then C.Cream else C.Faint
 		card.btn.BackgroundColor3 = if isFound then C.Bar else C.CardLocked
+		card.newBadge.Visible = not isFound and LanguageModule.NewInUpdate ~= nil and LanguageModule.NewInUpdate[key] == true
+		card.newBadge.Text = ui("BookNewBadge")
 	end
 	local activeEndings = LanguageModule.ActiveEndingOrder()
 	local visibleEndings: { [string]: boolean } = {}

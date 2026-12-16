@@ -189,6 +189,30 @@ local PRESETS = {
 		atmo = { Density = 0.52, Color = Color3.fromRGB(78, 84, 96), Decay = Color3.fromRGB(40, 44, 54), Haze = 3.2, Glare = 0, Offset = 0.05 },
 		grade = { TintColor = Color3.fromRGB(185, 195, 212), Saturation = -0.35, Brightness = -0.04, Contrast = 0.14 },
 	},
+	-- ฉากจบคืนวันพระ 7: เช้าอบอุ่นสีทอง แดดเพิ่งโผล่พ้นทุ่ง หมอกบางๆ (พระบิณฑบาต)
+	wpAlms = {
+		light = { ClockTime = 6.55, Brightness = 2.1, Ambient = Color3.fromRGB(104, 90, 80), OutdoorAmbient = Color3.fromRGB(176, 150, 122), ExposureCompensation = -0.05 },
+		atmo = { Density = 0.34, Color = Color3.fromRGB(240, 200, 150), Decay = Color3.fromRGB(196, 140, 96), Haze = 2.0, Glare = 1.1, Offset = 0.14 },
+		grade = { TintColor = Color3.fromRGB(255, 232, 205), Saturation = 0.1, Brightness = 0.03, Contrast = 0.06 },
+	},
+	-- ฉากจบคืนวันพระ 8: เช้าใสแดดจ้า ฟ้าเปิด (หลวงตา)
+	wpShaman = {
+		light = { ClockTime = 6.9, Brightness = 2.2, Ambient = Color3.fromRGB(96, 94, 90), OutdoorAmbient = Color3.fromRGB(160, 154, 142), ExposureCompensation = -0.1 },
+		atmo = { Density = 0.26, Color = Color3.fromRGB(232, 214, 188), Decay = Color3.fromRGB(180, 150, 120), Haze = 1.4, Glare = 0.9, Offset = 0.18 },
+		grade = { TintColor = Color3.fromRGB(255, 240, 220), Saturation = 0.12, Brightness = 0.04, Contrast = 0.1 },
+	},
+	-- ฉากจบคืนวันพระ 9: ยังมืดก่อนสาง (ผีโพงคลานผ่าน) ฟ้าน้ำเงินเข้ม เห็นแค่แสงเขียวจากจมูก
+	wpNight = {
+		light = { ClockTime = 4.6, Brightness = 0.2, Ambient = Color3.fromRGB(18, 22, 32), OutdoorAmbient = Color3.fromRGB(30, 36, 52), ExposureCompensation = -0.2 },
+		atmo = { Density = 0.5, Color = Color3.fromRGB(28, 34, 48), Decay = Color3.fromRGB(14, 18, 28), Haze = 3.0, Glare = 0, Offset = 0.04 },
+		grade = { TintColor = Color3.fromRGB(176, 196, 226), Saturation = -0.3, Brightness = -0.03, Contrast = 0.16 },
+	},
+	-- ฉากจบคืนวันพระ 10 (แพ้): เช้าหม่นเทาเย็น หมอกลงจัด
+	takenDawn = {
+		light = { ClockTime = 6.1, Brightness = 1.0, Ambient = Color3.fromRGB(62, 64, 72), OutdoorAmbient = Color3.fromRGB(104, 106, 116), ExposureCompensation = -0.1 },
+		atmo = { Density = 0.5, Color = Color3.fromRGB(150, 150, 158), Decay = Color3.fromRGB(96, 96, 104), Haze = 3.0, Glare = 0.1, Offset = 0.06 },
+		grade = { TintColor = Color3.fromRGB(218, 220, 228), Saturation = -0.32, Brightness = -0.02, Contrast = 0.12 },
+	},
 	-- ฉากจบลับจังหวะไฟดับ: มืดสนิทก่อนคอพี่ชายหมุน 180°
 	secretNight = {
 		light = { ClockTime = 0, Brightness = 0.08, Ambient = Color3.fromRGB(10, 12, 18), OutdoorAmbient = Color3.fromRGB(14, 16, 24), ExposureCompensation = -0.55 },
@@ -408,7 +432,8 @@ local function update(dt: number)
 	if cam.mode == "fixed" and cam.pos and cam.look then
 		-- ดันกล้องเข้าช้าๆ ให้ภาพไม่นิ่งตาย
 		local dir = (cam.look - cam.pos)
-		local pos = cam.pos + (if dir.Magnitude > 0 then dir.Unit else Vector3.zero) * math.min(t * 0.25, 2.5)
+		-- (push / pushMax: ช็อตใกล้หน้า/ของชิ้นเล็กตั้งให้ดันน้อย ไม่งั้นกล้องทะลุเข้าไปหลังเป้า)
+		local pos = cam.pos + (if dir.Magnitude > 0 then dir.Unit else Vector3.zero) * math.min(t * (cam.push or 0.25), cam.pushMax or 2.5)
 		cf = CFrame.lookAt(pos, cam.look)
 	elseif cam.mode == "track" and cam.target and cam.target.Parent then
 		local piv = cam.target:GetPivot()
@@ -529,6 +554,11 @@ local ENDING_COLOR: { [string]: Color3 } = {
 	Ending_Secret = Color3.fromRGB(205, 62, 98),
 	Ending_Beast = Color3.fromRGB(235, 138, 32),
 	Ending_Paranoid = Color3.fromRGB(245, 200, 75), -- ฉากจบ 6 สายฮา: เหลืองส้มอ่อน
+	-- ฉากจบคืนวันพระ 7–10
+	Ending_WanPhraAlms = Color3.fromRGB(240, 172, 70), -- สีจีวร/แดดเช้า
+	Ending_WanPhraShaman = Color3.fromRGB(120, 205, 190), -- เขียวหยก
+	Ending_WanPhraDark = Color3.fromRGB(140, 210, 120), -- เขียวจมูกผีโพง
+	Ending_WanPhraTaken = Color3.fromRGB(160, 140, 200), -- ม่วงหม่น (ไม่ใช้แดงเพิ่ม)
 }
 
 local function clearSecretLight()
@@ -1045,6 +1075,7 @@ local function startCutscene(kind: string, endingKey: string?)
 	snapshot()
 	local preset = if kind == "beast"
 		then PRESETS.beastDawn
+		elseif kind == "taken" then PRESETS.takenDawn
 		elseif kind == "outro" then (if endingKey == "Ending_Secret" then PRESETS.secretDawn else PRESETS.dawn)
 		else PRESETS.dusk
 	apply(preset, 0)
@@ -1116,8 +1147,8 @@ local function endCutscene(kind: string)
 	-- จอดำแวบ คืนกล้อง/แสงกลางคืน แล้วค่อยสว่าง
 	fade.BackgroundTransparency = 0
 	restoreNight()
-	if kind == "beast" then
-		-- ฉากจบที่ 5: คืน CameraMode + GUI อื่น (ให้ DeathScreen.hideHud เป็นคนคุมการซ่อน HUD/TouchGui แทน ไม่ค้างหลังกดเริ่มใหม่)
+	if kind == "beast" or kind == "taken" then
+		-- ฉากจบที่ 5 / 10: คืน CameraMode + GUI อื่น (ให้ DeathScreen.hideHud เป็นคนคุมการซ่อน HUD/TouchGui แทน ไม่ค้างหลังกดเริ่มใหม่)
 		player.CameraMode = Enum.CameraMode.LockFirstPerson
 		hideOtherGuis(false)
 		task.delay(0.55, function()
@@ -1338,6 +1369,125 @@ remote.OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any)
 			fade.BackgroundTransparency = 1
 			gui.Enabled = true
 			TweenService:Create(fade, TweenInfo.new(blackAt, Enum.EasingStyle.Sine), { BackgroundTransparency = 0 }):Play()
+		end)
+	elseif kind == "preset" then
+		-- ฉากจบคืนวันพระ: สลับบรรยากาศกลางคัทซีน (ชื่อ preset, วินาที)
+		local pr = if type(a) == "string" then PRESETS[a] else nil
+		if pr and active then
+			apply(pr, if type(b) == "number" then b else 0)
+		end
+	elseif kind == "nod" then
+		-- หลวงตาพยักหน้าช้าๆ 1 ครั้ง (กระดูก neck/head ทับท่าที่เล่นอยู่)
+		if typeof(a) == "Instance" then
+			local neck = a:FindFirstChild("neck", true) or a:FindFirstChild("head", true)
+			if neck and neck:IsA("Bone") then
+				local t0 = os.clock()
+				local name = "CutsceneNod" .. tostring(t0)
+				RunService:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 6, function()
+					local e = os.clock() - t0
+					if e > 1.6 or not neck.Parent then
+						RunService:UnbindFromRenderStep(name)
+						return
+					end
+					local w = math.sin(math.clamp(e / 1.6, 0, 1) * math.pi)
+					neck.Transform = neck.Transform * CFrame.Angles(math.rad(-22) * w, 0, 0)
+				end)
+			end
+		end
+	elseif kind == "meritList" then
+		-- ฉากจบ 10: ใบรายนามกรวดน้ำวันพระ บนจอดำ + เสียงสวด ชื่อผู้เล่นค่อยๆ ปรากฏเป็นบรรทัดสุดท้าย
+		local names = if type(a) == "table" then a else {}
+		local mine = if type(b) == "table" then b else {}
+		local paper = Instance.new("Frame")
+		paper.Name = "MeritList"
+		paper.AnchorPoint = Vector2.new(0.5, 0.5)
+		paper.Position = UDim2.fromScale(0.5, 0.5)
+		paper.Size = UDim2.fromScale(0.5, 0.88)
+		paper.BackgroundColor3 = Color3.fromRGB(214, 200, 168)
+		paper.BackgroundTransparency = 1
+		paper.BorderSizePixel = 0
+		paper.ZIndex = 50
+		local ar = Instance.new("UIAspectRatioConstraint")
+		ar.AspectRatio = 0.72
+		ar.Parent = paper
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(120, 96, 64)
+		stroke.Thickness = 2
+		stroke.Transparency = 1
+		stroke.Parent = paper
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0.06, 0)
+		pad.PaddingLeft = UDim.new(0.09, 0)
+		pad.PaddingRight = UDim.new(0.09, 0)
+		pad.Parent = paper
+		local list = Instance.new("UIListLayout")
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.012, 0)
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.Parent = paper
+		local labels: { TextLabel } = {}
+		local function line(text: string, order: number, size: number, color: Color3, center: boolean?): TextLabel
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Size = UDim2.new(1, 0, size, 0)
+			l.TextScaled = true
+			l.FontFace = FONT
+			l.Text = text
+			l.TextColor3 = color
+			l.TextTransparency = 1
+			l.TextXAlignment = if center then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+			l.LayoutOrder = order
+			l.ZIndex = 51
+			l.Parent = paper
+			table.insert(labels, l)
+			return l
+		end
+		local ink = Color3.fromRGB(54, 40, 28)
+		line(LanguageModule.GetText("Merit_ListTitle", lang()), 1, 0.075, ink, true)
+		line(LanguageModule.GetText("Merit_ListSub", lang()), 2, 0.045, Color3.fromRGB(96, 74, 52), true)
+		line(" ", 3, 0.03, ink)
+		for i, n in ipairs(names) do
+			line(tostring(i) .. ".  " .. tostring(n), 3 + i, 0.05, ink)
+		end
+		local finals: { TextLabel } = {}
+		for j, n in ipairs(mine) do
+			local l = line(tostring(#names + j) .. ".  " .. tostring(n), 3 + #names + j, 0.055, Color3.fromRGB(70, 20, 16))
+			table.insert(finals, l)
+		end
+		paper.Parent = gui
+		fade.BackgroundTransparency = 0
+		pcall(function()
+			SoundBank.PlayOneShot("Chant1_Kusala_Normal", game:GetService("SoundService"), 55, 11)
+		end)
+		local TS = game:GetService("TweenService")
+		TS:Create(paper, TweenInfo.new(1.4), { BackgroundTransparency = 0.04 }):Play()
+		TS:Create(stroke, TweenInfo.new(1.4), { Transparency = 0.2 }):Play()
+		for _, l in ipairs(labels) do
+			if not table.find(finals, l) then
+				TS:Create(l, TweenInfo.new(1.6), { TextTransparency = 0.05 }):Play()
+			end
+		end
+		-- ชื่อผู้เล่นเขียนขึ้นช้าๆ ทีละคนหลังสุด
+		task.delay(4.2, function()
+			for _, l in ipairs(finals) do
+				if not paper.Parent then
+					return
+				end
+				TS:Create(l, TweenInfo.new(1.8, Enum.EasingStyle.Sine), { TextTransparency = 0 }):Play()
+				task.wait(1.0)
+			end
+		end)
+		task.delay(10.8, function()
+			if paper.Parent then
+				for _, l in ipairs(labels) do
+					TS:Create(l, TweenInfo.new(1.0), { TextTransparency = 1 }):Play()
+				end
+				TS:Create(paper, TweenInfo.new(1.0), { BackgroundTransparency = 1 }):Play()
+				TS:Create(stroke, TweenInfo.new(1.0), { Transparency = 1 }):Play()
+				task.delay(1.1, function()
+					paper:Destroy()
+				end)
+			end
 		end)
 	elseif kind == "secretBlackout" then
 		-- ฉากจบลับ (กะดึกตลอดกาล): ฟ้ามืดสนิท + เสียงตัดไฟ + เสียงกระซิบ + ไฟสลัวส่องหน้าพี่ชายตอนหมุนคอ 180°

@@ -4,6 +4,9 @@
 --   · ล็อกระยะตรวจจับเท่ากันที่ FLASH_MAX_DIST (50 studs) ทั้งไฟฉายกบและไฟฉายตราช้าง (ให้ส่องถึงกลางแปลงนาได้ และไม่ให้คนซื้อ Game Pass เสียเปรียบ)
 --   · จังหวะเตือน (ALERT_TIME 0.4 วิ): ส่ง "alert" ให้ผีชะงัก จมูกเรืองเขียวจ้า + ขู่ฟ่อ (รีบเก็บไฟฉายทัน = รอด)
 --   · จังหวะคลั่ง (CHARGE_TIME 1.2 วิ): ส่ง "charge" ให้ผีพุ่งชาร์จใส่เฉพาะคนส่องคนนี้
+--   · แสงสะท้อนน้ำ (2026-12-16): ลำแสงตกบนผิวน้ำในนา (PaddyWater*) ห่างตัวผีไม่เกิน REFLECT_RADIUS = นับเป็นส่องครึ่งเดียว (REFLECT_RATE)
+--       กวาดไฟหาตัวมันกลางทุ่งไม่ได้แล้ว ต้องหาด้วยแสงจมูกเขียว/เสียง
+--   · มันจำหน้าได้ (2026-12-16): ReplicatedStorage "PhiPhongAnger" (server นับครั้งที่ชะงักทั้งคืน) ครั้งที่ 2 เหลือเวลาก่อนพุ่ง CHARGE_BY_ANGER[2]
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +19,11 @@ local ALERT_TIME = 0.4
 local CHARGE_TIME = 1.2
 local DECAY = 1.5
 local SEND_EVERY = 0.3
+-- ครั้งที่มันชะงักในคืนนี้ (นับครั้งปัจจุบันด้วย) -> เวลาส่องค้างก่อนมันพุ่ง · ครั้งที่ 3 server ชาร์จทุกคนนอกร้านเอง
+local CHARGE_BY_ANGER: { [number]: number } = { [0] = CHARGE_TIME, [1] = CHARGE_TIME, [2] = 0.6 }
+local REFLECT_RADIUS = 9 -- ลำแสงตกน้ำห่างตัวผี (แนวราบ) ไม่เกินนี้ = แสงสะท้อนเข้าตามัน
+local REFLECT_RATE = 0.5 -- นับเร็วครึ่งหนึ่งของส่องโดนตัวตรงๆ
+local REFLECT_RAYS = { Vector2.new(0, 0), Vector2.new(0.17, 0), Vector2.new(-0.17, 0), Vector2.new(0, 0.17), Vector2.new(0, -0.17) } -- จุดในวงลำแสง (สัดส่วนครึ่งจอ)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -97,6 +105,41 @@ local function spots(m: Model): { Vector3 }
 	return out
 end
 
+-- ผิวน้ำในนา: ยิงลำแสงหาเฉพาะแผ่นน้ำ (ทะลุกอข้าว/หญ้า) · เก็บรายชื่อใหม่ทุก 10 วิ
+local waterParams = RaycastParams.new()
+waterParams.FilterType = Enum.RaycastFilterType.Include
+local waterAt = -1e9
+local function refreshWater()
+	if os.clock() - waterAt < 10 then
+		return
+	end
+	waterAt = os.clock()
+	local list: { Instance } = {}
+	local env = Workspace:FindFirstChild("MapEnvironment")
+	for _, d in ipairs((env or Workspace):GetDescendants()) do
+		if d:IsA("BasePart") and string.sub(d.Name, 1, 10) == "PaddyWater" then
+			table.insert(list, d)
+		end
+	end
+	waterParams.FilterDescendantsInstances = list
+end
+
+local function reflectNear(cam: Camera, ghostPos: Vector3): boolean
+	refreshWater()
+	local vs = cam.ViewportSize
+	for _, o in ipairs(REFLECT_RAYS) do
+		local ray = cam:ViewportPointToRay(vs.X / 2 * (1 + o.X), vs.Y / 2 * (1 + o.Y))
+		local hit = Workspace:Raycast(ray.Origin, ray.Direction * FLASH_MAX_DIST, waterParams)
+		if hit then
+			local d = (hit.Position - ghostPos) * Vector3.new(1, 0, 1)
+			if d.Magnitude <= REFLECT_RADIUS then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 type State = { litFor: number, lastAlert: number, lastCharge: number }
 local states: { [Model]: State } = {}
 
@@ -123,13 +166,19 @@ while true do
 					end
 				end
 			end
+			local rate = if lit then 1 else 0
+			if not lit and on and cam and reflectNear(cam, m:GetPivot().Position) then
+				lit, rate = true, REFLECT_RATE
+			end
+			local anger = ReplicatedStorage:GetAttribute("PhiPhongAnger")
+			local chargeTime = CHARGE_BY_ANGER[math.clamp(if type(anger) == "number" then anger else 0, 0, 2)]
 			if lit then
-				st.litFor = math.min(st.litFor + dt, CHARGE_TIME + 0.3)
+				st.litFor = math.min(st.litFor + dt * rate, CHARGE_TIME + 0.3)
 			else
 				st.litFor = math.max(0, st.litFor - dt * DECAY)
 			end
 			local now = os.clock()
-			if lit and st.litFor >= CHARGE_TIME and now - st.lastCharge >= SEND_EVERY then
+			if lit and st.litFor >= chargeTime and now - st.lastCharge >= SEND_EVERY then
 				st.lastCharge = now
 				litRemote:FireServer(m, "charge")
 			elseif lit and st.litFor >= ALERT_TIME and now - st.lastAlert >= SEND_EVERY then
