@@ -70,10 +70,18 @@ fn.OnServerInvoke = function(player: Player, kind: any, arg: any): (boolean, str
 		if arg == "Kongkoi" then
 			-- กองกอยอยู่ฝั่ง Server (เห็นกันทุกคน): เรียกผ่าน KongkoiCmd "book" (รอดแล้วไม่ปลดล็อกสมุด)
 			local kongkoiCmd = ServerStorage:FindFirstChild("KongkoiCmd") :: BindableEvent?
-			if not listHas(IDS.BOOK_SCENERY, arg) or not shopRunning() or not kongkoiCmd or CoreLoop.Big.running or remotes:GetAttribute("BigEvent") ~= nil or remotes:GetAttribute("BigOmen") ~= nil or #CollectionService:GetTagged("Kongkoi") > 0 then
+			if not listHas(IDS.BOOK_SCENERY, arg) or not shopRunning() or not kongkoiCmd or CoreLoop.Big.running or remotes:GetAttribute("BigEvent") ~= nil or remotes:GetAttribute("BigOmen") ~= nil or #CollectionService:GetTagged("Kongkoi") > 0 or ReplicatedStorage:GetAttribute("PhiPhongActive") == true then
 				return false, "GBook_NotNow", nil
 			end
 			kongkoiCmd:Fire("book")
+			announce(player)
+		elseif arg == "PhiPhong" then
+			-- ผีโพงอยู่ฝั่ง Server (เห็นกันทุกคน): เรียกผ่าน PhiPhongCmd "book" (รอดแล้วไม่ปลดล็อกสมุด)
+			local ppCmd = ServerStorage:FindFirstChild("PhiPhongCmd") :: BindableEvent?
+			if not listHas(IDS.BOOK_SCENERY, arg) or not shopRunning() or not ppCmd or CoreLoop.Big.running or remotes:GetAttribute("BigEvent") ~= nil or remotes:GetAttribute("BigOmen") ~= nil or ReplicatedStorage:GetAttribute("PhiPhongActive") == true or #CollectionService:GetTagged("Kongkoi") > 0 then
+				return false, "GBook_NotNow", nil
+			end
+			ppCmd:Fire("book")
 			announce(player)
 		else
 			-- ผีฉากอื่นเกิดบนเครื่องคนเรียกคนเดียว: server แค่นับคูลดาวน์ให้ (client ตั้ง SceneryTest เอง)

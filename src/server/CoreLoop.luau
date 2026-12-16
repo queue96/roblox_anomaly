@@ -58,7 +58,7 @@ local CONFIG = {
 	-- จำนวนผีลูกค้าต่อคืน (5–7 ตัว) และช่วงที่ผีมา: server/GhostPlan (ผู้ใช้ 2026-11-29 เลิกสุ่มทีละคน AnomalyChance 0.15/0.3/0.45)
 	WalkInChance = 0, -- ผีที่มาเป็นคนเดิน: ไม่แปลงร่าง เดินมาซื้อทั้งร่างผีเลย (เห็นได้ไม่ต้องพนมมือ) · ตัดออก 2026-11-16 (เดิม 0.35) ดู AnomalyManager RETIRED
 	InspectLock = 4, -- วินาทีที่ล็อกปุ่มหลังรถจอด (ให้ส่องไฟฉายดู / พนมมือดู)
-	RevealDelay = { 2, 5 }, -- พนมมือเห็นผีของลูกค้ารายนี้ได้หลังจอดที่ร้านแล้วนานเท่านี้ (สุ่ม) ก่อนหน้านั้นพนมมือก็ไม่เห็น (เดิม 4-12: สวดรอนานจนนึกว่าไม่ใช่ผี ผู้ใช้ 2026-11-06)
+	RevealDelay = { 0.8, 1.0 }, -- พนมมือเห็นผีของลูกค้ารายนี้ได้หลังจอดที่ร้านแล้วนานเท่านี้ (เดิม 2-5 วิ + เฟด 2 วิ = รอนานจนนึกว่าไม่ใช่ผีต้องสวดซ้ำ ผู้ใช้ 2026-12-16 · >=0.75 ให้ Relatives จัดแถวเสร็จพอดี)
 	DecisionTime = 75, -- ถ้าไม่มีใครตัดสินใจ ลูกค้าจะขับออกไปเอง (เผื่อเวลาพนมมือเช็กผีและเดินไปตู้)
 	DriveSpeed = 24, -- studs / วินาที
 	GreetReplyTime = 5, -- วินาทีที่เปิดให้ทักทายตอบ
@@ -560,15 +560,26 @@ local function broadcastHUD(player: Player?)
 	if tin then
 		tin:SetAttribute("Money", money)
 	end
+	-- ไคลแมกซ์ช่วง 200฿ สุดท้ายของคืนวันพระ (1,400 -> 1,600฿): ขึ้นข้อความเตือน + เสาไฟกะพริบถี่ขึ้น + ผีฉากถี่ขึ้น
+	if
+		not gameOver
+		and ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
+		and money >= CONFIG.TargetMoney - 200
+		and money < CONFIG.TargetMoney
+		and ReplicatedStorage:GetAttribute("FinalStretch") ~= true
+	then
+		ReplicatedStorage:SetAttribute("FinalStretch", true)
+		Notice:FireAllClients("WanPhraFinalStretch", 6)
+	end
 end
 Players.PlayerAdded:Connect(function(p)
 	task.wait(2)
 	broadcastHUD(p)
 end)
 
--- ธูป: ดอกที่ i ติดอยู่ถ้า i <= incense
+-- ธูป: ดอกที่ i ติดอยู่ถ้า i <= incense (วนครบ 3 ดอกเสมอเพื่อให้คืนวันพระที่เริ่ม 2 ดอกดับดอกที่ 3 ด้วย)
 local function refreshIncense()
-	for i = 1, CONFIG.StartIncense do
+	for i = 1, 3 do
 		local lit = i <= incense
 		local tip = spirit:FindFirstChild("Incense" .. i .. "_Neon") :: BasePart?
 		if tip then
@@ -616,6 +627,29 @@ remote("OutageSwarm").OnServerEvent:Connect(function(p: Player)
 	AnomalyBook.SurvivedBy(p, "Outage_Shrouds")
 end)
 local LeaderboardStats = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LeaderboardStats"))
+-- โหลดจำนวนรอบที่เคยจบของแต่ละคนเก็บไว้บน Player Attribute ("Completions") เพื่อใช้เช็กเงื่อนไขสุ่มคืนวันพระ (>= 50% เคยจบ >= 1 รอบ)
+function CoreLoop.LoadPlayerCompletions(p: Player)
+	if p:GetAttribute("Completions") ~= nil or p:GetAttribute("CompletionsLoading") == true then
+		return
+	end
+	p:SetAttribute("CompletionsLoading", true)
+	task.spawn(function()
+		local val = LeaderboardStats.GetValue("completions", p.UserId)
+		if p.Parent then
+			if type(val) == "number" then
+				local cur = tonumber(p:GetAttribute("Completions")) or 0
+				p:SetAttribute("Completions", math.max(cur, val))
+			elseif p:GetAttribute("Completions") == nil then
+				p:SetAttribute("Completions", 0)
+			end
+			p:SetAttribute("CompletionsLoading", nil)
+		end
+	end)
+end
+Players.PlayerAdded:Connect(CoreLoop.LoadPlayerCompletions)
+for _, p in ipairs(Players:GetPlayers()) do
+	CoreLoop.LoadPlayerCompletions(p)
+end
 local SoundBank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SoundBank"))
 -- รถขยับลื่นบนเครื่องผู้เล่น (shared/DriveMotion + client/SmoothDrive) — เก็บในตาราง CoreLoop ไม่เพิ่ม local (เพดาน 200)
 CoreLoop.Drive = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DriveMotion")) :: any
@@ -1497,8 +1531,10 @@ local function curseOne(p: Player, symptom: string?)
 	elseif s == "stumble" then
 		-- เดินๆ อยู่สะดุดล้ม (ยืนนิ่ง/พนมมือ = ใช้อาการอื่นแทน)
 		if hum.MoveDirection.Magnitude > 0.1 and not Prayer.Duration(p) then
+			local Diff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty"))
+			local stumbleSec = Diff.Get(ReplicatedStorage:GetAttribute("NightMode") :: string?).curseStumbleSec or 2.2
 			Curse:FireClient(p, "stumble", 2.5)
-			knockDown(p, 2.2)
+			knockDown(p, stumbleSec)
 		else
 			Curse:FireClient(p, "shake", 2.5)
 		end
@@ -3508,15 +3544,25 @@ end)
 --   ครบโควตาคืนนี้แล้ว = ไม่มีตัวถัดไป (BigNext = nil)
 function CoreLoop.Big.roll()
 	local kinds = CoreLoop.Big.mod.Kinds
+	local isNewbie = ReplicatedStorage:GetAttribute("RoomTier") == "newbie" and ReplicatedStorage:GetAttribute("NightMode") ~= "nightmare"
+	local allowed: { string } = if isNewbie then { "Krasue", "Pret" } else kinds
 	local used = CoreLoop.Big.used or {}
+	local prevBig = CoreLoop.Night.prevBig
 	local pool: { string } = {}
-	for _, name in ipairs(kinds) do
-		if not used[name] then
+	for _, name in ipairs(allowed) do
+		if not used[name] and name ~= prevBig then
 			table.insert(pool, name)
 		end
 	end
 	if #pool == 0 then
-		pool = kinds
+		for _, name in ipairs(allowed) do
+			if not used[name] then
+				table.insert(pool, name)
+			end
+		end
+	end
+	if #pool == 0 then
+		pool = allowed
 	end
 	CoreLoop.Big.nextKind = pool[math.random(#pool)]
 	remotes:SetAttribute("BigNext", if CoreLoop.Big.count < CONFIG.BigMax then CoreLoop.Big.nextKind else nil)
@@ -3584,6 +3630,7 @@ function CoreLoop.Big.run(kind: string?)
 	if not fromBook then
 		CoreLoop.Big.used = CoreLoop.Big.used or {}
 		CoreLoop.Big.used[k] = true -- กันผีใหญ่ตัวเดิมสุ่มมาซ้ำในคืนเดียว
+		CoreLoop.Night.prevBig = k -- จำไว้กันซ้ำคืนถัดไปตอนกด "เฝ้าต่อ"
 	end
 	remotes:SetAttribute("BigEvent", k) -- client/SceneryGhosts ไม่ปล่อยผีฉากระหว่างนี้
 	print("🌑 ผีใหญ่บุกประชิด: " .. k)
@@ -3746,8 +3793,191 @@ local function prayerSummonLoop()
 	end
 end
 
+-- เช็กเงื่อนไขห้องสำหรับคืนวันพระ: อย่างน้อย 50% ของผู้เล่นในห้องต้องเคยจบเกมอย่างน้อย 1 รอบ
+--   (คืนค่า eligible, veterans, total, needed)
+function CoreLoop.CanRollWanPhra(): (boolean, number, number, number)
+	local Diff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty"))
+	local ratio = Diff.WanPhraMinVeteranRatio or 0.5
+	local minDone = Diff.WanPhraMinCompletions or 1
+	local players = Players:GetPlayers()
+	if #players == 0 then
+		return false, 0, 0, 1
+	end
+	-- รอโหลด Completions จาก DataStore สูงสุด 3 วินาที เฉพาะคนที่เพิ่งเข้าห้องแล้วยังโหลดไม่เสร็จ
+	for _, p in ipairs(players) do
+		if p:GetAttribute("Completions") == nil then
+			CoreLoop.LoadPlayerCompletions(p)
+		end
+	end
+	local deadline = os.clock() + 3
+	while os.clock() < deadline do
+		local waiting = false
+		for _, p in ipairs(players) do
+			if p.Parent and p:GetAttribute("Completions") == nil then
+				waiting = true
+				break
+			end
+		end
+		if not waiting then
+			break
+		end
+		task.wait(0.1)
+	end
+	local veterans = 0
+	local active = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		active += 1
+		local done = tonumber(p:GetAttribute("Completions")) or 0
+		-- บัญชีผู้พัฒนา (LeaderboardStats.IsDev) ไม่ถูกบันทึก completions ลงป้าย จึงนับว่าเคยจบแล้ว (เว้นแต่ตั้ง ForceNewbie = true เพื่อทดสอบ)
+		if done >= minDone or (LeaderboardStats.IsDev(p.UserId) and p:GetAttribute("ForceNewbie") ~= true) then
+			veterans += 1
+		end
+	end
+	if active == 0 then
+		return false, 0, 0, 1
+	end
+	local needed = math.max(1, math.ceil(active * ratio - 1e-9))
+	return veterans >= needed, veterans, active, needed
+end
+
+-- จัดชุดผีพิเศษประจำคืน (Night Cast Budget) + ปกป้องคืนแรกของมือใหม่ (RoomTier = "newbie" | "veteran")
+--   - ห้องมือใหม่ (< 50% เคยจบ): บอสเฉพาะ กระสือ/เปรต · ผีพิเศษเฉพาะ กองกอย (+ ผีขี่คอ ถ้ามี 2+ คน) ไม่ยัดผีโพง/ผีพรายให้มึนคืนแรก
+--   - คืนปกติ ห้องเล่นเป็นแล้ว (>= 50%): บอสครบ 4 ตัว · สุ่มผีพิเศษ 2 ตัว (1 คน = สุ่ม 1 จาก กองกอย/ผีโพง) เน้นไม่ซ้ำชุดคืนที่แล้ว
+--   - คืนวันพระ (สุ่ม 25%): บอสครบ 4 ตัว (สูงสุด 2) · กองกอย 100% + สุ่มเพิ่ม 2 ตัว (รวม 3 ตัว · 1 คน = กองกอย+ผีโพง)
+function CoreLoop.RollNightCast(modeId: string, isVeteranRoom: boolean)
+	local isWp = modeId == "nightmare"
+	local tier = if isVeteranRoom or isWp then "veteran" else "newbie"
+	local pCount = #Players:GetPlayers()
+	local isCoop = pCount >= 2
+	local prev = (CoreLoop.Night.prevCast or {}) :: { [string]: boolean }
+
+	local function pickFrom(candidates: { string }, count: number): { string }
+		local fresh: { string } = {}
+		local stale: { string } = {}
+		for _, id in ipairs(candidates) do
+			if prev[id] then
+				table.insert(stale, id)
+			else
+				table.insert(fresh, id)
+			end
+		end
+		local function shuffle(t: { string })
+			for i = #t, 2, -1 do
+				local j = math.random(1, i)
+				t[i], t[j] = t[j], t[i]
+			end
+		end
+		shuffle(fresh)
+		shuffle(stale)
+		local out: { string } = {}
+		for _, id in ipairs(fresh) do
+			if #out >= count then
+				break
+			end
+			table.insert(out, id)
+		end
+		for _, id in ipairs(stale) do
+			if #out >= count then
+				break
+			end
+			table.insert(out, id)
+		end
+		return out
+	end
+
+	local chosen: { string } = {}
+	if tier == "newbie" then
+		-- ปกป้องคืนแรกของมือใหม่: กติกาง่ายและไม่รก (ไม่มีผีโพง / ผีพราย)
+		table.insert(chosen, "Kongkoi")
+		if isCoop then
+			table.insert(chosen, "ShoulderGhost")
+		end
+	elseif isWp then
+		-- คืนวันพระ: กองกอย 100% + สุ่มเพิ่ม 2 ตัวจากที่เหลือ (รวม 3 ตัว · เล่นคนเดียว = กองกอย + ผีโพง)
+		table.insert(chosen, "Kongkoi")
+		local rest = if isCoop then { "PhiPhong", "ShoulderGhost", "Doppelganger" } else { "PhiPhong" }
+		for _, id in ipairs(pickFrom(rest, if isCoop then 2 else 1)) do
+			table.insert(chosen, id)
+		end
+	else
+		-- คืนปกติ (ห้องเล่นเป็นแล้ว): คัด 2 ตัวให้แต่ละคืนมีธีมและจังหวะเงียบ (เล่นคนเดียว = สุ่ม 1 จาก กองกอย/ผีโพง)
+		local pool = if isCoop then { "Kongkoi", "PhiPhong", "ShoulderGhost", "Doppelganger" } else { "Kongkoi", "PhiPhong" }
+		chosen = pickFrom(pool, if isCoop then 2 else 1)
+	end
+
+	local nextPrev: { [string]: boolean } = {}
+	for _, id in ipairs(chosen) do
+		nextPrev[id] = true
+	end
+	CoreLoop.Night.prevCast = nextPrev
+
+	local bigPool = if tier == "newbie" then "Krasue,Pret" else table.concat(CoreLoop.Big.mod.Kinds, ",")
+	local castStr = table.concat(chosen, ",")
+	ReplicatedStorage:SetAttribute("RoomTier", tier)
+	ReplicatedStorage:SetAttribute("NightCast", castStr)
+	ReplicatedStorage:SetAttribute("BigPool", bigPool)
+	print(("🎭 [NightCast] tier=%s · cast=[%s] · bigPool=[%s]"):format(tier, castStr, bigPool))
+end
+
+-- สุ่มโหมดคืนนี้: คืนวันพระ (nightmare) โอกาส 25% เมื่อผู้เล่นอย่างต่ำ 50% ในห้องเคยจบเกมอย่างน้อย 1 รอบ · ไม่งั้นเป็นคืนปกติ (normal)
+--   deferRoll = true ตอน resetGame (รอผู้เล่นเข้าห้องครบก่อนค่อยทอยจริงตอนเปิดร้านใน waitForShopOpen)
+--   ทดสอบบังคับใน Studio / F2: ForceMode ("nightmare" | "normal"), ForceRoomTier ("newbie" | "veteran")
+function CoreLoop.ApplyMode(deferRoll: boolean?)
+	local Diff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty"))
+	local forced = ReplicatedStorage:GetAttribute("ForceMode")
+	local forcedTier = ReplicatedStorage:GetAttribute("ForceRoomTier")
+	local modeId: string
+	local isVeteranRoom = true
+	local gateInfo: string? = nil
+
+	if deferRoll == true then
+		modeId = if Diff.IsValid(forced) then (forced :: string) else "normal"
+	else
+		local eligible, veterans, active, needed = CoreLoop.CanRollWanPhra()
+		if forcedTier == "newbie" then
+			isVeteranRoom = false
+			gateInfo = "จำลองห้องมือใหม่ (< 50%)"
+		elseif forcedTier == "veteran" then
+			isVeteranRoom = true
+			gateInfo = "จำลองห้องเล่นเป็นแล้ว (>= 50%)"
+		else
+			isVeteranRoom = eligible
+			gateInfo = string.format("ผ่านคืนแล้ว %d/%d คน %s 50%% (เกณฑ์ %d)", veterans, active, if eligible then ">=" else "<", needed)
+		end
+		ReplicatedStorage:SetAttribute("RoomVeteranInfo", gateInfo)
+
+		if Diff.IsValid(forced) then
+			modeId = forced :: string
+		elseif ReplicatedStorage:GetAttribute("TestMode") == true then
+			modeId = "normal"
+		elseif not isVeteranRoom then
+			modeId = "normal"
+		else
+			modeId = if math.random() < (Diff.WanPhraChance or 0.25) then "nightmare" else "normal"
+		end
+	end
+
+	local lv = Diff.Get(modeId)
+	CONFIG.TargetMoney = lv.targetMoney
+	CONFIG.StartIncense = lv.incense
+	CONFIG.BigMax = lv.bigMax
+	CONFIG.OfferingDuration = lv.offeringDuration
+	CONFIG.CurseEvery = lv.curseEvery
+	ReplicatedStorage:SetAttribute("NightMode", lv.id)
+	if not deferRoll then
+		CoreLoop.RollNightCast(lv.id, isVeteranRoom)
+		if lv.id == "nightmare" then
+			print("🌕 [NightMode] คืนนี้สุ่มได้ \"คืนวันพระ\" (โอกาส 25%" .. (if gateInfo then " · " .. gateInfo else "") .. ") — เป้า " .. lv.targetMoney .. "฿ · ค่าเฝ้าร้าน ×" .. lv.reward .. " · รอด +" .. lv.completionBonus .. " คืน")
+		else
+			print("🌙 [NightMode] คืนปกติ" .. (if gateInfo then " (" .. gateInfo .. ")" else "") .. " — เป้า " .. lv.targetMoney .. "฿")
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- ลูปเกม
 local function resetGame()
+	CoreLoop.ApplyMode(true)
+	ReplicatedStorage:SetAttribute("FinalStretch", false)
 	money = 0
 	incense = CONFIG.StartIncense
 	gameOver = false
@@ -3756,7 +3986,7 @@ local function resetGame()
 	forceGhostNext = false
 	summoned = nil
 	AnomalyManager.NewNight() -- คืนใหม่: ผีลูกค้าทุกตัวกลับมาสุ่มได้อีก (ในคืนเดียวไม่ออกซ้ำ)
-	require(script.Parent:WaitForChild("GhostPlan")).NewNight(CONFIG.TargetMoney) -- คืนนี้ผีลูกค้ากี่ตัว / มาช่วงไหน
+	require(script.Parent:WaitForChild("GhostPlan")).NewNight(CONFIG.TargetMoney, nil, ReplicatedStorage:GetAttribute("NightMode") == "nightmare") -- คืนนี้ผีลูกค้ากี่ตัว / มาช่วงไหน
 	clearQueue()
 	Weather.Reset()
 	refreshIncense()
@@ -3861,7 +4091,18 @@ local function waitForShopOpen()
 	if not shopOpened then
 		return
 	end
+	-- ทอยสุ่มโหมดคืนนี้จริงตอนดึงเชือกเปิดร้าน (ผู้เล่นเข้าห้องครบแล้ว + โหลดประวัติจบเกม Completions เสร็จแล้ว)
+	CoreLoop.ApplyMode(false)
+	require(script.Parent:WaitForChild("GhostPlan")).NewNight(CONFIG.TargetMoney, nil, ReplicatedStorage:GetAttribute("NightMode") == "nightmare")
+	broadcastHUD()
 	remotes:SetAttribute("ShopOpen", true)
+	if ReplicatedStorage:GetAttribute("NightMode") == "nightmare" then
+		task.delay(1.2, function()
+			if remotes:GetAttribute("ShopOpen") == true and ReplicatedStorage:GetAttribute("NightMode") == "nightmare" then
+				Notice:FireAllClients("WanPhraStart", 7)
+			end
+		end)
+	end
 	stats.startedAt = os.clock() -- เวลาที่เฝ้าร้าน (หน้าสรุปผล / จอตาย) นับจากเปิดร้าน
 	if not isShutterOpen then
 		openShutter()
@@ -3911,12 +4152,9 @@ end)
 
 -- ค่าเฝ้าร้าน: ตัวคูณความยากจากห้องใน Lobby (TeleportData.difficulty)
 local Difficulty = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty"))
-local function rewardMult(p: Player): number
-	local ok, data = pcall(function()
-		return p:GetJoinData().TeleportData
-	end)
-	local id = if ok and type(data) == "table" then data.difficulty else nil
-	return Difficulty.Get(id).reward
+local function rewardMult(_p: Player): number
+	local cur = ReplicatedStorage:GetAttribute("NightMode")
+	return Difficulty.Get(if type(cur) == "string" then cur else nil).reward
 end
 
 local function buildSummary(endingKey: string, newFor: { [number]: boolean }?): { [string]: any }
@@ -3993,6 +4231,7 @@ local function winSequence()
 	ServiceMinigame:FireAllClients("close")
 	CustomerSpeech:FireAllClients(nil)
 	remotes:SetAttribute("Cursed", false)
+	ReplicatedStorage:SetAttribute("FinalStretch", false)
 	local endingKey = pickWinEnding()
 	local newFor = AnomalyBook.UnlockEnding(endingKey)
 	-- ฟ้าค่อยๆ สาง (ทุกเครื่อง client/CutsceneController "dawnbreak") แล้วจอค่อยๆ ดำ ก่อนเข้าคัทซีนเช้า
@@ -4087,12 +4326,15 @@ function CoreLoop.Start()
 					gameOver = true
 					print("🙈 ปิดแผงไล่ลูกค้าคนปกติครบ " .. CONFIG.ParanoidRejects .. " คน -> ฉากจบ PARANOID")
 				elseif money >= CONFIG.TargetMoney then
-					-- ครบโควตา (หลังลูกค้าคนล่าสุด หรือ admin สั่งชนะ)
+					-- ครบโควตา (หลังลูกค้าคนล่าสุด หรือ admin สั่งชนะ) · รอดคืนวันพระได้ +2 คืนบนบอร์ดวัด Lobby
 					gameOver = true
+					local curMode = ReplicatedStorage:GetAttribute("NightMode")
+					local bonusNights = Difficulty.Get(if type(curMode) == "string" then curMode else nil).completionBonus or 1
 					for _, player in ipairs(Players:GetPlayers()) do
-						LeaderboardStats.Increment("completions", player.UserId, 1)
+						LeaderboardStats.Increment("completions", player.UserId, bonusNights)
+						player:SetAttribute("Completions", (tonumber(player:GetAttribute("Completions")) or 0) + bonusNights)
 					end
-					print("🏆 ครบ " .. CONFIG.TargetMoney .. "฿ ชนะ!")
+					print("🏆 ครบ " .. CONFIG.TargetMoney .. "฿ ชนะ! (+" .. bonusNights .. " คืน)")
 				elseif front and front.atPump and not front.serving then
 					serveCustomer(front)
 				else

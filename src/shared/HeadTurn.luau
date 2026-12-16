@@ -58,7 +58,9 @@ local function stateOf(char: Model): State?
 		return st
 	end
 	local found: { [string]: Bone } = {}
-	for _, d in ipairs(char:GetDescendants()) do
+	-- หาเฉพาะใน RootPart จริงของตัวละคร ไม่หลงไปทับด้วยกระดูกของ GhostDouble (ร่างผีซ้อนที่บิดแขน/คอ)
+	local search: Instance = char:FindFirstChild("RootPart") or char
+	for _, d in ipairs(search:GetDescendants()) do
 		if d:IsA("Bone") and (PITCH[d.Name] or WATCH[d.Name]) then
 			found[d.Name] = d
 		end
@@ -209,8 +211,10 @@ end
 -- kind: "flashlight" | "fist" (ร่ม / หูแกลลอน) ไม่ระบุ = แบบเดิม (ซ้าย = ไฟฉาย, ขวา = ร่ม)
 local GRIP_Z = { flashlight = 0.2118, fist = 0.1418 }
 function M.grip(char: Model, side: string, kind: string?): (Vector3?, Vector3?)
+	-- หาเฉพาะใน RootPart จริงของตัวละคร (กัน FindFirstChild ลงไปหยิบกระดูก hand.L ของ GhostDouble บนผีร่างบิด/ผีพนมมือ ทำให้แกลลอนลอยตอนเป็นคน)
+	local search: Instance = char:FindFirstChild("RootPart") or char
 	local function pos(n: string): Vector3?
-		local x = char:FindFirstChild(n .. "." .. side, true)
+		local x = search:FindFirstChild(n .. "." .. side, true)
 		return if x and x:IsA("Bone") then x.TransformedWorldCFrame.Position else nil
 	end
 	local o, kf, kb, mid = pos("hand"), pos("index_01"), pos("pinky_01"), pos("middle_01")

@@ -14,6 +14,8 @@ local GhostPlan = {}
 GhostPlan.Config = {
 	TotalMin = 5,
 	TotalMax = 7,
+	WanPhraMin = 7, -- คืนวันพระ (สุ่ม 25% · เป้า 1,200฿ = 12 ช่อง): ผีลูกค้า 7–9 ตัว + มาติดกัน 2 คันได้ในช่วงครึ่งคืนหลัง
+	WanPhraMax = 9,
 	MoneyPerCustomer = 100, -- เบนซิน/ดีเซล 100฿
 	EarlyGaps = { 2, 3 },
 	MidGaps = { 4, 5, 6, 7, 8, 9 },
@@ -34,18 +36,61 @@ local function shuffled(list: { number }): { number }
 	return t
 end
 
-function GhostPlan.NewNight(target: number?, totalOverride: number?)
+function GhostPlan.NewNight(target: number?, totalOverride: number?, wanPhra: boolean?)
 	local cfg = GhostPlan.Config
 	gapCount = math.max(10, math.ceil((target or 1000) / cfg.MoneyPerCustomer))
-	total = totalOverride or math.random(cfg.TotalMin, cfg.TotalMax)
-	local finale = if total >= 7 then 2 else 1
-	local mid = math.min(#cfg.MidGaps, total - 1 - finale)
-	finale = total - 1 - mid
+	local isWp = wanPhra == true
+	-- ขยายช่องกลางอัตโนมัติตามเป้าเงิน (4 .. gapCount - 1) เพื่อไม่ให้คืนเป้า 1,600฿ มีช่วงว่าง 900–1,500฿ ที่ไม่มีผีเลย
+	local midSlots: { number } = {}
+	for g = 4, gapCount - 1 do
+		table.insert(midSlots, g)
+	end
+	if isWp then
+		total = totalOverride or math.random(cfg.WanPhraMin, cfg.WanPhraMax)
+	else
+		total = totalOverride or math.random(cfg.TotalMin, cfg.TotalMax)
+	end
+	local finale = if isWp or total >= 7 then 2 else 1
 	gapGhosts = table.create(gapCount, 0)
 	gapGhosts[cfg.EarlyGaps[math.random(1, #cfg.EarlyGaps)]] += 1
-	local midPick = shuffled(cfg.MidGaps)
-	for i = 1, mid do
-		gapGhosts[midPick[i]] += 1
+	local remaining = math.max(0, total - 1 - finale)
+	local midPick = shuffled(midSlots)
+	if isWp then
+		-- คืนวันพระ: ยอมให้บางช่องในครึ่งคืนหลังมีผีมาติดกัน 2 คัน (1–2 คู่) ให้ผู้เล่นต้องพนมมือเช็กทุกคันจริงๆ
+		local doubles = if remaining >= 7 then 2 else 1
+		local lateSlots: { number } = {}
+		local halfSlot = math.max(6, math.ceil(gapCount * 0.5))
+		for g = halfSlot, gapCount - 1 do
+			table.insert(lateSlots, g)
+		end
+		local latePick = shuffled(lateSlots)
+		local usedDouble: { [number]: boolean } = {}
+		for i = 1, math.min(doubles, #latePick) do
+			if remaining >= 2 then
+				local slot = latePick[i]
+				gapGhosts[slot] += 2
+				usedDouble[slot] = true
+				remaining -= 2
+			end
+		end
+		for _, slot in ipairs(midPick) do
+			if remaining <= 0 then
+				break
+			end
+			if not usedDouble[slot] then
+				gapGhosts[slot] += 1
+				remaining -= 1
+			end
+		end
+		if remaining > 0 then
+			finale += remaining
+		end
+	else
+		local mid = math.min(#midSlots, remaining)
+		finale = total - 1 - mid
+		for i = 1, mid do
+			gapGhosts[midPick[i]] += 1
+		end
 	end
 	gapGhosts[gapCount] += finale
 	delivered = 0
@@ -55,7 +100,7 @@ function GhostPlan.NewNight(target: number?, totalOverride: number?)
 			table.insert(slots, ("%d×%d"):format(i, gapGhosts[i]))
 		end
 	end
-	print(("👻 [GhostPlan] คืนนี้ผีลูกค้า %d ตัว · ช่อง(ก่อนลูกค้าจ่ายคนที่) %s"):format(total, table.concat(slots, " ")))
+	print(("👻 [GhostPlan%s] คืนนี้ผีลูกค้า %d ตัว · ช่อง(ก่อนลูกค้าจ่ายคนที่) %s"):format(if isWp then " คืนวันพระ" else "", total, table.concat(slots, " ")))
 end
 
 -- ลูกค้าคนถัดไปเป็นผีตามแผนไหม (ยังไม่จด: เรียก Commit หลังตัดสินใจจริง)

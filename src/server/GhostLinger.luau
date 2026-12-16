@@ -145,16 +145,22 @@ local function shutterClosed(): boolean
 	return d.Position.Y < (openY + closedY) / 2
 end
 
+local function mimicLimit(): number
+	return if ReplicatedStorage:GetAttribute("NightMode") == "nightmare" then GhostLinger.Config.MimicMax + 1 else GhostLinger.Config.MimicMax
+end
+
 -- mustStay = ห้ามหายไปเฉยๆ (มีคนล้มรอผีปั่นป่วนอยู่) · แผงเปิดอยู่ = ไม่มีแผงให้เคาะ
 local function pickBehavior(mustStay: boolean?): string
 	local closed = shutterClosed()
+	local isWanPhra = ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
 	local w = {}
 	for k, v in pairs(GhostLinger.Config.Weights) do
 		local blocked = (k == "vanish" and mustStay) or (k == "knock" and not closed)
 			or (k == "knock" and knockCount >= GhostLinger.Config.KnockMax)
 			or (GhostLinger.Config.NoRepeat and k ~= "vanish" and k == lastShown)
 		if not blocked then
-			w[k] = v
+			-- คืนวันพระ: ลดโอกาสหายวับ (vanish 3.5 -> 1.6) ให้ผีตามมาปั่นป่วนรอบเพิงบ่อยขึ้น (~80%)
+			w[k] = if isWanPhra and k == "vanish" then 1.6 else v
 		end
 	end
 	local total = 0
@@ -330,7 +336,7 @@ function GhostLinger.Start(mustStay: boolean?, picked: string?, force: boolean?)
 						table.insert(knockBag, v)
 					end
 				end
-				local capped = mimicCount >= cfg.MimicMax
+				local capped = mimicCount >= mimicLimit()
 				local function usable(v: string): boolean
 					return v ~= lastKnockVariant and not (capped and v == "mimic")
 				end
@@ -356,7 +362,7 @@ function GhostLinger.Start(mustStay: boolean?, picked: string?, force: boolean?)
 			end
 		end
 		-- เลียนเสียง: แบบ mimic มีเสียงเสมอ · แบบ fake มีเสียงถ้ายังไม่ครบเพดานของคืน (แผง admin มีเสียงเสมอ ไม่นับ)
-		local voiced = variant == "mimic" or (variant == "fake" and (force or mimicCount < cfg.MimicMax))
+		local voiced = variant == "mimic" or (variant == "fake" and (force or mimicCount < mimicLimit()))
 		if voiced and not force then
 			mimicCount += 1
 		end
@@ -787,7 +793,7 @@ function GhostLinger.Start(mustStay: boolean?, picked: string?, force: boolean?)
 			local fake = variant == "fake" or (variant == nil and math.random() < 0.5)
 			group:SetAttribute("Variant", if fake then "fake" else "leave")
 			-- (ผู้ใช้ 2026-11-30) แบบตามเหนือหัว: รอบแรกกระซิบเสียงลูกค้าที่เพิ่งไล่ไปลงมาจากหลังคา (ไม่เกินเพดานของคืน)
-			local voiced = not fake and (force or mimicCount < cfg.MimicMax)
+			local voiced = not fake and (force or mimicCount < mimicLimit())
 			if voiced and not force then
 				mimicCount += 1
 			end

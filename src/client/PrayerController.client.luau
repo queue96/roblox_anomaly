@@ -28,7 +28,7 @@ local PrayRemote = remotes:WaitForChild("Pray") :: RemoteEvent
 local SIGHT_DELAY = 1.5 -- พนมมือนานเท่านี้ถึงจะเห็นผี
 local GHOST_TAG = "GhostOnly"
 local NORMAL_TAG = "NormalOnly"
-local DEFAULT_FADE = 2.0 -- ค่อยๆ เห็นจากจางๆ ชัดขึ้นเรื่อยๆ ตอนตาทิพย์เปิด (ผู้ใช้ 2026-11-16: ไม่ให้โผล่มาดื้อๆ)
+local DEFAULT_FADE = 1.1 -- ค่อยๆ เห็นจากจางๆ ชัดขึ้นเรื่อยๆ ตอนตาทิพย์เปิด (เดิม 2.0 -> 1.1 วิ ผู้ใช้ 2026-12-16: ลดจังหวะรอจนนึกว่าไม่ใช่ผี)
 local CLOSE_FADE = 0.8 -- ตอนเลิกพนมมือ ค่อยๆ จางกลับเป็นปกติ
 
 -- ---------------------------------------------------------------- ม่านตาทิพย์
@@ -96,12 +96,13 @@ end
 
 local function setVeil(d: Instance, visible: boolean, instant: boolean)
 	if locked(d) then
-		-- ยังล็อก: ผีซ่อนไว้ ของปกติยังเห็น (เหมือนไม่ได้พนมมือ)
+		-- ยังล็อก: ผีซ่อนไว้ ของปกติยังเห็นทันที (ไม่เฟดดำชั่วคราวตอนเกิดระหว่างที่ผู้เล่นสวดค้างอยู่)
 		if CollectionService:HasTag(d, "GhostOnly") then
 			visible = false
 		elseif CollectionService:HasTag(d, "NormalOnly") then
 			visible = true
 		end
+		instant = true
 	end
 	local prop = d:GetAttribute("VeilProp")
 	if type(prop) ~= "string" then
@@ -207,37 +208,37 @@ local function setVeil(d: Instance, visible: boolean, instant: boolean)
 		local isNormalPart = CollectionService:HasTag(d, NORMAL_TAG)
 		if isGhostPart and visible then
 			if isDriverReplacement(d) then
-				-- ร่างผีที่ซ้อนทับคนขับ: รอ 0.45 วิให้คนขับมืดเป็นเงาดำก่อน แล้วสลับเป็นร่างผีที่ Transparency = 0 ค่อยๆ ชัดขึ้นจากเงาดำ
+				-- ร่างผีที่ซ้อนทับคนขับ: รอ 0.32 วิให้คนขับมืดเป็นเงาดำก่อน แล้วสลับเป็นร่างผีที่ Transparency = 0 ค่อยๆ ชัดขึ้นจากเงาดำ
 				d.Transparency = 1
 				setPartTint(d, sa, SHADOW_COLOR, SHADOW_COLOR)
-				task.delay(0.45, function()
+				task.delay(0.32, function()
 					if veilSeq[d] ~= seq or not d.Parent then
 						return
 					end
 					d.Transparency = value
-					tweenPartTint(d, sa, TweenInfo.new(math.max(0.4, t - 0.45), Enum.EasingStyle.Sine, Enum.EasingDirection.Out), origCol :: Color3, origSACol)
+					tweenPartTint(d, sa, TweenInfo.new(math.max(0.35, t - 0.32), Enum.EasingStyle.Sine, Enum.EasingDirection.Out), origCol :: Color3, origSACol)
 				end)
 			else
-				-- ผีที่โผล่เพิ่มขึ้นมา (เช่น ผีซ้อนท้าย / ผีเด็กขี่คอ): ก่อตัวจากเงาดำจางๆ จนทึบใน 0.50 วิ (สีเดียวกับผม ไม่เห็นหัวโล้น) แล้วค่อยๆ สว่างชัดขึ้นจนครบ 2 วิ
+				-- ผีที่โผล่เพิ่มขึ้นมา (เช่น ผีซ้อนท้าย / ผีเด็กขี่คอ): ก่อตัวจากเงาดำจางๆ จนทึบใน 0.36 วิ (สีเดียวกับผม ไม่เห็นหัวโล้น) แล้วค่อยๆ สว่างชัดขึ้น
 				setPartTint(d, sa, SHADOW_COLOR, SHADOW_COLOR)
-				TweenService:Create(d, TweenInfo.new(0.50, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Transparency = value }):Play()
-				task.delay(0.48, function()
+				TweenService:Create(d, TweenInfo.new(0.36, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Transparency = value }):Play()
+				task.delay(0.34, function()
 					if veilSeq[d] ~= seq or not d.Parent then
 						return
 					end
 					d.Transparency = value
-					tweenPartTint(d, sa, TweenInfo.new(math.max(0.4, t - 0.48), Enum.EasingStyle.Sine, Enum.EasingDirection.Out), origCol :: Color3, origSACol)
+					tweenPartTint(d, sa, TweenInfo.new(math.max(0.35, t - 0.34), Enum.EasingStyle.Sine, Enum.EasingDirection.Out), origCol :: Color3, origSACol)
 				end)
 			end
 			return
 		elseif isNormalPart and not visible then
-			-- ร่างคนปกติตอนตาทิพย์เปิด: ค่อยๆ มืดลงเป็นเงาดำใน 0.45 วิ (โดยยังทึบอยู่ ผมไม่หลุด) แล้วสลับให้ร่างผีขึ้นมาแทน
+			-- ร่างคนปกติตอนตาทิพย์เปิด: ค่อยๆ มืดลงเป็นเงาดำใน 0.32 วิ (โดยยังทึบอยู่ ผมไม่หลุด) แล้วสลับให้ร่างผีขึ้นมาแทน
 			local showVal = d:GetAttribute("VeilShow")
 			if type(showVal) == "number" then
 				d.Transparency = showVal
 			end
-			tweenPartTint(d, sa, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.In), SHADOW_COLOR, SHADOW_COLOR)
-			task.delay(0.45, function()
+			tweenPartTint(d, sa, TweenInfo.new(0.32, Enum.EasingStyle.Sine, Enum.EasingDirection.In), SHADOW_COLOR, SHADOW_COLOR)
+			task.delay(0.32, function()
 				if veilSeq[d] ~= seq or not d.Parent then
 					return
 				end
@@ -304,10 +305,21 @@ CollectionService:GetInstanceAddedSignal(NORMAL_TAG):Connect(function(d)
 		setVeil(d, not sightOpen, sightOpen)
 	end
 end)
--- ปลดล็อก (จอดที่ร้านนานพอแล้ว): คนที่พนมมืออยู่เห็นผีทันที
-CollectionService:GetInstanceRemovedSignal(LOCK_TAG):Connect(function()
-	if sightOpen then
-		applyAll(false)
+-- ปลดล็อก (จอดที่ร้านแล้ว): คนที่พนมมืออยู่เห็นผีของลูกค้ารายนี้ทันทีโดยไม่รีเฟรช/กระพริบผีอื่นในฉาก
+CollectionService:GetInstanceRemovedSignal(LOCK_TAG):Connect(function(inst)
+	if not sightOpen or not inWorld(inst) then
+		return
+	end
+	local function revealOne(d: Instance)
+		if CollectionService:HasTag(d, GHOST_TAG) then
+			setVeil(d, true, false)
+		elseif CollectionService:HasTag(d, NORMAL_TAG) then
+			setVeil(d, false, false)
+		end
+	end
+	revealOne(inst)
+	for _, d in ipairs(inst:GetDescendants()) do
+		revealOne(d)
 	end
 end)
 -- Server เอา tag ออก (ผีไปแล้ว) -> คืนค่าปกติ
@@ -487,6 +499,97 @@ fillCorner.Parent = fill
 local myChantSound: Sound? = nil
 local currentChantIndex = 0
 local currentChantScared = false
+-- เสียงผีพนมมือสวนกลับ (Anomaly_PrayBack): ล้อเลียนตามบทสวดและจังหวะของตัวผู้เล่นเครื่องนี้เท่านั้น (แต่ละคนได้ยินไม่เหมือนกัน)
+local mockChantSound: Sound? = nil
+local mockChantHost: BasePart? = nil
+
+local function stopPrayBackMock()
+	if mockChantSound then
+		local s = mockChantSound
+		mockChantSound = nil
+		mockChantHost = nil
+		TweenService:Create(s, TweenInfo.new(0.22), { Volume = 0 }):Play()
+		task.delay(0.25, function()
+			if s.Parent then
+				s:Stop()
+				s:Destroy()
+			end
+		end)
+	else
+		mockChantHost = nil
+	end
+end
+
+local function findActivePrayBackHost(): BasePart?
+	if not sightOpen or localPlayer:GetAttribute("Praying") ~= true then
+		return nil
+	end
+	for _, d in ipairs(CollectionService:GetTagged(GHOST_TAG)) do
+		-- PrayBackLight เป็น Part ล่องหน (Transparency = 1) ดังนั้น ghostOnly ติด tag ที่ PointLight ลูกของมันแทน
+		local host: BasePart? = if d:IsA("BasePart") and d.Name == "PrayBackLight"
+			then d
+			elseif d.Parent and d.Parent:IsA("BasePart") and d.Parent.Name == "PrayBackLight" then d.Parent
+			else nil
+		if host and inWorld(host) and not locked(d) then
+			return host
+		end
+	end
+	return nil
+end
+
+local function syncPrayBackMock()
+	local host = findActivePrayBackHost()
+	local selfSnd = myChantSound
+	if not (host and selfSnd and selfSnd.Parent and selfSnd.SoundId ~= "") then
+		stopPrayBackMock()
+		return
+	end
+	if mockChantSound and mockChantSound.Parent == host and mockChantHost == host then
+		mockChantSound.PlaybackSpeed = selfSnd.PlaybackSpeed
+		if mockChantSound.SoundId ~= selfSnd.SoundId then
+			mockChantSound.SoundId = selfSnd.SoundId
+			mockChantSound.TimePosition = math.max(0, selfSnd.TimePosition - 0.28)
+			mockChantSound:Play()
+		end
+		return
+	end
+	stopPrayBackMock()
+	local s = Instance.new("Sound")
+	s.Name = "PrayBackMockChant"
+	s:SetAttribute("SoundCategory", "Music") -- กลุ่ม Music ไม่โดน PrayMuffle -> ฟังคำสวดล้อเลียนชัดเจนทุกคำ!
+	s.SoundId = selfSnd.SoundId
+	s.Looped = true
+	s.Volume = 0
+	s.PlaybackSpeed = selfSnd.PlaybackSpeed
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 12
+	s.RollOffMaxDistance = 45
+	local pitch = Instance.new("PitchShiftSoundEffect")
+	pitch.Octave = 0.72 -- เสียงใหญ่ทุ้มแบบผี แต่ยังฟังคำสวดชัดเจน
+	pitch.Parent = s
+	local reverb = Instance.new("ReverbSoundEffect")
+	reverb.DryLevel = 0
+	reverb.WetLevel = -14
+	reverb.DecayTime = 1.3
+	reverb.Density = 0.65
+	reverb.Parent = s
+	local eq = Instance.new("EqualizerSoundEffect")
+	eq.LowGain = 2
+	eq.MidGain = 5
+	eq.HighGain = -1
+	eq.Parent = s
+	s.Parent = host
+	-- ล้อเลียนตามหลังเสียงผู้เล่น ~0.28 วิ ให้ได้ยินเป็นเสียงผีสวดตามคำต่อคำของตัวเอง
+	local lagPos = selfSnd.TimePosition - 0.28
+	if lagPos < 0 and selfSnd.TimeLength > 0.5 then
+		lagPos = math.max(0, selfSnd.TimeLength + lagPos)
+	end
+	s.TimePosition = math.max(0, lagPos)
+	s:Play()
+	TweenService:Create(s, TweenInfo.new(0.45, Enum.EasingStyle.Sine), { Volume = 1.5 }):Play()
+	mockChantSound = s
+	mockChantHost = host
+end
 
 local function isGhostDetectedNow(): boolean
 	-- ลูกค้าที่ยังล็อกอยู่: เสียงสวดยังไม่เปลี่ยน (ไม่บอกใบ้ก่อนเห็นผี)
@@ -509,6 +612,7 @@ local function isGhostDetectedNow(): boolean
 end
 
 local function stopMyChant()
+	stopPrayBackMock()
 	if myChantSound then
 		local s = myChantSound
 		myChantSound = nil
@@ -560,6 +664,7 @@ local function playOrUpdateMyChant(scaredMode: boolean, forceNewIndex: boolean?)
 		snd.Volume = preset.volume or 0.48
 		snd:Play()
 	end
+	syncPrayBackMock()
 end
 
 -- (เดิม) เจอผีระหว่างพนมมือ: เสียงสวดคงเดิม ไม่เปลี่ยนเป็นสวดเร็ว
@@ -602,12 +707,15 @@ end
 remotes:GetAttributeChangedSignal("IsAnomaly"):Connect(onGhostCheck)
 CollectionService:GetInstanceRemovedSignal(LOCK_TAG):Connect(function()
 	task.defer(onGhostCheck)
+	task.defer(syncPrayBackMock)
 end)
 CollectionService:GetInstanceAddedSignal(GHOST_TAG):Connect(function()
 	task.defer(onGhostCheck)
+	task.defer(syncPrayBackMock)
 end)
 CollectionService:GetInstanceRemovedSignal(GHOST_TAG):Connect(function()
 	task.defer(onGhostCheck)
+	task.defer(syncPrayBackMock)
 end)
 
 -- ---------------------------------------------------------------- สถานะพนมมือ (ยึดตาม attribute ที่ Server ตั้ง)
@@ -626,6 +734,9 @@ local function setSight(open: boolean)
 	label.TextColor3 = Color3.fromRGB(236, 228, 208)
 	if open then
 		onGhostCheck() -- ตาทิพย์เปิดแล้วมีผีอยู่ = เสียงตกใจ (เสียงสวดคงเดิม)
+		syncPrayBackMock()
+	else
+		stopPrayBackMock()
 	end
 end
 
@@ -783,3 +894,101 @@ styleTouchButton("Pray", UDim2.new(1, -125, 1, -215))
 localPlayer.CharacterAdded:Connect(function()
 	lastToggle = 0
 end)
+
+-- ฝูงเงาดำในทุ่งนา (Anomaly_FieldEyes, โมเดล ghost_shadow):
+--   1) เดินเข้าไปใกล้ (ระยะ < 26 studs -> หายสนิทที่ 13 studs) ร่างเงาและดวงตาจะค่อยๆ เลือนหายไปต่อหน้าต่อตา
+--   2) กะพริบตาสุ่มทีละ 1-2 ร่างขณะเปิดตาทิพย์ (ไม่รบกวนเมื่อไม่มีฝูงเงาดำในฉาก)
+do
+	local RunService = game:GetService("RunService")
+	local FADE_FAR = 26
+	local FADE_NEAR = 13
+	local blinkingPairs: { [Instance]: { [number]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+	local proxAcc = 0
+
+	RunService.Heartbeat:Connect(function(dt)
+		proxAcc += dt
+		if proxAcc < 0.05 then
+			return
+		end
+		proxAcc = 0
+		local groups = CollectionService:GetTagged("FieldEyes")
+		if #groups == 0 then
+			return
+		end
+		local char = localPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local cam = Workspace.CurrentCamera
+		local refPos = if root then root.Position elseif cam then cam.CFrame.Position else nil
+		if not refPos then
+			return
+		end
+		for _, grp in ipairs(groups) do
+			local bMap = blinkingPairs[grp]
+			for _, ch in ipairs(grp:GetChildren()) do
+				if ch:IsA("Model") then
+					local feetAttr = ch:GetAttribute("ShadowFeet")
+					local feetPos = if typeof(feetAttr) == "Vector3" then feetAttr else ch:GetPivot().Position
+					local dx = refPos.X - feetPos.X
+					local dz = refPos.Z - feetPos.Z
+					local dist = math.sqrt(dx * dx + dz * dz)
+					local proxMod = 0
+					if dist < FADE_FAR then
+						local a = math.clamp((FADE_FAR - dist) / (FADE_FAR - FADE_NEAR), 0, 1)
+						proxMod = a * a * (3 - 2 * a) -- smoothstep เลือนนุ่มๆ
+					end
+					local pid = ch:GetAttribute("EyePair")
+					local isBlink = type(pid) == "number" and bMap ~= nil and bMap[pid] == true
+					for _, d in ipairs(ch:GetDescendants()) do
+						if d:IsA("BasePart") and d.Name ~= "RootPart" then
+							local blinkMod = if isBlink and d:GetAttribute("IsFieldEye") == true then 1 else 0
+							d.LocalTransparencyModifier = math.max(proxMod, blinkMod)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(0.45)
+			if not sightOpen then
+				continue
+			end
+			local groups = CollectionService:GetTagged("FieldEyes")
+			if #groups == 0 then
+				continue
+			end
+			for _, grp in ipairs(groups) do
+				if not locked(grp) then
+					local pairIds: { number } = {}
+					for _, ch in ipairs(grp:GetChildren()) do
+						if ch:IsA("Model") then
+							local pid = ch:GetAttribute("EyePair")
+							if type(pid) == "number" then
+								table.insert(pairIds, pid)
+							end
+						end
+					end
+					if #pairIds > 0 then
+						local bMap = blinkingPairs[grp]
+						if not bMap then
+							bMap = {}
+							blinkingPairs[grp] = bMap
+						end
+						local blinks = if #pairIds >= 12 and math.random() < 0.5 then 2 else 1
+						for _ = 1, blinks do
+							local pickId = pairIds[math.random(#pairIds)]
+							bMap[pickId] = true
+							task.delay(0.14, function()
+								if bMap then
+									bMap[pickId] = nil
+								end
+							end)
+						end
+					end
+				end
+			end
+		end
+	end)
+end

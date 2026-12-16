@@ -89,6 +89,30 @@ LanguageModule.Dialogues = {
 		th = "เติมใส่แกลลอนให้หน่อย... ถือมาตั้งไกล หนักเอาเรื่องเลยนะ...",
 		en = "Fill up this jerrycan for me... carried it all this way, sure is heavy...", es = "Lléname este bidón... lo cargué desde tan lejos, sí que pesa...", pt = "Enche esse galão pra mim... carreguei ele de tão longe, tá pesado...", id = "Isikan jeriken ini ya... kubawa dari jauh, lumayan berat juga...",
 	},
+	Anomaly_Flies = {
+		th = "เติมให้หน่อย... แถวนี้ยุงกับแมลงวันเยอะจังเลยนะ...",
+		en = "Fill it up... sure are a lot of flies buzzing around here tonight...", es = "Llénalo... cuántas moscas andan zumbando por aquí esta noche...", pt = "Enche aí... quanta mosca zumbindo por aqui hoje à noite...", id = "Isi ya... banyak sekali lalat berdengung di sini malam ini...",
+	},
+	Anomaly_LongNeck = {
+		th = "เติมให้หน่อย... ขอชะโงกดูหน่อยนะว่าหลอดเต็มหรือยัง...",
+		en = "Fill it up... let me crane my neck and see if the tube is full yet...", es = "Llénalo... déjame estirar el cuello a ver si ya se llenó el tubo...", pt = "Enche aí... deixa eu esticar o pescoço pra ver se o tubo já encheu...", id = "Isi ya... biar kulihat apakah tabungnya sudah penuh...",
+	},
+	Anomaly_Puppet = {
+		th = "เติมให้หน่อย... คืนนี้แขนขามันหนัก เหมือนไม่ได้เดินมาเองเลย...",
+		en = "Fill it up... my arms feel so heavy tonight, like I didn't even walk here myself...", es = "Llénalo... siento los brazos muy pesados, como si ni hubiera venido solo...", pt = "Enche aí... meus braços estão tão pesados, parece que nem vim andando sozinho...", id = "Isi ya... tanganku terasa berat sekali, seperti bukan aku sendiri yang menggerakkannya...",
+	},
+	Anomaly_PrayBack = {
+		th = "เติมให้หน่อย... คืนนี้ดึกแล้ว สวดมนต์ด้วยกันไหม...",
+		en = "Fill it up... it's getting late, care to say a prayer together...", es = "Llénalo... ya es tarde, ¿quieres rezar conmigo un momento...", pt = "Enche aí... já tá tarde, quer rezar junto comigo...", id = "Isi ya... sudah larut malam, mau berdoa bersama...",
+	},
+	Anomaly_FieldEyes = {
+		th = "เติมให้หน่อย... กลางทุ่งฝั่งโน้นมีคนยืนอยู่เต็มเลยนะ เห็นไหม...",
+		en = "Fill it up... there's a whole crowd standing out in the field over there, see them...", es = "Llénalo... hay un montón de gente parada en el arrozal de allá, ¿los ves...", pt = "Enche aí... tem um monte de gente parada no arrozal ali do outro lado, tá vendo...", id = "Isi ya... banyak sekali orang berdiri di sawah seberang sana, kelihatan nggak...",
+	},
+	Anomaly_Contorted = {
+		th = "เติมให้หน่อย... คืนนี้เมื่อยเนื้อเมื่อยตัวจัง เหมือนกระดูกมันลั่นไปทั้งร่าง...",
+		en = "Fill it up... my whole body aches tonight, like every bone is snapping out of place...", es = "Llénalo... me duele todo el cuerpo esta noche, como si los huesos se me rompieran...", pt = "Enche aí... meu corpo inteiro tá doendo hoje, parece que os ossos tão estalando fora do lugar...", id = "Isi ya... badanku pegal semua malam ini, seperti tulangku bergeser semua...",
+	},
 
 	-- ---------------- บทสนทนาลูกค้า (Phase 4+) ใส่ {amount} = จำนวนเงิน
 	-- ทักทาย (ผีที่ปลอมตัวมาก็ใช้คำทักของคนที่มันปลอม)
@@ -499,6 +523,7 @@ LanguageModule.UI = {
 	GB_ShadowRun = { th = "เงาดำวิ่งตัดถนน", en = "Shadow running across the road", id = "Bayangan berlari menyeberang jalan", pt = "Sombra cruzando a estrada", es = "Sombra cruzando la carretera" },
 	GB_Kuman = { th = "กุมารทองข้างศาล", en = "Kuman Thong by the shrine", id = "Kuman Thong di dekat kuil", pt = "Kuman Thong perto do santuário", es = "Kuman Thong junto al santuario" },
 	GB_Kongkoi = { th = "ผีกองกอยในนาข้าว", en = "Phi Kongkoi in the fields", id = "Phi Kongkoi di sawah", pt = "Phi Kongkoi no arrozal", es = "Phi Kongkoi en el arrozal" },
+	GB_PhiPhong = { th = "ผีโพงคลานหาของกิน", en = "Phi Phong creeping in the dark", id = "Phi Phong merangkak di gelap", pt = "Phi Phong rastejando no escuro", es = "Phi Phong arrastrándose en la oscuridad" },
 	GB_ScarecrowClose = { th = "หุ่นไล่กาดักข้างหลัง", en = "Scarecrow right behind you", id = "Orang-orangan sawah di belakangmu", pt = "Espantalho bem atrás de você", es = "Espantapájaros justo detrás de ti" },
 	GB_knock = { th = "ปอบเคาะแผง", en = "Phi Pop knocking", id = "Phi Pop mengetuk", pt = "Phi Pop batendo", es = "Phi Pop tocando" },
 	GB_circle = { th = "กุมารวิ่งรอบร้าน", en = "Kuman running around", id = "Kuman berlari keliling", pt = "Kuman correndo em volta", es = "Kuman corriendo alrededor" },
@@ -606,8 +631,25 @@ LanguageModule.UI = {
 	SpiritHouseName = { th = "ศาลพระภูมิ", en = "Spirit House", es = "Casa de los Espíritus", pt = "Casa dos Espíritos", id = "Rumah Arwah" },
 	ShrineHungry = { th = "ศาลพระภูมิยังไม่ได้รับของถวาย... รีบเอาขนมไปถวายก่อนจะมีเรื่อง", en = "The spirit house has no offering... bring sweets before something happens.", es = "La casa de los espíritus no tiene ofrenda... lleva dulces antes de que pase algo.", pt = "A casa dos espíritos está sem oferenda... leve doces antes que algo aconteça.", id = "Rumah arwah tidak punya sesaji... bawa kue sebelum sesuatu terjadi." },
 	ShrineCursed = { th = "ศาลไม่คุ้มครองแล้ว... เอาขนมไปถวายเดี๋ยวนี้!", en = "The shrine no longer protects you... offer sweets now!", es = "El santuario ya no te protege... ¡ofrece dulces ahora!", pt = "O santuário não te protege mais... ofereça doces agora!", id = "Rumah arwah tidak melindungimu lagi... persembahkan kue sekarang!" },
+	WanPhraStart = { th = "🌕 คืนนี้เป็นคืนวันพระ... พวกมันแรงกว่าปกติ! (เป้า 1,200฿ · รอด +2 คืน)", en = "🌕 Tonight is Wan Phra Night... they are far fiercer! (1,200฿ quota · +2 nights)", es = "🌕 Esta noche es Wan Phra... ¡son mucho más feroces! (Meta 1,200฿ · +2 noches)", pt = "🌕 Hoje é Noite de Wan Phra... eles estão bem mais ferozes! (Meta 1,200฿ · +2 noites)", id = "🌕 Malam ini Malam Wan Phra... mereka jauh lebih ganas! (Target 1,200฿ · +2 malam)" },
+	WanPhraFinalStretch = { th = "ใกล้รุ่งสางแล้ว... แต่พวกมันยังไม่ยอมปล่อยไป", en = "Dawn is close... yet they refuse to let you leave", es = "Casi amanece... pero aún no te dejan marchar", pt = "Quase amanhece... mas eles ainda não deixam você ir", id = "Fajar hampir tiba... namun mereka belum mau melepaskanmu" },
 	-- กองกอย (server/Kongkoi): ใบ้แค่เสียงกับนิสัยของมัน ไม่บอกทิศหรือเรื่องไฟฉาย ให้ผู้เล่นค้นพบเอง (ผู้ใช้เลือกข้อความ 2026-12-11)
 	Kongkoi_Hint = { th = "ก๊อย... ก๊อย... จ้องมันไว้! หันหนีเมื่อไหร่มันขยับ!", en = "Koi... koi... Keep staring at it! Look away and it moves!", es = "Koi... koi... ¡Míralo fijo! ¡Si apartas la vista, se mueve!", pt = "Koi... koi... Fique olhando pra ele! Se desviar, ele se move!", id = "Koi... koi... Terus tatap dia! Begitu berpaling, ia bergerak!" },
+	-- ผีโพง (server/PhiPhong แพทเทิร์นไฟดับที่ 2): ค้างไว้จนมันคลานผ่านไป (HUDController priority 1 เหมือนกองกอย)
+	PhiPhong_Hint = { th = "แสงเขียวเรี่ยดิน... ห้ามส่องไฟใส่มัน และอย่าเพิ่งเปิดไฟร้านจนกว่ามันจะไป!", en = "A pale green glow crawls outside... Don't shine your flashlight on it, and don't turn on the shop lights until it leaves!", es = "Un brillo verde se arrastra afuera... ¡No lo alumbres con la linterna ni enciendas las luces hasta que se vaya!", pt = "Um brilho verde rasteja lá fora... Não aponte a lanterna pra ele e não ligue as luzes da loja até ele ir embora!", id = "Cahaya hijau merangkak di luar... Jangan sorot dengan senter dan jangan nyalakan lampu toko sampai ia pergi!" },
+	PhiPhong_GenWarn = { th = "⚠ แสงเขียวยังอยู่ข้างนอก — อย่าเพิ่งเปิดไฟร้านจนกว่ามันจะไป!", en = "⚠ The green glow is still outside — don't turn on the shop lights yet!", es = "⚠ El brillo verde sigue afuera — ¡aún no enciendas las luces!", pt = "⚠ O brilho verde ainda está lá fora — não ligue as luzes ainda!", id = "⚠ Cahaya hijau masih di luar — jangan nyalakan lampu dulu!" },
+	-- ผีขี่คอ / ผีอำเพื่อน (server/ShoulderGhost + client/ShoulderGhostFX)
+	ShoulderGhostAttached = { th = "ไหล่หนักผิดปกติ... ลองก้มลงมอง หรือเรียกเพื่อนมาสวด [G] ใกล้ๆ!", en = "Your shoulders feel unbearably heavy... look down, or call a friend to pray [G] nearby!", es = "Sientes los hombros muy pesados... mira abajo o llama a un amigo para que rece [G] cerca!", pt = "Seus ombros estão pesados demais... olhe para baixo ou chame um amigo para rezar [G] por perto!", id = "Bahumu terasa sangat berat... lihat ke bawah, atau panggil teman untuk berdoa [G] di dekatmu!" },
+	ShoulderGhostSelfPray = { th = "สวดไล่เองไม่ได้! ให้เพื่อนมาสวด [G] ใกล้ๆ 3 วินาที", en = "You can't banish it yourself! Have a friend pray [G] nearby for 3 seconds.", es = "¡No puedes expulsarlo tú solo! Pide a un amigo que rece [G] cerca por 3 segundos.", pt = "Você não pode expulsá-lo sozinho! Peça a um amigo para rezar [G] por perto por 3 segundos.", id = "Tidak bisa mengusirnya sendiri! Minta teman berdoa [G] di dekatmu selama 3 detik." },
+	ShoulderGhostExorcising = { th = "🙏 กำลังสวดไล่ผีขี่คอ...", en = "🙏 Banishing shoulder ghost...", es = "🙏 Expulsando al fantasma...", pt = "🙏 Expulsando o fantasma...", id = "🙏 Mengusir hantu di bahu..." },
+	ShoulderGhostBeingHelped = { th = "🙏 เพื่อนกำลังสวดไล่ให้! อยู่ใกล้ๆ ไว้", en = "🙏 A friend is praying it off! Stay close!", es = "🙏 ¡Un amigo está rezando por ti! ¡Quédate cerca!", pt = "🙏 Um amigo está rezando por você! Fique perto!", id = "🙏 Teman sedang mendoakanmu! Tetap dekat!" },
+	ShoulderGhostBanished = { th = "✨ เพื่อนสวดไล่ผีขี่คอให้แล้ว! เดินคล่องเหมือนเดิม", en = "✨ Your friend banished the shoulder ghost!", es = "✨ ¡Tu amigo expulsó al fantasma de tus hombros!", pt = "✨ Seu amigo expulsou o fantasma dos seus ombros!", id = "✨ Temanmu berhasil mengusir hantu di bahumu!" },
+	ShoulderGhostHelped = { th = "✨ สวดไล่ผีขี่คอช่วยเพื่อนสำเร็จ!", en = "✨ You banished the ghost off your friend's shoulders!", es = "✨ ¡Expulsaste al fantasma de los hombros de tu amigo!", pt = "✨ Você expulsou o fantasma dos ombros do seu amigo!", id = "✨ Berhasil mengusir hantu dari bahu temanmu!" },
+	ShoulderGhostLeft = { th = "ไหล่เบาลงแล้ว... มันยอมลงไปเองแล้ว", en = "Your shoulders feel light again... it finally climbed off.", es = "Tus hombros se sienten ligeros otra vez... al fin se bajó.", pt = "Seus ombros ficaram leves de novo... ele finalmente desceu.", id = "Bahumu terasa ringan lagi... akhirnya ia turun sendiri." },
+	-- ผีพรายจำแลง / ผีปลอมเป็นเพื่อน (server/Doppelganger + client/DoppelgangerFX)
+	DoppelgangerStayBack = { th = "👁️ ตัวปลอม! ถอยห่างไว้...", en = "👁️ Impostor! Stay back...", es = "👁️ ¡Impostor! ¡Aléjate...", pt = "👁️ Impostor! Fique longe...", id = "👁️ Palsu! Menjauhlah..." },
+	DoppelgangerSpotted = { th = "✨ จับโป๊ะผีพรายจำแลงได้แล้ว! มันถอยหายเข้าเงามืดไปแล้ว", en = "✨ You exposed the doppelgänger! It slipped back into the shadows.", es = "✨ ¡Descubriste al impostor! Se desvaneció en las sombras.", pt = "✨ Você desmascarou o impostor! Ele sumiu nas sombras.", id = "✨ Kamu membongkar hantu peniru! Ia mundur lenyap ke dalam gelap." },
+	DoppelgangerScared = { th = "😱 นั่นไม่ใช่เพื่อน! คราวหน้ากด [G] ส่องเช็กก่อนเดินเข้าไปใกล้", en = "😱 That wasn't your friend! Pray [G] to check before walking up next time.", es = "😱 ¡Ese no era tu amigo! Reza [G] para revisar antes de acercarte.", pt = "😱 Aquele não era seu amigo! Reze [G] para checar antes de chegar perto.", id = "😱 Itu bukan temanmu! Berdoalah [G] untuk memeriksa sebelum mendekat." },
 	PrepOver = { th = "หมดเวลาเตรียมร้าน ลูกค้าเริ่มมาแล้ว!", en = "Prep time is over - customers are coming!", es = "Se acabó el tiempo de preparación - ¡ya vienen los clientes!", pt = "O tempo de preparo acabou - os clientes estão chegando!", id = "Waktu persiapan habis - pembeli mulai datang!" },
 	ShrineTimer = { th = "ศาลคุ้มครองอีก", en = "Shrine protects for", es = "El santuario protege por", pt = "O santuário protege por", id = "Rumah arwah melindungi selama" },
 	ShrineTimerSoon = { th = "ใกล้หมด! ไปถวายขนม", en = "Running out! Offer sweets", es = "¡Se acaba! Ofrece dulces", pt = "Acabando! Ofereça doces", id = "Hampir habis! Persembahkan kue" },
@@ -776,8 +818,17 @@ LanguageModule.BookOrder = {
 	"Big_Saming",
 	"Big_MaeNak",
 	"Scenery_Kongkoi",
+	"Scenery_PhiPhong",
+	"Scenery_ShoulderGhost",
+	"Scenery_Doppelganger",
 	"Anomaly_Faceless",
 	"Anomaly_CarryHead",
+	"Anomaly_Flies",
+	"Anomaly_LongNeck",
+	"Anomaly_Puppet",
+	"Anomaly_PrayBack",
+	"Anomaly_FieldEyes",
+	"Anomaly_Contorted",
 	-- "Anomaly_NoUmbrella" ตัดระบบฝนตกแล้ว (2026-11-16)
 }
 LanguageModule.Book = {
@@ -885,6 +936,18 @@ LanguageModule.Book = {
 		th = { "ผีกองกอย", "ผีขาเดียวในทุ่งนา ร้องเรียก \"ก๊อย... ก๊อย\" มันจะกระโดดเข้ามาเฉพาะตอนไม่มีใครมอง จ้องมันไว้ให้หยุดนิ่ง แล้วส่องไฟฉายไล่ให้ถอยกลับเข้าทุ่ง" },
 		en = { "Phi Kongkoi", "A one-legged spirit in the rice fields calling \"koi... koi\". It only hops closer when no one is looking. Keep your eyes on it to hold it still, then shine your flashlight to drive it back into the dark." }, es = { "Phi Kongkoi", "Un espíritu de una sola pierna en los arrozales que llama \"koi... koi\". Solo salta más cerca cuando nadie mira. Mantenlo a la vista para detenerlo y alúmbralo con la linterna para hacerlo retroceder." }, pt = { "Phi Kongkoi", "Um espírito de uma perna só nos arrozais chamando \"koi... koi\". Ele só pula para mais perto quando ninguém está olhando. Mantenha os olhos nele para detê-lo e use a lanterna para fazê-lo recuar." }, id = { "Phi Kongkoi", "Hantu berkaki satu di sawah yang memanggil \"koi... koi\". Ia hanya melompat mendekat saat tak ada yang melihat. Terus awasi agar ia berhenti, lalu sorot dengan senter untuk mengusirnya mundur." },
 	},
+	Scenery_PhiPhong = {
+		th = { "ผีโพง", "ผีทุ่งจมูกเรืองแสงสีเขียวอ่อน โผล่มาคลานหาของกินตอนไฟดับ ห้ามเอาไฟฉายไปส่องใส่มัน และห้ามเปิดไฟร้านจนกว่ามันจะคลานผ่านไป ไม่งั้นมันจะคลั่งพุ่งเข้ามาทันที" },
+		en = { "Phi Phong", "A rural night spirit with a pale green glow from its nostrils that creeps across the fields during blackouts. Keep your flashlight beam off it and do not turn the shop lights back on until it has passed, or it will charge in a frenzy." }, es = { "Phi Phong", "Un espíritu rural con un brillo verde pálido en la nariz que se arrastra por los campos durante los apagones. No lo alumbres con la linterna ni enciendas las luces de la tienda hasta que pase, o embestirá enfurecido." }, pt = { "Phi Phong", "Um espírito rural com um brilho verde pálido saindo das narinas que rasteja pelos campos durante apagões. Não aponte a lanterna para ele e não ligue as luzes da loja até ele passar, ou ele avançará furioso." }, id = { "Phi Phong", "Hantu sawah dengan cahaya hijau pucat dari hidungnya yang merangkak saat listrik padam. Jangan sorot ia dengan senter dan jangan nyalakan lampu toko sebelum ia lewat, atau ia akan menerjang dengan ganas." },
+	},
+	Scenery_ShoulderGhost = {
+		th = { "ผีขี่คอ", "ผีเด็กที่แอบกระโดดเกาะคอเพื่อนในทีม ทำให้เดินช้าลงและก้มมองเห็นเท้าห้อยอยู่ข้างอก ตาเปล่ามองไม่เห็น เพื่อนต้องเปิดตาทิพย์ [G] แล้วเข้ามาสวดใกล้ๆ ครบ 3 วินาทีเพื่อไล่มันลง" },
+		en = { "Shoulder-Riding Ghost", "A child spirit that sneaks onto a teammate's shoulders, weighing down their walk while pale feet dangle across their chest. Invisible to normal eyes—a friend must open Prayer Sight [G] and pray nearby for 3 seconds to banish it." }, es = { "Fantasma a Hombros", "Un espíritu infantil que se sube a los hombros de un compañero, haciéndolo caminar lento mientras pies pálidos cuelgan en su pecho. Invisible a simple vista: un amigo debe rezar [G] cerca durante 3 segundos para expulsarlo." }, pt = { "Fantasma nos Ombros", "Um espírito infantil que sobe nos ombros de um colega, deixando o passo lento enquanto pés pálidos balançam no peito. Invisível a olho nu—um amigo precisa rezar [G] por perto por 3 segundos para expulsá-lo." }, id = { "Hantu Penunggang Bahu", "Arwah anak kecil yang diam-diam naik ke bahu rekan tim, memperlambat langkah saat kaki pucat menjuntai di dadanya. Tak terlihat mata biasa—teman harus berdoa [G] di dekatnya selama 3 detik untuk mengusirnya." },
+	},
+	Scenery_Doppelganger = {
+		th = { "ผีพรายจำแลง", "ผีที่จำแลงหน้าตา ชุด และป้ายชื่อเหมือนเพื่อนในห้องเป๊ะ ชอบแอบโผล่ตอนไฟดับหรือเดินป้วนเปี้ยนแถวร้านโดยไม่ถือไฟฉาย กด [G] เปิดตาทิพย์ส่องเช็กจากระยะห่างจะเห็นร่างคอเอียงทันที ห้ามเดินเข้าใกล้เด็ดขาด" },
+		en = { "Shapeshifting Phrai", "A spirit that copies a teammate's exact face, outfit, and nameplate—often slipping in during blackouts or loitering empty-handed around the shack. Open Prayer Sight [G] from afar to reveal its broken crooked neck, and stay back." }, es = { "Phrai Impostor", "Un espíritu que copia exactamente el rostro, la ropa y el nombre de un compañero, apareciendo en apagones o merodeando sin linterna cerca de la tienda. Reza [G] desde lejos para ver su cuello torcido y no te acerques." }, pt = { "Phrai Impostor", "Um espírito que copia exatamente o rosto, a roupa e o nome de um colega—aparecendo em apagões ou rondando sem lanterna perto da loja. Reze [G] de longe para revelar o pescoço torto e mantenha distância." }, id = { "Hantu Peniru (Phrai)", "Arwah yang meniru persis wajah, pakaian, dan papan nama rekan tim—sering menyelinap saat lampu padam atau berkeliaran tanpa senter. Berdoalah [G] dari jauh untuk melihat lehernya yang patah miring, dan jangan mendekat." },
+	},
 	Anomaly_Faceless = {
 		th = { "คนไร้หน้า", "มองตาเปล่าเป็นลูกค้าธรรมดา แต่พอพนมมือ ใบหน้ากลับเรียบเกลี้ยงขาวซีด ไม่มีทั้งตา จมูก และปาก" },
 		en = { "The Faceless Customer", "Looks like an ordinary customer at first, but prayer leaves their face completely blank and smooth—no eyes, no nose, no mouth." }, es = { "Cliente Sin Rostro", "Al principio parece un cliente normal, pero al rezar su rostro queda completamente liso y pálido: sin ojos, nariz ni boca." }, pt = { "Cliente Sem Rosto", "Parece um cliente comum no início, mas ao rezar o rosto fica totalmente liso e pálido—sem olhos, nariz nem boca." }, id = { "Pembeli Tanpa Wajah", "Sekilas terlihat seperti pembeli biasa, tapi saat berdoa wajahnya berubah rata dan pucat—tanpa mata, hidung, maupun mulut." },
@@ -892,6 +955,30 @@ LanguageModule.Book = {
 	Anomaly_CarryHead = {
 		th = { "ลูกค้าหิ้วหัว", "ลูกค้าเดินถือแกลลอนมาซื้อน้ำมันเหมือนคนทั่วไป แต่พอพนมมือ หัวบนบ่าหายไป ส่วนแกลลอนในมือกลับกลายเป็นหัวของเขาเอง" },
 		en = { "Head in Hand", "A walk-in customer carrying a jerrycan like anyone else. Pray, and their shoulders are empty—the jerrycan in their hand is their own head." }, es = { "Cabeza en Mano", "Un cliente llega a pie con un bidón como cualquiera. Reza, y sus hombros quedan vacíos: el bidón en su mano es su propia cabeza." }, pt = { "Cabeça na Mão", "Um cliente chega a pé segurando um galão como qualquer um. Reze, e os ombros ficam vazios—o galão na mão dele é a própria cabeça." }, id = { "Penjinjing Kepala", "Pembeli jalan kaki membawa jeriken seperti biasa. Berdoalah, dan pundaknya kosong—jeriken di tangannya berubah menjadi kepalanya sendiri." },
+	},
+	Anomaly_Flies = {
+		th = { "ฝูงแมลงวันตอม", "มองตาเปล่าเป็นลูกค้าธรรมดา แต่พอพนมมือ ผิวกลับซีดเขียวและมีฝูงแมลงวันดำบินหึ่งวนรอบหัวเต็มไปหมด" },
+		en = { "Swarm of Flies", "Looks like an ordinary customer at first, but praying turns their skin pale as a buzzing swarm of black flies circles their head." }, es = { "Enjambre de Moscas", "Parece un cliente normal, pero al rezar su piel se vuelve pálida mientras un enjambre de moscas negras zumba alrededor de su cabeza." }, pt = { "Enxame de Moscas", "Parece um cliente comum, mas ao rezar sua pele fica pálida enquanto um enxame de moscas negras zumbe ao redor da cabeça." }, id = { "Kerumunan Lalat", "Terlihat seperti pembeli biasa, tapi saat berdoa kulitnya memucat sementara kerumunan lalat hitam berdengung mengelilingi kepalanya." },
+	},
+	Anomaly_LongNeck = {
+		th = { "ผีคอยาว", "ลูกค้าดูเหมือนชาวบ้านทั่วไป แต่พอพนมมือ ลำคอจะยืดยาวสูงขึ้นผิดธรรมชาติ พร้อมเอียงหัวก้มจ้องลงมาที่ร้าน" },
+		en = { "The Stretched Neck", "The customer seems completely ordinary, until prayer reveals their neck stretched unnaturally tall, head tilted down staring at you." }, es = { "Cuello Estirado", "El cliente parece completamente normal hasta que la oración revela su cuello estirado de forma antinatural, con la cabeza inclinada mirándote." }, pt = { "Pescoço Esticado", "O cliente parece totalmente comum até a reza revelar seu pescoço esticado de forma anormal, com a cabeça inclinada te encarando." }, id = { "Si Leher Panjang", "Pembelinya tampak biasa saja, hingga doa memperlihatkan lehernya memanjang tak wajar dengan kepala miring menatap ke bawah." },
+	},
+	Anomaly_Puppet = {
+		th = { "หุ่นเชิดสายสิญจน์", "มองปกติเป็นลูกค้าธรรมดา แต่พอพนมมือจะเห็นหัวพับห้อยไร้เรี่ยวแรง พร้อมเส้นด้ายสายสิญจน์สีขาวขึงจากหัวและแขนพุ่งตรงขึ้นฟ้ามืด" },
+		en = { "Sacred Thread Marionette", "Looks like a regular customer, but praying reveals their head hanging limp as five white sacred threads stretch taut from their limbs straight into the night sky." }, es = { "Marioneta de Hilo Sagrado", "Parece un cliente común, pero al rezar su cabeza cuelga sin fuerza mientras cinco hilos blancos sagrados suben tensos hacia el cielo nocturno." }, pt = { "Marionete de Fio Sagrado", "Parece um cliente comum, mas ao rezar sua cabeça pende sem força enquanto cinco fios brancos sagrados sobem esticados para o céu escuro." }, id = { "Boneka Benang Suci", "Tampak seperti pembeli biasa, tapi saat berdoa kepalanya terkulai lemas dengan lima benang putih suci terbentang lurus ke langit gelap." },
+	},
+	Anomaly_PrayBack = {
+		th = { "ผีพนมมือสวนกลับ", "ลูกค้าคุยสั่งน้ำมันเหมือนคนทั่วไป แต่พอคุณพนมมือสวดมนต์ มันจะยกมือขึ้นพนมสวนกลับพร้อมเสียงสวดทุ้มหลอนจ้องหน้าคุณ" },
+		en = { "The Praying Mimic", "Orders fuel like anyone else, but the moment you press your palms to pray, it raises its own hands in prayer and chants softly right back at you." }, es = { "El Imitador que Reza", "Pide combustible como cualquiera, pero en cuanto juntas las manos para rezar, levanta las suyas y reza en voz baja devolviéndote la mirada." }, pt = { "O Imitador que Reza", "Pede combustível como qualquer um, mas assim que você junta as mãos para rezar, ele ergue as próprias mãos e reza baixo de volta para você." }, id = { "Peniru Doa", "Memesan bensin seperti biasa, tapi begitu kamu mengangkat tangan berdoa, ia ikut berdoa sambil melantunkan mantra pelan menatap balik ke arahmu." },
+	},
+	Anomaly_FieldEyes = {
+		th = { "ฝูงดวงตาในทุ่งนา", "ตัวลูกค้าดูปกติทุกอย่างแม้ตอนพนมมือ แต่ลองเงยหน้ามองเลยออกไปกลางทุ่งนาฝั่งตรงข้ามถนน จะเห็นดวงตาเรืองแสงนับสิบคู่จ้องมาที่ร้าน" },
+		en = { "Eyes in the Rice Field", "The customer looks completely normal even under prayer—look past them across the road, and over a dozen pairs of glowing eyes stare out from the dark rice field." }, es = { "Ojos en el Arrozal", "El cliente se ve normal incluso al rezar; mira más allá al otro lado del camino y verás más de una docena de pares de ojos brillantes observando desde el arrozal." }, pt = { "Olhos no Arrozal", "O cliente parece normal mesmo durante a reza—olhe além dele, do outro lado da estrada, e mais de uma dúzia de pares de olhos brilhantes encaram do arrozal escuro." }, id = { "Mata di Sawah", "Pembelinya terlihat normal bahkan saat berdoa—pandanglah ke seberang jalan di belakangnya, belasan pasang mata menyala menatap dari sawah yang gelap." },
+	},
+	Anomaly_Contorted = {
+		th = { "ผีร่างบิด", "ลูกค้าดูเหมือนชาวบ้านทั่วไปทุกอย่าง แต่พอพนมมือเปิดตาทิพย์ ทั้งลำตัว แขน และคอจะบิดเบี้ยวพับหักผิดรูปพร้อมกระตุกเป็นระยะ" },
+		en = { "The Contorted", "The customer looks completely normal until prayer reveals their spine, arms, and neck violently twisted at impossible angles, twitching in spasms." }, es = { "El Cuerpo Retorcido", "El cliente parece completamente normal hasta que la oración revela su columna, brazos y cuello retorcidos en ángulos imposibles, con espasmos." }, pt = { "O Corpo Retorcido", "O cliente parece normal até a reza revelar sua coluna, braços e pescoço retorcidos em ângulos impossíveis, com espasmos." }, id = { "Tubuh Terpelintir", "Pembeli tampak biasa saja sampai doa menampakkan tulang punggung, lengan, dan lehernya terpelintir patah dengan sudut tak wajar dan sesekali tersentak." },
 	},
 	Anomaly_NoUmbrella = {
 		th = { "คนตัวแห้งกลางฝน", "เดินฝ่าฝนหนักมาโดยไม่กางร่ม แต่ตัวแห้งสนิท" },

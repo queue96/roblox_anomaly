@@ -16,6 +16,7 @@ local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Generator") :: RemoteEvent
 -- มือถือ (จอสัมผัส): ปุ่มกลางวงเขียน "Tap" แทน "Space" / แตะตรงไหนก็ได้บนจอ = ดึง
 local LanguageModule = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LanguageModule")) :: any
+local Difficulty = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty"))
 local IS_TOUCH = LanguageModule.TouchMode == true
 local function ui(key: string): string
 	return LanguageModule.GetUI(key, LanguageModule.Normalize(player:GetAttribute("Lang") :: string?))
@@ -80,13 +81,35 @@ new("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplySt
 local result = new("TextLabel", { Size = UDim2.fromOffset(240, 26), Position = UDim2.new(0.5, 0, 0.5, R + 22), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, FontFace = FONT, TextSize = 18, TextColor3 = C.Cream, Text = "" }, gui)
 new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.3 }, result)
 
+-- แถบเตือนตอนผีโพงยังคลานอยู่ข้างนอก: เตือนผู้เล่นว่าอย่าเพิ่งเปิดไฟร้านให้เต็ม 100% (หรือให้สับคัตเอาต์ลงก่อน)
+local warnPanel = new("Frame", { Size = UDim2.fromOffset(420, 38), Position = UDim2.new(0.5, 0, 0.5, -R - 58), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(28, 16, 14), BackgroundTransparency = 0.14, BorderSizePixel = 0, Visible = false }, gui)
+new("UICorner", { CornerRadius = UDim.new(0, 4) }, warnPanel)
+new("UIStroke", { Color = Color3.fromRGB(130, 225, 105), Thickness = 1.5, Transparency = 0.15 }, warnPanel)
+local warnLabel = new("TextLabel", { Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), BackgroundTransparency = 1, FontFace = FONT, TextSize = 15, TextColor3 = Color3.fromRGB(190, 255, 165), TextWrapped = true, Text = "" }, warnPanel)
+new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.25 }, warnLabel)
+local function refreshPhiPhongWarn()
+	local active = ReplicatedStorage:GetAttribute("PhiPhongActive") == true
+	warnPanel.Visible = active
+	if active then
+		warnLabel.Text = ui("PhiPhong_GenWarn")
+	end
+end
+ReplicatedStorage:GetAttributeChangedSignal("PhiPhongActive"):Connect(refreshPhiPhongWarn)
+player:GetAttributeChangedSignal("Lang"):Connect(refreshPhiPhongWarn)
+refreshPhiPhongWarn()
+
+local function zoneDeg(): number
+	return Difficulty.Get(ReplicatedStorage:GetAttribute("NightMode") :: string?).genZoneDeg or ZONE
+end
+
 -- ช่องสีครีมเป็นขีดสั้นๆ เรียงตามวง (GUI วาดเส้นโค้งตรงๆ ไม่ได้)
 local function drawZone(startDeg: number)
 	zoneHolder:ClearAllChildren()
-	for a = 0, ZONE, 3 do
+	local z = zoneDeg()
+	for a = 0, z, 3 do
 		local deg = startDeg + a
 		local rad = math.rad(deg)
-		local great = a >= ZONE - GREAT
+		local great = a >= z - GREAT
 		new("Frame", {
 			Size = UDim2.fromOffset(if great then 7 else 6, if great then 7 else 5),
 			Position = UDim2.new(0.5, math.sin(rad) * R, 0.5, -math.cos(rad) * R),
@@ -148,9 +171,10 @@ local function press()
 	-- ใช้มุมเข็มที่เห็นบนจอ (เฟรมล่าสุด) ไม่ใช่เวลาตอนกด: กดตอนเห็นเข็มอยู่ในแดง = นับแดง
 	-- ส่วนแดงอยู่ปลายช่อง ติดกับนอกช่อง: กดช้าไปนิด (LATE_GRACE) ยังนับแดง ไม่โดนไฟช็อต
 	local deg = needle.Rotation
-	if deg >= zoneAt + ZONE - GREAT - EDGE_GRACE and deg <= zoneAt + ZONE + LATE_GRACE then
+	local z = zoneDeg()
+	if deg >= zoneAt + z - GREAT - EDGE_GRACE and deg <= zoneAt + z + LATE_GRACE then
 		finishCheck("great")
-	elseif deg >= zoneAt - EDGE_GRACE and deg < zoneAt + ZONE - GREAT - EDGE_GRACE then
+	elseif deg >= zoneAt - EDGE_GRACE and deg < zoneAt + z - GREAT - EDGE_GRACE then
 		finishCheck("good")
 	else
 		finishCheck("miss")
@@ -277,6 +301,7 @@ end
 remote.OnClientEvent:Connect(function(what: string, value: any)
 	if what == "open" then
 		title.Text = ui("GenStarting")
+		refreshPhiPhongWarn()
 		setOpen(true)
 		barFill.Size = UDim2.new(if type(value) == "number" then value else 0, 0, 1, 0)
 	elseif what == "progress" then

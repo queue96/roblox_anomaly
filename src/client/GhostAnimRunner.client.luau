@@ -142,6 +142,7 @@ type State = {
 	still: { [string]: boolean },
 	knockKey: string?, -- attribute KnockPlan ที่ถอดแล้ว
 	knocks: { any },
+	staticFrames: number?, -- โหมด StaticLookOnly: จัดท่ายืนตรงแค่ 2 เฟรมแรก แล้วอัปเดตแค่ neck/head
 }
 
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -384,6 +385,22 @@ local function stepGhost(m: Model, now: number)
 		return
 	end
 	local st = stateOf(m)
+	-- โหมดประหยัด CPU สำหรับฝูงเงายืนนิ่ง (StaticLookOnly = true):
+	--   2 เฟรมแรกจัดท่ายืนตรง + ห้อยแขนให้เรียบร้อย เฟรมถัดไปรีเซ็ตแค่ neck/head แล้วหันตามกล้อง (2 กระดูกแทน 52 กระดูก)
+	local isStaticLook = m:GetAttribute("StaticLookOnly") == true
+	if isStaticLook and (st.staticFrames or 0) >= 2 then
+		local nb, hb = st.bones["neck"], st.bones["head"]
+		if nb then
+			nb.Transform = CFrame.identity
+		end
+		if hb then
+			hb.Transform = CFrame.identity
+		end
+		if m:GetAttribute("LookAtCamera") == true and m:IsDescendantOf(Workspace) then
+			lookAtCamera(m, st, now)
+		end
+		return
+	end
 	local speed = (m:GetAttribute("GhostClipSpeed") :: number?) or 1
 	local attrT0 = m:GetAttribute("GhostClipT0") :: number?
 	if st.curName ~= clipName then
@@ -476,6 +493,9 @@ local function stepGhost(m: Model, now: number)
 	end
 	if m:GetAttribute("LookAtCamera") == true and m:IsDescendantOf(Workspace) then
 		lookAtCamera(m, st, now)
+	end
+	if isStaticLook then
+		st.staticFrames = (st.staticFrames or 0) + 1
 	end
 end
 

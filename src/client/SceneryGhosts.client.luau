@@ -405,16 +405,56 @@ local folder = Instance.new("Folder")
 folder.Name = "LocalSceneryGhosts"
 folder.Parent = Workspace
 local showId = 0
-local current: { kind: string, m: Model, conn: RBXScriptConnection?, hunting: boolean? }? = nil
+type Active = { kind: string, m: Model, conn: RBXScriptConnection?, hunting: boolean? }
+local actives: { Active } = {}
+local lastStrike: Active? = nil
+local scareCooldownUntil = 0
 
-local function hide(fadeTime: number?)
-	local c = current
-	current = nil
+local function activeOf(m: Model): Active?
+	for _, a in ipairs(actives) do
+		if a.m == m then
+			return a
+		end
+	end
+	return nil
+end
+
+local function hasKind(kind: string): boolean
+	for _, a in ipairs(actives) do
+		if a.kind == kind then
+			return true
+		end
+	end
+	return false
+end
+
+local function maxActives(): number
+	return if ReplicatedStorage:GetAttribute("FinalStretch") == true then 2 else 1
+end
+
+local function addActive(entry: Active)
+	table.insert(actives, entry)
+end
+
+local function removeActive(m: Model)
+	for i = #actives, 1, -1 do
+		if actives[i].m == m then
+			table.remove(actives, i)
+		end
+	end
+end
+
+local function hideOne(c: Active?, fadeTime: number?)
 	if not c then
 		return
 	end
+	removeActive(c.m)
+	if lastStrike == c then
+		lastStrike = nil
+	end
 	if c.conn then
 		c.conn:Disconnect()
+		c.conn = nil
 	end
 	CollectionService:RemoveTag(c.m, "SceneryGhost")
 	local t = fadeTime or 1.5
@@ -433,8 +473,18 @@ local function hide(fadeTime: number?)
 		end)
 	end
 	task.delay(t + 0.15, function()
-		c.m:Destroy()
+		if c.m.Parent then
+			c.m:Destroy()
+		end
 	end)
+end
+
+local function hide(fadeTime: number?)
+	local list = table.clone(actives)
+	table.clear(actives)
+	for _, c in ipairs(list) do
+		hideOne(c, fadeTime)
+	end
 end
 
 -- หุ่นไล่กา: ยืนครึ่งทางระหว่างที่เดิมกับตู้ปั๊ม (ไม่มีตาเรืองแสง ผู้ใช้ 2026-11-18) พอหันไปเห็น = ไถลถอยหลังหายไปในทุ่ง
@@ -505,9 +555,7 @@ local function showScarecrow(): Model?
 			fade(m, 1, 1.4)
 			task.delay(1.5, function()
 				cv:Destroy()
-				if current and current.m == m then
-					current = nil
-				end
+				removeActive(m)
 				m:Destroy()
 				if ReplicatedStorage:GetAttribute("PowerOn") ~= false then
 					player:SetAttribute("ScarecrowTest", "restore:" .. os.clock())
@@ -515,7 +563,7 @@ local function showScarecrow(): Model?
 			end)
 		end
 	end)
-	current = { kind = "Scarecrow", m = m, conn = conn }
+	addActive({ kind = "Scarecrow", m = m, conn = conn })
 	return m
 end
 
@@ -550,7 +598,7 @@ local function showShadow(): Model?
 			rm.Parent = folder
 			fade(rm, 0, 3)
 			play(rm, clip)
-			current = { kind = "Shadow", m = rm }
+			addActive({ kind = "Shadow", m = rm })
 			return rm
 		end
 	end
@@ -568,7 +616,7 @@ local function showShadow(): Model?
 			TweenService:Create(d, TweenInfo.new(3), { Transparency = if string.find(d.Name, "Eye") then 0 else 0.35 }):Play()
 		end
 	end
-	current = { kind = "Shadow", m = m }
+	addActive({ kind = "Shadow", m = m })
 	return m
 end
 
@@ -663,32 +711,34 @@ task.spawn(function()
 	local r = remotes:WaitForChild("SceneryGhostHit") :: RemoteEvent
 	hitRemote = r
 	r.OnClientEvent:Connect(function(scared: boolean)
-		local c = current
+		local c = lastStrike or actives[1]
 		if not c then
 			return
 		end
-		if scared and _G.LocalJumpscare then
+		if scared and _G.LocalJumpscare and os.clock() >= scareCooldownUntil then
+			scareCooldownUntil = os.clock() + 2.5
 			solidNow(c.m)
 			_G.LocalJumpscare("Scenery_" .. c.kind, c.m, CLING)
 		end
 		task.delay(if scared then 0.3 else 0, function()
-			if current == c then
-				hide(1)
+			if activeOf(c.m) == c then
+				hideOne(c, 1)
 			end
 		end)
 	end)
 end)
-local function strike(kind: string)
+local function strike(kind: string, m: Model?)
+	local c = if m then activeOf(m) else actives[1]
 	local r = hitRemote
 	if not r then
-		hide(1)
+		hideOne(c, 1)
 		return
 	end
+	lastStrike = c
 	r:FireServer(kind)
-	local c = current
 	task.delay(3, function() -- server ไม่ตอบ: จางหายเอง
-		if c and current == c then
-			hide(1)
+		if c and activeOf(c.m) == c then
+			hideOne(c, 1)
 		end
 	end)
 end
@@ -747,8 +797,9 @@ local function rushBegin(_kind: string, m: Model, r: { clip: string, speed: numb
 	if r.float and m:GetAttribute("GlideT0") == nil then
 		m:SetAttribute("GlideT0", os.clock()) -- place(): ยกตัวลอยขึ้นจากพื้น + ส่ายแบบผีลอย
 	end
-	if current and current.m == m then
-		current.hunting = true
+	local entry = activeOf(m)
+	if entry then
+		entry.hunting = true
 	end
 end
 
@@ -774,16 +825,18 @@ end
 -- พุ่งถึงแล้ว: ถูกขังนอกร้าน = ให้ server ตัดสินแบบผีไล่ (ล้ม + ปั่นป่วน) / ไม่งั้น = ผีหลอกเต็มหน้าเฉพาะเครื่องนี้
 local function rushScare(kind: string, m: Model)
 	if lockedOut() then
-		strike(kind)
+		strike(kind, m)
 		return
 	end
-	if _G.LocalJumpscare then
+	if _G.LocalJumpscare and os.clock() >= scareCooldownUntil then
+		scareCooldownUntil = os.clock() + 2.5
 		solidNow(m)
 		_G.LocalJumpscare("Scenery_" .. kind, m, CLING)
 	end
 	task.delay(0.3, function()
-		if current and current.m == m then
-			hide(0.3)
+		local c = activeOf(m)
+		if c then
+			hideOne(c, 0.3)
 		end
 	end)
 end
@@ -892,8 +945,9 @@ local function attachShadowRush(m: Model)
 				if eyesPart and eyesPart.Parent then
 					eyesPart.Transparency = 0
 				end
-				if current and current.m == m then
-					current.hunting = true
+				local entry = activeOf(m)
+				if entry then
+					entry.hunting = true
 				end
 				flickerFlashlightBuild()
 			end
@@ -918,8 +972,9 @@ local function attachShadowRush(m: Model)
 			rushScare("Shadow", m)
 		end
 	end)
-	if current and current.m == m then
-		current.conn = conn
+	local entry = activeOf(m)
+	if entry then
+		entry.conn = conn
 	end
 end
 
@@ -1288,8 +1343,9 @@ local function showHutShadow(): Model?
 					if eyesPart and eyesPart.Parent then
 						eyesPart.Transparency = 0
 					end
-					if current and current.m == m then
-						current.hunting = true
+					local entry = activeOf(m)
+					if entry then
+						entry.hunting = true
 					end
 					flickerFlashlightBuild()
 				end
@@ -1317,7 +1373,7 @@ local function showHutShadow(): Model?
 			rushScare("HutShadow", m)
 		end
 	end)
-	current = { kind = "HutShadow", m = m, conn = conn }
+	addActive({ kind = "HutShadow", m = m, conn = conn })
 	return m
 end
 
@@ -1532,8 +1588,9 @@ local function showRigged(kind: string, def: Kind, frontSpot: { number }?, cross
 		watching = false
 		huntStart = os.clock()
 		fade(m, 0, 0.6)
-		if current and current.m == m then
-			current.hunting = true
+		local entry = activeOf(m)
+		if entry then
+			entry.hunting = true
 		end
 		play(m, if def.model == "Pop" then "Crawl" else (def.moveClip or def.clip))
 		if def.rush and def.rush.float and m:GetAttribute("GlideT0") == nil then
@@ -1618,7 +1675,7 @@ local function showRigged(kind: string, def: Kind, frontSpot: { number }?, cross
 			end
 			faceMe()
 			if os.clock() >= watchUntil then
-				hide(CONFIG.WatchFadeOut)
+				hideOne(activeOf(m), CONFIG.WatchFadeOut)
 			end
 			return
 		end
@@ -1626,7 +1683,7 @@ local function showRigged(kind: string, def: Kind, frontSpot: { number }?, cross
 			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not (hum and root) or hum.Health <= 0 or Lighting:GetAttribute("Cutscene") == true then
-				hide(1)
+				hideOne(activeOf(m), 1)
 				return
 			end
 			-- แผงเปิดขึ้น / หนีเข้าร้านได้แล้ว = เลิกไล่ กลับไปยืนมองแล้วจางหาย
@@ -1635,8 +1692,9 @@ local function showRigged(kind: string, def: Kind, frontSpot: { number }?, cross
 				watching = true
 				watchUntil = os.clock() + CONFIG.WatchTime
 				fade(m, CONFIG.WatchTransparency, 1)
-				if current and current.m == m then
-					current.hunting = false
+				local entry = activeOf(m)
+				if entry then
+					entry.hunting = false
 				end
 				play(m, def.clip, def.clipSpeed)
 				return
@@ -1644,7 +1702,7 @@ local function showRigged(kind: string, def: Kind, frontSpot: { number }?, cross
 			local gap = Vector3.new(root.Position.X - pos.X, 0, root.Position.Z - pos.Z)
 			if gap.Magnitude <= CONFIG.HuntReach or os.clock() - huntStart >= CONFIG.HuntMax then
 				struck = true
-				strike(kind)
+				strike(kind, m)
 				return
 			end
 			if def.float then
@@ -1791,7 +1849,7 @@ local function showRigged(kind: string, def: Kind, frontSpot: { number }?, cross
 			end
 		end)
 	end
-	current = { kind = kind, m = m, conn = conn }
+	addActive({ kind = kind, m = m, conn = conn })
 	return m
 end
 
@@ -1948,13 +2006,18 @@ local function lookingAtRoad(): boolean
 end
 
 local showToken = 0 -- show / hide ใหม่ = ยกเลิกตัวที่ยังรอพ้นสายตาอยู่
--- natural = เกิดเองตามตาราง (รอได้ไม่เกิน UNSEEN_WAIT และต้องยัง canShow) · คืน true = โผล่แล้ว
-local function show(kind: string, natural: boolean?, canShowNow: (() -> boolean)?): boolean
-	showToken += 1
-	local token = showToken
-	if current then
-		hide(0.5)
+-- natural = เกิดเองตามตาราง (รอได้ไม่เกิน UNSEEN_WAIT และต้องยัง canShow) · keepExisting = คงตัวเก่าไว้ (ช่วง 200฿ สุดท้ายคืนวันพระเกิดได้ 2 ตัว)
+local function show(kind: string, natural: boolean?, canShowNow: (() -> boolean)?, keepExisting: boolean?): boolean
+	local keep = keepExisting == true
+	if not keep then
+		showToken += 1
+		if #actives > 0 then
+			hide(0.5)
+		end
+	elseif hasKind(kind) or #actives >= maxActives() then
+		return false
 	end
+	local token = showToken
 	local def = KINDS[kind]
 	if not def then
 		return false
@@ -1971,7 +2034,7 @@ local function show(kind: string, natural: boolean?, canShowNow: (() -> boolean)
 		-- เงาดำวิ่งตัดถนน: รอให้ผู้เล่นหันหน้ามาทางถนนหน้าร้านก่อนค่อยวิ่ง จะได้ไม่วิ่งผ่านไปตอนหันหลังอยู่ในร้าน (ผู้ใช้ 2026-11-17)
 		while not lookingAtRoad() do
 			task.wait(0.25)
-			if token ~= showToken or current then
+			if token ~= showToken or (not keep and #actives > 0) or (keep and (#actives >= maxActives() or hasKind(kind))) then
 				return false
 			end
 			if os.clock() - t0 > UNSEEN_WAIT or (canShowNow and not canShowNow()) then
@@ -1981,14 +2044,14 @@ local function show(kind: string, natural: boolean?, canShowNow: (() -> boolean)
 	end
 	while anySeen(spots) do
 		task.wait(0.4)
-		if token ~= showToken or current then
+		if token ~= showToken or (not keep and #actives > 0) or (keep and (#actives >= maxActives() or hasKind(kind))) then
 			return false -- มีคำสั่งใหม่มาแทน
 		end
 		if natural and (os.clock() - t0 > UNSEEN_WAIT or (canShowNow and not canShowNow())) then
 			return false
 		end
 	end
-	if token ~= showToken then
+	if token ~= showToken or (keep and (#actives >= maxActives() or hasKind(kind))) then
 		return false
 	end
 	local m: Model?
@@ -2018,8 +2081,9 @@ local function show(kind: string, natural: boolean?, canShowNow: (() -> boolean)
 	-- เงาดำที่กระท่อมปลายนาอยู่นานเป็นพิเศษ (180-240 วิ) รอให้ผู้เล่นสังเกตเห็นแล้วเดินเอาไฟฉายไปส่องดู
 	local stayTime = if kind == "HutShadow" then rand({ 180, 240 }) else rand(CONFIG.Stay)
 	task.delay(stayTime, function()
-		if current and current.m == mine and not current.hunting then
-			hide()
+		local c = activeOf(mine)
+		if c and not c.hunting then
+			hideOne(c)
 		end
 	end)
 	return true
@@ -2064,10 +2128,12 @@ task.spawn(function()
 		local nextAt = os.clock() + rand(CONFIG.FirstAfter)
 		while remotes:GetAttribute("ShopOpen") == true do
 			task.wait(1)
-			if current and (remotes:GetAttribute("BigEvent") ~= nil or remotes:GetAttribute("BigOmen") ~= nil or Lighting:GetAttribute("Dawn") == true) then
-				hide(1) -- ผีใหญ่มา / ฟ้าสางจบคืน: ผีฉากหลบไปก่อน
+			if #actives > 0 and (remotes:GetAttribute("BigEvent") ~= nil or remotes:GetAttribute("BigOmen") ~= nil or Lighting:GetAttribute("Dawn") == true) then
+				showToken += 1
+				hide(1) -- ผีใหญ่มา / ฟ้าสางจบคืน: ผีฉากทั้งหมดหลบไปก่อน
 			end
-			if os.clock() >= nextAt and not current and canShow() then
+			local cap = maxActives()
+			if os.clock() >= nextAt and #actives < cap and canShow() then
 				if #tonight == 0 then
 					tonight = table.clone(KIND_LIST)
 					local i = lastKind and table.find(tonight, lastKind)
@@ -2075,21 +2141,43 @@ task.spawn(function()
 						table.remove(tonight, i)
 					end
 				end
-				-- ไม่ซ้ำตัวเดิม (ผู้ใช้ 2026-11-07): ออกครบทุกแบบก่อนถึงจะวนใหม่
-				local kind = table.remove(tonight, math.random(#tonight)) :: string
+				-- ไม่ซ้ำตัวเดิมและไม่ซ้ำชนิดกับตัวที่ยืนอยู่แล้ว (ผู้ใช้ 2026-11-07 / 2026-12-15)
+				local pickIdx: number? = nil
+				local tries: { number } = {}
+				for idx, k in ipairs(tonight) do
+					if not hasKind(k) then
+						table.insert(tries, idx)
+					end
+				end
+				if #tries > 0 then
+					pickIdx = tries[math.random(#tries)]
+				end
+				if not pickIdx then
+					nextAt = os.clock() + 15
+					continue
+				end
+				local kind = table.remove(tonight, pickIdx) :: string
+				local keep = #actives > 0
 				-- รอจนจุดเกิดพ้นสายตาก่อนโผล่ (show) · ไม่ได้โผล่ (จ้องจุดนั้นตลอด / ร้านปิด / ผีใหญ่มา) = คืนชนิดนี้ลงถุง ลองตัวอื่นอีกสักพัก
-				if show(kind, true, canShow) then
+				if show(kind, true, canShow, keep) then
 					lastKind = kind
 					-- ช่วงท้ายคืน (เงินถึง FinaleFrom ของ server/CoreLoop) ผีฉากถี่ขึ้น
-					local progress = remotes:GetAttribute("NightProgress")
-					local finale = type(progress) == "number" and progress >= CONFIG.FinaleFrom
-					nextAt = os.clock() + rand(CONFIG.Every) * (if finale then CONFIG.FinaleEvery else 1)
+					-- ช่วง 200฿ สุดท้ายคืนวันพระ (cap == 2): ถ้าเพิ่งมี 1 ตัว ให้ตัวที่ 2 ตามมาเร็วขึ้นใน 10–22 วิ
+					if cap >= 2 and #actives < cap then
+						nextAt = os.clock() + rand({ 10, 22 })
+					else
+						local progress = remotes:GetAttribute("NightProgress")
+						local finale = type(progress) == "number" and progress >= CONFIG.FinaleFrom
+						local stretchMult = if ReplicatedStorage:GetAttribute("FinalStretch") == true then 0.75 else 1
+						nextAt = os.clock() + rand(CONFIG.Every) * (if finale then CONFIG.FinaleEvery else 1) * stretchMult
+					end
 				else
 					table.insert(tonight, kind)
 					nextAt = os.clock() + rand({ 20, 40 })
 				end
 			end
 		end
+		showToken += 1
 		hide(0.5)
 	end
 end)
@@ -2132,6 +2220,11 @@ local function buildSwarm()
 	end
 end
 
+local function isScarecrowOutage(): boolean
+	local pat = ReplicatedStorage:GetAttribute("PowerOutPattern")
+	return ReplicatedStorage:GetAttribute("PowerOn") == false and pat ~= "PhiPhong" and pat ~= "Punish"
+end
+
 local lastShop = false
 RunService.Heartbeat:Connect(function()
 	local shop = remotes:GetAttribute("ShopOpen") == true
@@ -2139,7 +2232,7 @@ RunService.Heartbeat:Connect(function()
 		swarmReported = false -- คืนใหม่
 	end
 	lastShop = shop
-	local want = ReplicatedStorage:GetAttribute("PowerOn") == false and sightOpen() and Lighting:GetAttribute("Cutscene") ~= true
+	local want = isScarecrowOutage() and sightOpen() and Lighting:GetAttribute("Cutscene") ~= true
 	if want and #swarm == 0 then
 		buildSwarm()
 		if not swarmReported then
@@ -2434,7 +2527,7 @@ do
 		clearCloseScarecrow()
 		-- ตอนหุ่นไล่กาเริ่มแอบตามหลังผู้เล่น หุ่นไล่กาตัวหลักในทุ่งต้องหายไปทันที (ไม่ให้มีหุ่น 2 ตัวในฉากพร้อมกัน)
 		setRealVisible(false)
-		if current and current.kind == "Scarecrow" then
+		if hasKind("Scarecrow") then
 			hide(0.2)
 		end
 		local m = sc:Clone()
@@ -2477,7 +2570,7 @@ do
 			-- ถ้าไฟกลับมา หรือเข้าคัทซีน หรืออยู่ในหน้าโหลด/ยังไม่เปิดร้าน ให้หายทันที (ยกเว้นกดเทสต์จากปุ่ม Admin)
 			local inCut = Lighting:GetAttribute("Cutscene") == true or ReplicatedStorage:GetAttribute("CutsceneRunning") == true
 			local shopOpen = remotes:GetAttribute("ShopOpen") == true
-			if (not forcePowerOff and (ReplicatedStorage:GetAttribute("PowerOn") ~= false or not shopOpen)) or inCut then
+			if (not forcePowerOff and (not isScarecrowOutage() or not shopOpen)) or inCut then
 				clearCloseScarecrow()
 				return
 			end
@@ -2598,21 +2691,21 @@ do
 			powerEverRestored = true
 		end
 
-		-- ไฟดับจริงในเกม = ต้องเปิดร้านแล้ว + ผ่านการปั่นไฟติดตอนเริ่มเกมมาแล้ว (powerEverRestored) + ไม่อยู่ในคัทซีน
-		local activeOutage = powerOff and shopOpen and powerEverRestored and not inCutscene
+		-- ไฟดับจริงในเกม = ต้องเปิดร้านแล้ว + ผ่านการปั่นไฟติดตอนเริ่มเกมมาแล้ว (powerEverRestored) + ไม่อยู่ในคัทซีน + ไม่ใช่แพทเทิร์นผีโพง/ลงโทษ
+		local activeOutage = isScarecrowOutage() and shopOpen and powerEverRestored and not inCutscene
 
 		if activeOutage and not wasPowerOff then
 			wasPowerOff = true
 			-- จังหวะที่ไฟดับระหว่างคืน: หุ่นไล่กาหายตัวไปเมื่อไม่มีใครมอง
 			task.spawn(function()
-				while ReplicatedStorage:GetAttribute("PowerOn") == false and not realHidden and scarecrowBoxSeen(currentRealGroundPos()) do
+				while isScarecrowOutage() and not realHidden and scarecrowBoxSeen(currentRealGroundPos()) do
 					task.wait(0.25)
 				end
-				if ReplicatedStorage:GetAttribute("PowerOn") == false then
+				if isScarecrowOutage() then
 					setRealVisible(false)
 				end
 			end)
-			if current and current.kind == "Scarecrow" then
+			if hasKind("Scarecrow") then
 				hide(0.2)
 			end
 			-- รอ 4-9 วิหลังไฟดับถึงเริ่มสุ่มแอบมายืนดักข้างหลัง
@@ -2629,7 +2722,7 @@ do
 					end
 					while scarecrowBoxSeen(homePivot.Position) do
 						task.wait(0.5)
-						if ReplicatedStorage:GetAttribute("PowerOn") == false then
+						if isScarecrowOutage() then
 							return
 						end
 					end
@@ -2670,7 +2763,7 @@ do
 			placeRealAtSpot(nextIdx)
 		elseif cmd == "vanish" then
 			clearCloseScarecrow()
-			if current and current.kind == "Scarecrow" then
+			if hasKind("Scarecrow") then
 				hide(0.2)
 			end
 			setRealVisible(false)

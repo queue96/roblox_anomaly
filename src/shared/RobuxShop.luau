@@ -18,6 +18,7 @@ local M = {
 
 	FAST_SIGHT_DELAY = 0.9, -- วินาที (ปกติ 1.5 ใน client/PrayerController)
 	SANDALS_SPEED = 1.15, -- คูณความเร็วเดินปกติ
+	SHOULDER_SLOW = 0.58, -- คูณความเร็วเดินเมื่อโดนผีขี่คอ (server/ShoulderGhost)
 	FREE_ROOM_SIZE = 4, -- ห้องปกติ (ไม่มี Pass ห้องใหญ่) เล่นได้สูงสุดกี่คน · สูงสุดจริง = shared/Difficulty.MaxPlayers
 	BOOK_COOLDOWN = 60, -- วินาทีระหว่างการเรียกผีจากสมุดหมอผี (ต่อคน)
 }
@@ -52,7 +53,7 @@ M.DONATE_PRODUCTS = {
 -- สมุดหมอผี: ผีที่เรียกได้ (ลูกค้าผีอ่านจาก LanguageModule.BookOrder ที่ขึ้นต้น "Anomaly_")
 M.BOOK_BIG = { "Krasue", "Pret", "Saming", "MaeNak" }
 M.BOOK_LINGER = { "knock", "circle", "roof" }
-M.BOOK_SCENERY = { "Tani", "Scarecrow", "Shadow", "HutShadow", "Dancer", "ShadowRun", "Kuman", "Kongkoi" }
+M.BOOK_SCENERY = { "Tani", "Scarecrow", "Shadow", "HutShadow", "Dancer", "ShadowRun", "Kuman", "Kongkoi", "PhiPhong" }
 
 -- ---------------------------------------------------------------- โมเดลไฟฉายตราช้าง (Blender: tools/blender/elephant_flashlight.py)
 -- แม่แบบ = Model "ElephantFlashlight" ใน ServerStorage (Import 3D จาก assets/models/ElephantFlashlight/upload/ElephantFlashlight.fbx)
@@ -118,11 +119,14 @@ function M.PlaceElephant(mainCF: CFrame, scale: number, parent: Instance): { [st
 	return out
 end
 
--- ความเร็วเดินปกติของผู้เล่นคนนี้ (มีรองเท้าแตะติดปีก = เร็วขึ้น) ใช้แทน StarterPlayer.CharacterWalkSpeed ตอนคืนความเร็ว
+-- ความเร็วเดินปกติของผู้เล่นคนนี้ (รองเท้าแตะติดปีก + ผีขี่คอ) ใช้แทน StarterPlayer.CharacterWalkSpeed ตอนคืนความเร็ว
 function M.WalkSpeed(player: Player?): number
 	local base = game:GetService("StarterPlayer").CharacterWalkSpeed
 	if player and player:GetAttribute("WingSandals") == true then
-		return base * M.SANDALS_SPEED
+		base *= M.SANDALS_SPEED
+	end
+	if player and player:GetAttribute("ShoulderGhost") == true then
+		base *= M.SHOULDER_SLOW
 	end
 	return base
 end

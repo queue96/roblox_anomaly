@@ -198,7 +198,7 @@ local function summon(kind: string, arg: string)
 		return
 	end
 	if okRes then
-		if kind == "scenery" and arg ~= "Kongkoi" then
+		if kind == "scenery" and arg ~= "Kongkoi" and arg ~= "PhiPhong" then
 			if arg == "ScarecrowClose" then
 				player:SetAttribute("ScarecrowTest", "close:" .. os.clock())
 			else

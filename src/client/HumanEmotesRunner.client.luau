@@ -190,6 +190,50 @@ local function seatGestureDeltas(rig: Instance): { [string]: CFrame }?
 	return out
 end
 local LIFE_ORDER = { "hips", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R", "spine", "chest", "shoulder.L", "shoulder.R", "neck", "head" } -- พ่อก่อนลูก
+
+-- หมุนเวกเตอร์ a ไปหา b (ใช้จัดท่าแขนพนมมือสวนกลับของ Anomaly_PrayBack บนกระดูก HumanNPC)
+-- แคชชิ้นปีกของแมลงวัน (Anomaly_Flies ที่โคลนจาก AmbientProps.Moth) เพื่อกระพือปีกรอบ Hinge ทุกเฟรมเหมือนแมลงตอมไฟ
+type FlyWing = { part: BasePart, hinge: Vector3, rel: CFrame, side: number }
+type FlyRig = { body: BasePart, wings: { FlyWing } }
+local flyRigCache: { [Model]: FlyRig } = setmetatable({}, { __mode = "k" }) :: any
+-- มุมหันหัวจ้องตามกล้องผู้เล่นของผีพนมมือสวนกลับ (Anomaly_PrayBack)
+local prayLookCache: { [Model]: { yaw: number, pitch: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function getFlyRig(m: Model): FlyRig?
+	local cached = flyRigCache[m]
+	if cached then
+		return cached
+	end
+	local body = m:FindFirstChild("Body")
+	if not (body and body:IsA("BasePart")) then
+		return nil
+	end
+	local wings: { FlyWing } = {}
+	for _, n in ipairs({ "WingL", "WingR" }) do
+		local w = m:FindFirstChild(n)
+		if w and w:IsA("BasePart") then
+			local hinge = (w:GetAttribute("Hinge") :: Vector3?) or Vector3.zero
+			table.insert(wings, {
+				part = w,
+				hinge = hinge,
+				rel = body.CFrame:ToObjectSpace(w.CFrame),
+				side = if hinge.X < 0 then -1 else 1,
+			})
+		end
+	end
+	local rig: FlyRig = { body = body, wings = wings }
+	flyRigCache[m] = rig
+	return rig
+end
+
+local function flyOrbitPos(hpos: Vector3, rad: number, spd: number, ph: number, yOff: number, at: number): Vector3
+	local ang = at * spd + ph
+	local fx = math.cos(ang) * rad + math.noise(at * 2.4, ph, 0) * 0.24
+	local fz = math.sin(ang * 1.17) * rad + math.noise(at * 2.4, ph, 13) * 0.24
+	local fy = yOff + math.sin(at * math.abs(spd) * 1.65 + ph) * 0.22 + math.noise(at * 2.1, ph, 7) * 0.14
+	return hpos + Vector3.new(fx, fy, fz)
+end
+
 RunService.PreSimulation:Connect(function(dt)
 	local t = workspace:GetServerTimeNow()
 	local cam = workspace.CurrentCamera
@@ -358,12 +402,68 @@ RunService.PreSimulation:Connect(function(dt)
 					local st2 = stateOf(dbl)
 					local keep2: { [Bone]: boolean } = {}
 					local isTwist = dbl:GetAttribute("NeckTwist") == true
+					local isLongNeck = dbl:GetAttribute("LongNeckDouble") == true
+					local isPuppet = dbl:GetAttribute("PuppetDouble") == true
+					local isPrayBack = dbl:GetAttribute("PrayBackDouble") == true
+					local isFlies = dbl:GetAttribute("FliesDouble") == true
+					local isContorted = dbl:GetAttribute("ContortedDouble") == true
+					local lockHead = isTwist or isLongNeck or isPuppet or isPrayBack or isContorted
+					local prayYaw, prayPitch = 0, 0
+					if isPrayBack and cam then
+						local hbLook = st2.bones["head"] or st2.bones["neck"]
+						local charRot = dbl:GetPivot().Rotation
+						local headPos = if hbLook then hbLook.TransformedWorldCFrame.Position else (dbl:GetPivot().Position + Vector3.new(0, 5.0, 0))
+						local toCam = camPos - headPos
+						local wantYaw, wantPitch = 0, math.rad(-8)
+						if toCam.Magnitude > 0.2 and toCam.Magnitude < 45 then
+							local loc = charRot:PointToObjectSpace(toCam.Unit)
+							wantYaw = math.clamp(math.atan2(-loc.X, -loc.Z), math.rad(-75), math.rad(75))
+							wantPitch = math.clamp(math.asin(math.clamp(loc.Y, -0.7, 0.7)) - math.rad(6), math.rad(-28), math.rad(22))
+						end
+						local pl = prayLookCache[dbl]
+						if not pl then
+							pl = { yaw = wantYaw, pitch = wantPitch }
+							prayLookCache[dbl] = pl
+						else
+							local step = math.min(1, (dt :: number) * 4.5)
+							pl.yaw += (wantYaw - pl.yaw) * step
+							pl.pitch += (wantPitch - pl.pitch) * step
+						end
+						prayYaw, prayPitch = pl.yaw, pl.pitch
+					end
 					for _, bname in ipairs(LIFE_ORDER) do
-						if isTwist and (bname == "neck" or bname == "head") then
+						if lockHead and (bname == "neck" or bname == "head") then
 							local b2 = st2.bones[bname]
 							if b2 then
 								baseOf(st2, b2)
-								local sway = if bname == "head" then CFrame.Angles(math.sin(t * 1.4) * 0.03, 0, math.cos(t * 1.1) * 0.04) else CFrame.identity
+								local sway = CFrame.identity
+								if isPrayBack then
+									local charRot = dbl:GetPivot().Rotation
+									local parentRot = if b2.Parent and b2.Parent:IsA("Bone") then b2.Parent.TransformedWorldCFrame.Rotation else charRot
+									local restRot = parentRot * b2.CFrame.Rotation
+									local fracY = if bname == "neck" then 0.4 else 0.6
+									local fracP = if bname == "neck" then 0.35 else 0.65
+									local bob = if bname == "head" then math.sin(t * 2.2) * 0.03 else 0
+									local wDelta = charRot * CFrame.Angles(0, prayYaw * fracY, 0) * CFrame.Angles(prayPitch * fracP + bob, 0, 0) * charRot:Inverse()
+									sway = restRot:Inverse() * wDelta * restRot
+								elseif bname == "head" then
+									if isLongNeck then
+										sway = CFrame.Angles(math.sin(t * 1.1) * 0.05, math.sin(t * 0.7) * 0.06, math.cos(t * 0.9) * 0.06)
+									elseif isContorted then
+										-- กระตุกเฮือกสั้นๆ เป็นจังหวะ (สไตล์ผีกระดูกหัก/Silent Hill)
+										local cyc = t % 1.85
+										local pulse = if cyc < 0.22 then math.sin((cyc / 0.22) * math.pi) else 0
+										sway = CFrame.Angles(
+											math.sin(t * 46) * 0.14 * pulse,
+											math.cos(t * 38) * 0.12 * pulse,
+											math.sin(t * 52) * 0.18 * pulse + math.sin(t * 1.4) * 0.04
+										)
+									elseif isPuppet then
+										sway = CFrame.Angles(math.sin(t * 1.3) * 0.04, 0, math.cos(t * 1.0) * 0.05)
+									else
+										sway = CFrame.Angles(math.sin(t * 1.4) * 0.03, 0, math.cos(t * 1.1) * 0.04)
+									end
+								end
 								write(st2, b2, sway)
 								keep2[b2] = true
 							end
@@ -382,18 +482,92 @@ RunService.PreSimulation:Connect(function(dt)
 							keep2[b2] = true
 						end
 					end
+					-- ผีพนมมือสวนกลับ (Anomaly_PrayBack): ขยับจุดเป้าหมาย IK มือพนมตามกระดูก chest ทุกเฟรม (มือประกบกลางอกเป๊ะทุกหุ่น)
+					if isPrayBack then
+						local anchor = dbl:FindFirstChild("PrayHandsAnchor")
+						local cb2 = st2.bones["chest"] or st2.bones["spine"]
+						if anchor and anchor:IsA("BasePart") and cb2 then
+							local breath = math.sin(t * 2.2) * 0.025
+							anchor.CFrame = CFrame.new(cb2.TransformedWorldCFrame.Position + Vector3.new(0, breath, 0)) * dbl:GetPivot().Rotation
+						end
+					end
+					-- ผีร่างบิด (Anomaly_Contorted): ใส่จังหวะกระตุกเฮือกที่อกและแขนสองข้างพร้อมหัวเป็นพักๆ
+					if isContorted then
+						local cyc = t % 1.85
+						local pulse = if cyc < 0.22 then math.sin((cyc / 0.22) * math.pi) else 0
+						if pulse > 0.01 then
+							for _, bn in ipairs({ "chest", "forearm.L", "forearm.R" }) do
+								local b2 = st2.bones[bn]
+								if b2 then
+									local j = CFrame.Angles(math.sin(t * 44) * 0.10 * pulse, 0, math.cos(t * 50) * 0.12 * pulse)
+									write(st2, b2, j)
+									keep2[b2] = true
+								end
+							end
+						end
+					end
 					release(st2, keep2)
-					-- คนเงาดำ (Anomaly_Shadow): ตาเรืองแสงขยับตามกระดูกหัวของร่างซ้อนทุกเฟรม
-					if dbl:GetAttribute("ShadowDouble") == true then
+					-- ชิ้นส่วนที่ยึดตามกระดูกหัวของร่างซ้อน (ตาคนเงาดำ / แสงคอยาว / แสงและเสียงพนมมือ / แสงห้อยหัว / จุดยึดแมลงวัน)
+					if dbl:GetAttribute("ShadowDouble") == true or dbl:GetAttribute("TrackHeadParts") == true then
 						local hb2 = st2.bones["head"]
 						if hb2 then
 							local hcf = hb2.TransformedWorldCFrame
+							local hpos = hcf.Position
 							for _, ch in ipairs(dbl:GetChildren()) do
 								if ch:IsA("BasePart") then
 									local off = ch:GetAttribute("HeadBoneOffset")
 									if typeof(off) == "Vector3" then
 										ch.CFrame = hcf * CFrame.new(off)
+									elseif isFlies and ch:GetAttribute("FlyOrbit") == true then
+										local rad = (ch:GetAttribute("FlyRadius") :: number?) or 1.0
+										local spd = (ch:GetAttribute("FlySpeed") :: number?) or 3.2
+										local ph = (ch:GetAttribute("FlyPhase") :: number?) or 0
+										local yOff = (ch:GetAttribute("FlyYOff") :: number?) or 0.1
+										ch.CFrame = CFrame.new(flyOrbitPos(hpos, rad, spd, ph, yOff, t))
 									end
+								elseif isFlies and ch:IsA("Model") and ch:GetAttribute("FlyOrbit") == true then
+									local rig = getFlyRig(ch)
+									if rig then
+										local rad = (ch:GetAttribute("FlyRadius") :: number?) or 1.0
+										local spd = (ch:GetAttribute("FlySpeed") :: number?) or 3.2
+										local ph = (ch:GetAttribute("FlyPhase") :: number?) or 0
+										local yOff = (ch:GetAttribute("FlyYOff") :: number?) or 0.1
+										local pos = flyOrbitPos(hpos, rad, spd, ph, yOff, t)
+										local nextPos = flyOrbitPos(hpos, rad, spd, ph, yOff, t + 0.025)
+										local vel = nextPos - pos
+										local look = if vel.Magnitude > 1e-4 then vel.Unit else Vector3.new(0, 0, -1)
+										local bodyCF = if math.abs(look.Y) > 0.98 then CFrame.new(pos) else CFrame.lookAt(pos, pos + look)
+										rig.body.CFrame = bodyCF
+										local flap = math.rad(22 + 52 * math.sin(t * 48 + ph))
+										for _, w in ipairs(rig.wings) do
+											w.part.CFrame = bodyCF * CFrame.new(w.hinge) * CFrame.Angles(0, 0, -w.side * flap) * CFrame.new(-w.hinge) * w.rel
+										end
+									end
+								end
+							end
+						end
+					end
+					-- หุ่นเชิดสายสิญจน์ (Anomaly_Puppet): ปลายล่างผูกกับ Bone จริงตรงๆ แล้ว (ตาม IKControl เอง) · ขยับเฉพาะจุดยอด (Top) ให้ตรงดิ่งขึ้นฟ้าเหนือข้อมือ/ไหล่/หัวทุกเฟรม
+					if isPuppet then
+						local ikHolder = dbl:FindFirstChild("IKTargets")
+						local ikHandL = if ikHolder then ikHolder:FindFirstChild("handL") else nil
+						local ikHandR = if ikHolder then ikHolder:FindFirstChild("handR") else nil
+						for _, ch in ipairs(dbl:GetChildren()) do
+							if ch:IsA("BasePart") and ch:GetAttribute("PuppetString") == true then
+								local bname = ch:GetAttribute("TrackBone")
+								local pos: Vector3? = nil
+								if bname == "hand.L" and ikHandL and ikHandL:IsA("Attachment") then
+									pos = ikHandL.WorldPosition
+								elseif bname == "hand.R" and ikHandR and ikHandR:IsA("Attachment") then
+									pos = ikHandR.WorldPosition
+								else
+									local tb = if type(bname) == "string" then st2.bones[bname] else nil
+									if tb then
+										pos = tb.TransformedWorldCFrame.Position
+									end
+								end
+								if pos then
+									ch.CFrame = CFrame.new(pos)
 								end
 							end
 						end

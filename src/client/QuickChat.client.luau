@@ -35,7 +35,7 @@ local POINT = {
 	[2] = { color = Color3.fromRGB(110, 220, 120), icon = "🙂" },
 }
 -- ของในฉากที่ชี้ได้ (Model ลูกตรงของ Workspace ที่ server/CoreLoop, Pedestrian, AnomalyManager สร้าง)
-local POINTABLE = { Customer = true, ShelterVisitor = true, RoadEvent = true, Teen = true, Ordinand = true, ParadeDancer = true, Walker = true }
+local POINTABLE = { Customer = true, ShelterVisitor = true, RoadEvent = true, Teen = true, Ordinand = true, ParadeDancer = true, Walker = true, Doppelganger = true }
 local AIM_RANGE = 160
 local AIM_CONE = math.rad(if UserInputService.TouchEnabled then 20 else 14)
 local MARK_TIME = 10

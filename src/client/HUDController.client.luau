@@ -1768,7 +1768,7 @@ local prioNarr = { prio = 0, pending = nil :: { key: string, who: any, vars: any
 function prioNarr.of(key: string): number
 	if string.sub(key, 1, 4) == "Big_" then
 		return 2
-	elseif key == "Kongkoi_Hint" then
+	elseif key == "Kongkoi_Hint" or key == "PhiPhong_Hint" then
 		return 1
 	end
 	return 0
@@ -1810,15 +1810,16 @@ local function showNarration(key: string, seconds: number?, vars: { [string]: an
 	dialog.BackgroundTransparency = DIALOG_BG_TRANSPARENCY
 	dialog.Visible = true
 	typeLine(narrationText(key))
-	if key == "Kongkoi_Hint" then
-		-- กองกอย: ค้างไว้จนฝูงกองกอยหายหมด (ผู้ใช้ 2026-12-11) · ผีใหญ่มา = ข้อความผีใหญ่ทับได้ทันที (สำคัญกว่า)
-		--   (กันค้าง: ฝูงอยู่ได้นานสุด 150 วิ ฝั่ง server · ถ้าข้อความถูกทับไปแล้ว token เปลี่ยน ลูปนี้จบเอง)
+	if key == "Kongkoi_Hint" or key == "PhiPhong_Hint" then
+		-- กองกอย / ผีโพง: ค้างไว้จนตัวผีหายหมด (ผู้ใช้ 2026-12-11 / 2026-12-15) · ผีใหญ่มา = ข้อความผีใหญ่ทับได้ทันที (สำคัญกว่า)
+		--   (กันค้าง: ฝั่ง server อยู่ไม่เกิน 150 วิ · ถ้าข้อความถูกทับไปแล้ว token เปลี่ยน ลูปนี้จบเอง)
+		local tag = if key == "PhiPhong_Hint" then "PhiPhong" else "Kongkoi"
 		task.spawn(function()
 			local CollectionService = game:GetService("CollectionService")
 			local t0 = os.clock()
 			while narrationToken == token and os.clock() - t0 < 180 do
 				task.wait(0.5)
-				if os.clock() - t0 > 2 and #CollectionService:GetTagged("Kongkoi") == 0 then
+				if os.clock() - t0 > 2 and #CollectionService:GetTagged(tag) == 0 then
 					break
 				end
 			end
@@ -1844,8 +1845,8 @@ NoticeRemote.OnClientEvent:Connect(function(key: string, seconds: number?, vars:
 	if SHRINE_NAG[key] and bigActive() then
 		return
 	end
-	-- ผีใหญ่มาแล้ว: ข้อความกองกอยไม่ขึ้น (กองกอยจมหายตอนผีใหญ่มาอยู่แล้ว)
-	if key == "Kongkoi_Hint" and bigActive() then
+	-- ผีใหญ่มาแล้ว: ข้อความกองกอย / ผีโพงไม่ขึ้น (จมหายตอนผีใหญ่มาอยู่แล้ว)
+	if (key == "Kongkoi_Hint" or key == "PhiPhong_Hint") and bigActive() then
 		return
 	end
 	-- ข้อความสำคัญกว่ากำลังขึ้นอยู่: ข้อความนี้รอจนจบก่อน (นานสุด 35 วิ แล้วทิ้ง) · ข้อความสำคัญเท่ากันหรือมากกว่าขึ้นทับได้เลย

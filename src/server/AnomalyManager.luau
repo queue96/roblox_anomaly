@@ -580,6 +580,9 @@ local function copyRiderIK(driver: Model, ghost: Model)
 end
 
 local activeRelatives: Model? = nil
+local activeFieldEyes: Model? = nil
+local fieldEyesLockConn: RBXScriptConnection? = nil
+local fieldEyesDestConn: RBXScriptConnection? = nil
 
 AnomalyManager.Anomalies = {
 	-- 1. ผีไม่มีหัวซ้อนท้าย
@@ -1279,7 +1282,7 @@ AnomalyManager.Anomalies = {
 			end
 			AnomalyManager.ClearRelatives(v)
 			v:SetAttribute("RelativesCancelled", nil)
-			-- หน่วง 0.75 วิ (ระหว่างที่ VeilLock ยังล็อกอยู่ 2-5 วิ) ให้ NetSmooth / SmoothDrive ฝั่ง Client หมุนและหยุดรถ/คนเดินเสร็จสมบูรณ์ก่อน
+			-- หน่วง 0.75 วิ (ระหว่างที่ VeilLock ยังล็อกอยู่ 0.8-1.0 วิ) ให้ NetSmooth / SmoothDrive ฝั่ง Client หมุนและหยุดรถ/คนเดินเสร็จสมบูรณ์ก่อน
 			-- ไม่งั้นตอน Client หันตัวคนเดิน (Pedestrian.Face) ย้อนหลัง จะเหวี่ยง RelativesGroup ที่อยู่ใต้ v หมุนตามไปด้วย 90°
 			task.delay(0.75, function()
 				if not (v and v.Parent) or v:GetAttribute("RelativesCancelled") == true then
@@ -1560,9 +1563,272 @@ AnomalyManager.Anomalies = {
 			end
 		end,
 	},
+	-- 19. ฝูงแมลงวันตอม (2026-12-15): มองปกติเป็นลูกค้าธรรมดา พนมมือแล้วผิวซีด มีแมลงวันดำบินวนรอบหัว + ไอหมอกจาง + เสียงหึ่ง 3D
+	--   เกิดได้กับลูกค้าทุกแบบ (มอไซค์ ซาเล้ง ตุ๊กตุ๊ก เก๋ง กระบะ คนเดิน/จักรยาน)
+	Anomaly_Flies = {
+		apply = function(v)
+			humanGhost(v, "flies")
+		end,
+	},
+	-- 20. ผีคอยาว (2026-12-15): มองปกติเป็นลูกค้าธรรมดา พนมมือแล้วคอยืดยาวสูงขึ้นผิดธรรมชาติ (~1.8 studs) พร้อมหัวเอียงก้มจ้องลงมา
+	--   เกิดกับรถไม่มีหลังคาและคนเดิน (NOT_CAR) กันหัวทะลุหลังคาเก๋ง/กระบะ
+	Anomaly_LongNeck = {
+		apply = function(v)
+			humanGhost(v, "longneck")
+		end,
+	},
+	-- 21. หุ่นเชิดสายสิญจน์ (2026-12-15): มองปกติเป็นลูกค้าธรรมดา พนมมือแล้วหัวพับห้อยเอียงข้าง พร้อมเส้นด้ายสายสิญจน์สีขาว 5 เส้นพุ่งตรงขึ้นฟ้ามืด
+	--   เกิดกับรถไม่มีหลังคาและคนเดิน (NOT_CAR) กันเส้นด้ายทะลุหลังคาเก๋ง/กระบะ
+	Anomaly_Puppet = {
+		apply = function(v)
+			humanGhost(v, "puppet")
+		end,
+	},
+	-- 22. ผีพนมมือสวนกลับ (2026-12-15): มองปกติเป็นลูกค้าธรรมดา พนมมือแล้วลูกค้าปล่อยมือมายกพนมมือสวดมนต์จ้องหน้าผู้เล่นกลับ + เสียงสวดทุ้มหลอน 3D
+	--   เกิดกับรถไม่มีหลังคาและคนเดิน (NOT_CAR) · ซ่อนแกลลอนในมือคนเดินตอนพนมมือ
+	Anomaly_PrayBack = {
+		apply = function(v)
+			humanGhost(v, "prayback")
+			local gallon = v:FindFirstChild("Gallon")
+			if gallon then
+				normalOnly(gallon)
+			end
+		end,
+	},
+	-- 23. ฝูงเงาดำในทุ่งนา (2026-12-15, อัปเกรด Hybrid 2026-12-16): สังเกตสภาพแวดล้อม — ตัวลูกค้าปกติทุกอย่าง
+	--   พอพนมมือ ลึกเข้าไปในความมืดกลางทุ่งนาฝั่งตรงข้ามถนนมีฝูงเงาดำจางมากๆ ยืนตัวตรงเรียงเต็มคันนา 36 ร่าง (แถวหน้า 10 ร่างใช้ ghost_shadow
+	--   ยืนตรงหันแค่คอตาม + โหมด StaticLookOnly ประหยัด CPU มือถือ, แถวกลาง-ลึก 26 ร่างใช้เงาเบา+ตาขาวเรือง · เดินเข้าใกล้จะค่อยๆ เลือนหาย)
+	--   เกิดได้กับลูกค้าทุกแบบ · มี reset() -> IsWorld = true -> CoreLoop วางตอนลูกค้าจอดที่ตู้แล้ว และลบทิ้งตอนลูกค้าออก
+	Anomaly_FieldEyes = {
+		apply = function(v)
+			AnomalyManager.ClearFieldEyes()
+			local grp = Instance.new("Model")
+			grp.Name = "FieldEyesGroup"
+			grp.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+
+			local shutter = interactive:FindFirstChild("ShutterDoor")
+			local env = Workspace:FindFirstChild("MapEnvironment")
+			local shack = env and env:FindFirstChild("ShackStructure") :: Model?
+			local shopPos = if shutter and shutter:IsA("BasePart")
+				then Vector3.new(shutter.Position.X, 5.5, shutter.Position.Z)
+				elseif shack then Vector3.new(shack:GetPivot().Position.X, 5.5, shack:GetPivot().Position.Z)
+				else Vector3.new(0, 5.5, 12)
+
+			local STILL_FULL = "root,hips,spine,chest,neck,head,thigh.L,shin.L,foot.L,thigh.R,shin.R,foot.R,shoulder.L,shoulder.R,upper_arm.L,forearm.L,hand.L,upper_arm.R,forearm.R,hand.R"
+			local EYE_COLOR = Color3.fromRGB(255, 252, 232)
+			local SHADOW_COL = Color3.fromRGB(5, 6, 8)
+			local pairIdx = 0
+
+			-- แถวหน้า (10 ร่าง, Z = -26..-33): ใช้โมเดล ghost_shadow ตัวจริง (ยืนตัวตรง + แขนห้อย + หันแค่คอตาม + StaticLookOnly)
+			if GhostNPC.Has("ghost_shadow") then
+				local frontCount = 10
+				local frontSpan = 34
+				local step = (frontSpan * 2) / frontCount
+				for i = 1, frontCount do
+					pairIdx += 1
+					local baseX = -frontSpan + step * (i - 0.5)
+					local x = baseX + (math.random() - 0.5) * (step * 0.58)
+					local z = -26 - math.random() * 7
+					local gy = groundAt(Vector3.new(x, 4, z))
+					local feet = Vector3.new(x, gy, z)
+					local look = Vector3.new(shopPos.X - x, 0, shopPos.Z - z)
+					look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, 1)
+					local cf = CFrame.lookAt(feet, feet + look)
+					local m = GhostNPC.Spawn("ghost_shadow", cf, "ghost_idle")
+					if not m then
+						continue
+					end
+					CollectionService:RemoveTag(m, "NetSmooth")
+					m.Name = string.format("FieldShadow_%d", pairIdx)
+					local varScale = 0.94 + math.random() * 0.18
+					pcall(function()
+						m:ScaleTo(m:GetScale() * varScale)
+					end)
+					m:PivotTo(cf)
+					m:SetAttribute("GhostClipSpeed", 0)
+					m:SetAttribute("StillBones", STILL_FULL)
+					m:SetAttribute("ArmsDown", 0.88)
+					m:SetAttribute("StaticLookOnly", true)
+					m:SetAttribute("LookAtCamera", true)
+					m:SetAttribute("EyePair", pairIdx)
+					m:SetAttribute("ShadowFeet", feet)
+					local bodyTrans = 0.72 + math.random() * 0.12
+					for _, d in ipairs(m:GetDescendants()) do
+						if d:IsA("BasePart") then
+							d.CastShadow = false
+							if d.Name == "Eyes" then
+								d.Size *= 1.5
+								d.Color = EYE_COLOR
+								d.Transparency = 0.08
+								d:SetAttribute("IsFieldEye", true)
+								d:SetAttribute("EyePair", pairIdx)
+								d:SetAttribute("VeilSimpleFade", true)
+							elseif d.Name ~= "RootPart" then
+								d.Transparency = bodyTrans
+								d:SetAttribute("VeilSimpleFade", true)
+							end
+						end
+					end
+					m.Parent = grp
+				end
+			end
+
+			-- แถวกลาง-ลึกในความมืด (26 ร่าง, Z = -35..-62): ใช้เงาเบา (ไร้ 52 กระดูก) + ตาขาวเรืองโทนเดียวกับแถวหน้า
+			local backRows = {
+				{ zMin = -35, zMax = -42, count = 9, xSpan = 40, eyeSize = 0.21, eyeSpace = 0.34, hMin = 5.0, hMax = 6.2 },
+				{ zMin = -44, zMax = -52, count = 9, xSpan = 46, eyeSize = 0.24, eyeSpace = 0.38, hMin = 5.3, hMax = 6.8 },
+				{ zMin = -54, zMax = -62, count = 8, xSpan = 52, eyeSize = 0.27, eyeSpace = 0.42, hMin = 5.6, hMax = 7.4 },
+			}
+			for _, row in ipairs(backRows) do
+				local step = (row.xSpan * 2) / row.count
+				for i = 1, row.count do
+					pairIdx += 1
+					local baseX = -row.xSpan + step * (i - 0.5)
+					local x = baseX + (math.random() - 0.5) * (step * 0.62)
+					local z = row.zMin + math.random() * (row.zMax - row.zMin)
+					local gy = groundAt(Vector3.new(x, 4, z))
+					local feet = Vector3.new(x, gy, z)
+					local eyeH = row.hMin + math.random() * (row.hMax - row.hMin)
+					local scale = eyeH / 5.4
+					local headSize = 0.90 * scale
+					local headPos = Vector3.new(x, gy + eyeH, z)
+					local cf = CFrame.lookAt(headPos, Vector3.new(shopPos.X, headPos.Y, shopPos.Z))
+					local bodyTrans = 0.72 + math.random() * 0.12
+
+					local lite = Instance.new("Model")
+					lite.Name = string.format("FieldShadowLite_%d", pairIdx)
+					lite:SetAttribute("EyePair", pairIdx)
+					lite:SetAttribute("ShadowFeet", feet)
+
+					local head = Instance.new("Part")
+					head.Name = "ShadowHead"
+					head.Size = Vector3.new(headSize * 0.84, headSize * 1.08, headSize * 0.88)
+					head.Material = Enum.Material.SmoothPlastic
+					head.Color = SHADOW_COL
+					head.Transparency = bodyTrans
+					head.Anchored = true
+					head.CanCollide = false
+					head.CanTouch = false
+					head.CanQuery = false
+					head.CastShadow = false
+					head.CFrame = cf
+					local hm = Instance.new("SpecialMesh")
+					hm.MeshType = Enum.MeshType.Sphere
+					hm.Parent = head
+					head:SetAttribute("VeilSimpleFade", true)
+					head.Parent = lite
+
+					local bodyTop = gy + eyeH - headSize * 0.50
+					local bodyH = math.max(2.4, bodyTop - gy)
+					local body = Instance.new("Part")
+					body.Name = "ShadowBody"
+					body.Size = Vector3.new(1.48 * scale, bodyH * 1.08, 0.70 * scale)
+					body.Material = Enum.Material.SmoothPlastic
+					body.Color = SHADOW_COL
+					body.Transparency = bodyTrans
+					body.Anchored = true
+					body.CanCollide = false
+					body.CanTouch = false
+					body.CanQuery = false
+					body.CastShadow = false
+					body.CFrame = CFrame.lookAt(Vector3.new(x, gy + bodyH * 0.48, z), Vector3.new(shopPos.X, gy + bodyH * 0.48, shopPos.Z))
+					local bm = Instance.new("SpecialMesh")
+					bm.MeshType = Enum.MeshType.Sphere
+					bm.Parent = body
+					body:SetAttribute("VeilSimpleFade", true)
+					body.Parent = lite
+
+					local eyeSpace = row.eyeSpace + (math.random() - 0.5) * 0.04
+					local eyeSize = row.eyeSize + (math.random() - 0.5) * 0.03
+					for _, side in ipairs({ -1, 1 }) do
+						local eye = Instance.new("Part")
+						eye.Name = if side < 0 then "EyeL" else "EyeR"
+						eye.Shape = Enum.PartType.Ball
+						eye.Size = Vector3.new(eyeSize, eyeSize * 0.76, eyeSize)
+						eye.Material = Enum.Material.Neon
+						eye.Color = EYE_COLOR
+						eye.Transparency = 0.08
+						eye.Anchored = true
+						eye.CanCollide = false
+						eye.CanTouch = false
+						eye.CanQuery = false
+						eye.CastShadow = false
+						eye.CFrame = cf * CFrame.new(side * eyeSpace * 0.5, 0.04 * scale, -headSize * 0.42)
+						eye:SetAttribute("IsFieldEye", true)
+						eye:SetAttribute("EyePair", pairIdx)
+						eye:SetAttribute("VeilSimpleFade", true)
+						eye.Parent = lite
+					end
+					lite.Parent = grp
+				end
+			end
+
+			grp.Parent = anomalyProps
+			activeFieldEyes = grp
+			-- ล็อก VeilLock ตามรถคันนี้เพื่อไม่ให้เห็นก่อน RevealDelay หมด
+			if v and CollectionService:HasTag(v, "VeilLock") then
+				CollectionService:AddTag(grp, "VeilLock")
+				fieldEyesLockConn = CollectionService:GetInstanceRemovedSignal("VeilLock"):Connect(function(inst)
+					if inst == v then
+						if activeFieldEyes == grp and grp.Parent then
+							CollectionService:RemoveTag(grp, "VeilLock")
+						end
+						if fieldEyesLockConn then
+							fieldEyesLockConn:Disconnect()
+							fieldEyesLockConn = nil
+						end
+					end
+				end)
+			end
+			-- ล้างฝูงดวงตาทันทีเมื่อตัวรถ/ลูกค้าถูกลบ (กันค้างช่วง 2 วิหลังจอผีหลอก)
+			if v then
+				fieldEyesDestConn = v.Destroying:Connect(function()
+					if activeFieldEyes == grp then
+						AnomalyManager.ClearFieldEyes()
+					end
+				end)
+			end
+			ghostOnly(grp)
+			CollectionService:AddTag(grp, "FieldEyes")
+		end,
+		reset = function()
+			AnomalyManager.ClearFieldEyes()
+		end,
+	},
+	-- 24. ผีร่างบิด (2026-12-16, แทน Anomaly_UpsideDown): ตาเปล่าปกติ พอพนมมือร่างกายบิดเบี้ยวผิดรูป แขน/คอ/สันหลังพับหักผิดมุมพร้อมกระตุกเป็นระยะ
+	--   ใช้ได้ทั้งคนเดิน จักรยาน มอไซค์ ซาเล้ง ตุ๊กตุ๊ก (ยกเว้นรถเก๋ง/กระบะมีหลังคา) · ซ่อนแกลลอนในมือตอนพนมมือไม่ให้ทับแขนที่บิด
+	Anomaly_Contorted = {
+		apply = function(v)
+			humanGhost(v, "contorted")
+			local gallon = v:FindFirstChild("Gallon")
+			if gallon then
+				normalOnly(gallon)
+			end
+		end,
+	},
 } :: { [string]: Anomaly }
 
+function AnomalyManager.ClearFieldEyes()
+	if fieldEyesLockConn then
+		fieldEyesLockConn:Disconnect()
+		fieldEyesLockConn = nil
+	end
+	if fieldEyesDestConn then
+		fieldEyesDestConn:Disconnect()
+		fieldEyesDestConn = nil
+	end
+	local grp = activeFieldEyes
+	activeFieldEyes = nil
+	if grp and grp.Parent then
+		CollectionService:RemoveTag(grp, "FieldEyes")
+		CollectionService:RemoveTag(grp, "VeilLock")
+		unveil(grp)
+		grp:Destroy()
+	end
+end
+
 function AnomalyManager.ClearRelatives(v: Model?)
+	AnomalyManager.ClearFieldEyes()
 	if v then
 		v:SetAttribute("RelativesCancelled", true)
 		local grp = v:FindFirstChild("RelativesGroup")
@@ -1704,12 +1970,18 @@ local VEHICLE_ONLY = {
 	Anomaly_TaKhon = true,
 	Anomaly_MirrorGhost = true,
 }
--- ผีเด็กขี่คอ: ไม่สุ่มกับรถยนต์มีหลังคา (หัวเด็กจะทะลุหลังคาเก๋ง/กระบะ) ใช้กับมอไซค์และคนเดินเท้า/จักรยาน
-local NOT_CAR = { Anomaly_ShoulderChild = true }
+-- ผีที่ไม่สุ่มกับรถยนต์มีหลังคา (หัวเด็ก/คอยาว/สายสิญจน์/พนมมือ/ร่างบิดจะทะลุหลังคาหรือประตูเก๋ง/กระบะ) ใช้กับมอไซค์ ซาเล้ง และคนเดินเท้า/จักรยาน
+local NOT_CAR = {
+	Anomaly_ShoulderChild = true,
+	Anomaly_LongNeck = true,
+	Anomaly_Puppet = true,
+	Anomaly_PrayBack = true,
+	Anomaly_Contorted = true,
+}
 
 -- ลูกค้าแบบไหนที่ผีตัวนี้เกิดได้ (ใช้ตอน admin เรียกผีเฉพาะตัว): "vehicle" | "walker"
 function AnomalyManager.KindFor(key: string): string
-	if key == "Anomaly_GhostWalkIn" or key == "Anomaly_CarryHead" or key == "Anomaly_BackFeet" then
+	if key == "Anomaly_GhostWalkIn" or key == "Anomaly_CarryHead" or key == "Anomaly_BackFeet" or key == "Anomaly_Contorted" then
 		return "walker"
 	end
 	return "vehicle"
@@ -1717,7 +1989,7 @@ end
 
 -- ศพห่อผ้าท้ายกระบะ: ต้องมีกระบะท้ายเปิด (ThaiPickupOld) เท่านั้น
 local PICKUP_ONLY = { Anomaly_ShroudPickup = true }
--- ผีเท้ากลับหลัง: เท้าต้องมองเห็น = คนเดินเท้า / คนเข็นจักรยาน
+-- ผีเท้ากลับหลัง: ต้องเป็นคนเดินเท้า / คนเข็นจักรยาน (คนบนรถมองไม่เห็นเท้า)
 local WALKER_ONLY = { Anomaly_BackFeet = true }
 -- ลูกค้าหัวขาดถือหัวแทนแกลลอน: ต้องเป็นคนเดินเท้าที่ถือแกลลอนน้ำมันเท่านั้น (ไม่รวมคนเข็นจักรยาน)
 local GALLON_ONLY = { Anomaly_CarryHead = true }
@@ -2123,14 +2395,17 @@ function AnomalyManager.StartAmbience()
 		sounds[a.name] = snd
 	end
 	-- (ตัดฟ้าร้องและระบบฝนตกออกแล้ว 2026-11-16)
-	local total = 0
-	for _, a in ipairs(AMBIENT) do
-		total += a.weight
-	end
 	local function pickAmbient()
+		local isWanPhra = ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
+		local total = 0
+		for _, a in ipairs(AMBIENT) do
+			local w = if isWanPhra and a.name == "DogHowl" then a.weight * 2 else a.weight
+			total += w
+		end
 		local r = math.random() * total
 		for _, a in ipairs(AMBIENT) do
-			r -= a.weight
+			local w = if isWanPhra and a.name == "DogHowl" then a.weight * 2 else a.weight
+			r -= w
 			if r <= 0 then
 				return a
 			end

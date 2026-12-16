@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เครื่องคิดเลขเรท Robux</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  /* พื้นฐานเผื่อโหลด Tailwind ไม่ได้ (ออฟไลน์) ยังอ่านได้ */
+  body { background:#0b0f17; color:#e5e7eb; font-family: system-ui, "Segoe UI", "Noto Sans Thai", Tahoma, sans-serif; }
+  input[type=number]::-webkit-inner-spin-button { opacity:.4; }
+  .num { font-variant-numeric: tabular-nums; }
+  .seg-btn[aria-pressed="true"] { background:#10b981; color:#04130d; border-color:#10b981; }
+  .tab-btn[aria-selected="true"] { background:#1f2937; color:#fff; border-color:#10b981; }
+  .chip[aria-pressed="true"] { background:#10b981; color:#04130d; border-color:#10b981; }
+</style>
+</head>
+<body class="min-h-screen bg-[#0b0f17] text-gray-200 antialiased">
+<div class="max-w-5xl mx-auto px-4 py-6 sm:py-10">
+
+  <header class="mb-6">
+    <h1 class="text-2xl sm:text-3xl font-bold text-white">เครื่องคิดเลขเรท Robux</h1>
+    <p class="text-sm text-gray-400 mt-1">คำนวณภาษี Marketplace 30% (Game Pass / เสื้อผ้า) และเทียบกับการแลก DevEx แบบเรียลไทม์</p>
+  </header>
+
+  <!-- ===== แถบตั้งค่า ===== -->
+  <section class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5 mb-6 space-y-5">
+    <div class="grid gap-5 md:grid-cols-3">
+      <!-- เรท -->
+      <div>
+        <label for="rate" class="block text-sm text-gray-400 mb-1">เรท (Robux ต่อ 1 บาท)</label>
+        <input id="rate" type="number" inputmode="decimal" min="0" step="0.1"
+          class="num w-full bg-[#0b0f17] border border-gray-700 rounded-xl px-3 py-2 text-2xl font-semibold text-white focus:outline-none focus:border-emerald-500">
+        <div class="flex flex-wrap gap-2 mt-2" id="rateChips">
+          <button type="button" class="chip px-3 py-1 rounded-lg border border-gray-700 text-sm num" data-rate="4.5">4.5</button>
+          <button type="button" class="chip px-3 py-1 rounded-lg border border-gray-700 text-sm num" data-rate="5.0">5.0</button>
+          <button type="button" class="chip px-3 py-1 rounded-lg border border-gray-700 text-sm num" data-rate="5.5">5.5</button>
+          <button type="button" class="chip px-3 py-1 rounded-lg border border-gray-700 text-sm num" data-rate="6.0">6.0</button>
+        </div>
+      </div>
+
+      <!-- วิธีส่งมอบ -->
+      <div>
+        <span class="block text-sm text-gray-400 mb-1">วิธีส่งมอบ</span>
+        <div class="grid gap-2" id="deliveryGroup">
+          <button type="button" class="seg-btn text-left px-3 py-2 rounded-xl border border-gray-700" data-delivery="pass">
+            <span class="font-semibold">Game Pass / เสื้อ</span><span class="block text-xs opacity-80">หักภาษี 30%</span>
+          </button>
+          <button type="button" class="seg-btn text-left px-3 py-2 rounded-xl border border-gray-700" data-delivery="group">
+            <span class="font-semibold">Group Payout</span><span class="block text-xs opacity-80">ไม่หักภาษี</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- เงื่อนไขภาษี -->
+      <div id="taxWrap">
+        <span class="block text-sm text-gray-400 mb-1">เงื่อนไขภาษี</span>
+        <div class="grid gap-2" id="taxGroup">
+          <button type="button" class="seg-btn text-left px-3 py-2 rounded-xl border border-gray-700" data-tax="gross">
+            <span class="font-semibold">เราออกภาษีให้</span><span class="block text-xs opacity-80">คิดเงินจากยอดเต็มในตัวเรา</span>
+          </button>
+          <button type="button" class="seg-btn text-left px-3 py-2 rounded-xl border border-gray-700" data-tax="net">
+            <span class="font-semibold">คิดจากยอดสุทธิ</span><span class="block text-xs opacity-80">ลูกค้าออกภาษี 30% เอง</span>
+          </button>
+        </div>
+        <p id="taxNote" class="hidden text-xs text-amber-400 mt-2">Group Payout ไม่หักภาษี เงื่อนไขนี้จึงไม่มีผล</p>
+      </div>
+    </div>
+
+    <!-- DevEx settings -->
+    <div class="border-t border-gray-800 pt-4">
+      <button type="button" id="devexToggle" class="text-sm text-emerald-400 hover:text-emerald-300 flex items-center gap-2" aria-expanded="false">
+        <span id="devexArrow" class="inline-block transition-transform">▸</span> ตั้งค่า DevEx
+      </button>
+      <div id="devexPanel" class="hidden grid gap-4 sm:grid-cols-3 mt-3">
+        <div>
+          <label for="fx" class="block text-sm text-gray-400 mb-1">เรทแลกเงิน (บาท / 1 USD)</label>
+          <input id="fx" type="number" inputmode="decimal" min="0" step="0.01"
+            class="num w-full bg-[#0b0f17] border border-gray-700 rounded-xl px-3 py-2 text-lg text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label for="fee" class="block text-sm text-gray-400 mb-1">ค่าธรรมเนียมโอน (%)</label>
+          <input id="fee" type="number" inputmode="decimal" min="0" max="100" step="0.1"
+            class="num w-full bg-[#0b0f17] border border-gray-700 rounded-xl px-3 py-2 text-lg text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label for="devexRate" class="block text-sm text-gray-400 mb-1">DevEx (USD ต่อ 1 Robux)</label>
+          <input id="devexRate" type="number" inputmode="decimal" min="0" step="0.0001"
+            class="num w-full bg-[#0b0f17] border border-gray-700 rounded-xl px-3 py-2 text-lg text-white focus:outline-none focus:border-emerald-500">
+          <p class="text-xs text-gray-500 mt-1">ค่าเริ่มต้น 0.0038 ควรเช็คกับหน้า DevEx ปัจจุบัน</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== แท็บ ===== -->
+  <div role="tablist" class="grid grid-cols-3 gap-2 mb-4" id="tabs">
+    <button type="button" role="tab" class="tab-btn px-2 py-3 rounded-xl border border-gray-800 bg-[#111827] text-gray-400 text-sm sm:text-base" data-tab="A">
+      <span class="font-bold">A</span> <span class="hidden sm:inline">· </span><br class="sm:hidden">Robux ในตัวเรา
+    </button>
+    <button type="button" role="tab" class="tab-btn px-2 py-3 rounded-xl border border-gray-800 bg-[#111827] text-gray-400 text-sm sm:text-base" data-tab="B">
+      <span class="font-bold">B</span> <span class="hidden sm:inline">· </span><br class="sm:hidden">ลูกค้าอยากได้สุทธิ
+    </button>
+    <button type="button" role="tab" class="tab-btn px-2 py-3 rounded-xl border border-gray-800 bg-[#111827] text-gray-400 text-sm sm:text-base" data-tab="C">
+      <span class="font-bold">C</span> <span class="hidden sm:inline">· </span><br class="sm:hidden">ลูกค้าโอนบาท
+    </button>
+  </div>
+
+  <section class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5 mb-6">
+    <label for="amount" id="amountLabel" class="block text-sm text-gray-400 mb-1"></label>
+    <div class="relative">
+      <input id="amount" type="number" inputmode="decimal" min="0"
+        class="num w-full bg-[#0b0f17] border border-gray-700 rounded-xl pl-4 pr-16 py-3 text-3xl sm:text-4xl font-bold text-white focus:outline-none focus:border-emerald-500" placeholder="0">
+      <span id="amountUnit" class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 text-lg"></span>
+    </div>
+    <p id="amountHint" class="text-xs text-gray-500 mt-2"></p>
+
+    <div id="results" class="grid gap-3 sm:grid-cols-3 mt-5"></div>
+    <p id="resultNote" class="text-xs text-gray-500 mt-3"></p>
+  </section>
+
+  <!-- ===== ข้อความส่งแชต ===== -->
+  <section class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5 mb-6">
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <h2 class="text-lg font-semibold text-white">ข้อความสรุปส่งลูกค้า</h2>
+      <button type="button" id="copyBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#04130d] font-semibold disabled:opacity-40 disabled:cursor-not-allowed">คัดลอก</button>
+    </div>
+    <pre id="chatText" class="whitespace-pre-wrap text-sm bg-[#0b0f17] border border-gray-800 rounded-xl p-3 text-gray-300 min-h-[4rem]"></pre>
+    <p id="copyStatus" class="text-xs mt-2 h-4"></p>
+  </section>
+
+  <!-- ===== เทียบ DevEx ===== -->
+  <section class="bg-[#111827] border border-gray-800 rounded-2xl p-4 sm:p-5 mb-6">
+    <h2 class="text-lg font-semibold text-white mb-1">เทียบกับการแลก DevEx</h2>
+    <p class="text-xs text-gray-500 mb-4">ถ้านำ Robux จำนวนเดียวกับที่ออกจากตัวเรา (<span id="dxGrossLabel" class="num">—</span> R$) ไปแลก DevEx แทนการขาย</p>
+    <div class="grid gap-3 sm:grid-cols-3">
+      <div class="bg-[#0b0f17] border border-gray-800 rounded-xl p-3">
+        <div class="text-xs text-gray-400">ขายได้</div>
+        <div id="dxSale" class="num text-2xl font-bold text-white">—</div>
+      </div>
+      <div class="bg-[#0b0f17] border border-gray-800 rounded-xl p-3">
+        <div class="text-xs text-gray-400">แลก DevEx (สุทธิหลังค่าธรรมเนียม)</div>
+        <div id="dxNet" class="num text-2xl font-bold text-white">—</div>
+        <div id="dxDetail" class="num text-xs text-gray-500 mt-1"></div>
+      </div>
+      <div class="bg-[#0b0f17] border border-gray-800 rounded-xl p-3">
+        <div class="text-xs text-gray-400">ส่วนต่าง (ขาย − DevEx)</div>
+        <div id="dxDiff" class="num text-2xl font-bold">—</div>
+        <div id="dxPct" class="num text-sm mt-1"></div>
+      </div>
+    </div>
+    <p class="text-xs text-gray-500 mt-3">DevEx มีเงื่อนไขและขั้นต่ำของ Roblox เอง ตัวเลขนี้เป็นค่าประมาณ ควรเช็คอัตราและเงื่อนไขกับหน้า DevEx ปัจจุบันก่อนใช้จริง</p>
+  </section>
+
+  <footer class="text-xs text-gray-600 text-center pb-4">ตัวเลขทั้งหมดคำนวณในเครื่อง ค่าตั้งค่าจำไว้ในเบราว์เซอร์นี้</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= ฟังก์ชันคำนวณ (pure) ================= */
+  // ใช้เลขจำนวนเต็มเพื่อเลี่ยงปัญหาทศนิยมลอยตัว เช่น 70*0.7 = 48.99..., Math.ceil(7/0.7) = 11
+
+  // ปัดลงแบบกันเศษทศนิยมลอยตัว (เช่น 0.1*3 = 0.30000000000000004 หรือ 2.9999999999)
+  function floorSafe(x) { return Math.floor(Math.round(x * 1e6) / 1e6); }
+
+  // ภาษี 30%: ผู้รับได้ 70% ปัดลง = Math.floor(gross * 0.7)
+  function netFromGross(gross) { return Math.floor(gross * 7 / 10); }
+
+  // ราคาพาสย้อนกลับ = Math.ceil(net / 0.7) แล้วเช็คซ้ำว่าได้ net จริง
+  function passFromNet(net) {
+    if (net <= 0) return 0;
+    var p = Math.ceil(net * 10 / 7);
+    while (netFromGross(p) < net) p++;          // กันพลาด (ไม่ควรเกิด)
+    while (p > 1 && netFromGross(p - 1) >= net) p--; // ให้เป็นราคาต่ำสุดที่พอ
+    return p;
+  }
+
+  function num(v) {
+    var n = parseFloat(v);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  // คืนค่า { gross, net, baht, valid }
+  //   gross = Robux ที่ออกจากตัวเรา (ราคาพาส / ยอดโอนกลุ่ม)
+  //   net   = Robux ที่ลูกค้าได้จริง
+  function compute(mode, input, s) {
+    var rate = num(s.rate);
+    var isPass = s.delivery === 'pass';
+    var byGross = s.tax === 'gross';
+    var gross = 0, net = 0, baht = null;
+    var x = num(input);
+
+    if (mode === 'A') {
+      gross = Math.floor(x);
+      net = isPass ? netFromGross(gross) : gross;
+    } else if (mode === 'B') {
+      net = Math.floor(x);
+      gross = isPass ? passFromNet(net) : net;
+    } else { // C: บาทที่ลูกค้าโอน
+      if (rate > 0) {
+        var r = floorSafe(x * rate);
+        if (!isPass) { gross = net = r; }
+        else if (byGross) { gross = r; net = netFromGross(gross); }
+        else { net = r; gross = passFromNet(net); }
+      }
+      baht = x;
+    }
+
+    if (mode !== 'C') {
+      if (rate > 0) {
+        // Group Payout: gross = net จึงได้เท่ากันไม่ว่าจะเลือกเงื่อนไขไหน
+        baht = (isPass && !byGross ? net : gross) / rate;
+      } else {
+        baht = null;
+      }
+    }
+
+    return {
+      gross: gross,
+      net: net,
+      baht: baht,
+      perBaht: baht && baht > 0 ? net / baht : null,          // R$ ที่ลูกค้าได้จริงต่อ 1 บาท
+      grossPerBaht: baht && baht > 0 ? gross / baht : null,
+      valid: x > 0
+    };
+  }
+
+  function devex(gross, s) {
+    var dr = num(s.devexRate), fx = num(s.fx), fee = Math.min(num(s.fee), 100);
+    var usd = gross * dr;
+    var thb = usd * fx;
+    var feeThb = thb * fee / 100;
+    return { usd: usd, thb: thb, feeThb: feeThb, net: thb - feeThb };
+  }
+
+  window.RobuxCalc = { netFromGross: netFromGross, passFromNet: passFromNet, compute: compute, devex: devex, floorSafe: floorSafe };
+
+  /* ================= สถานะ + localStorage ================= */
+  var KEY = 'robuxCalc.v1';
+  var DEFAULTS = { rate: '5.0', delivery: 'pass', tax: 'gross', fx: '34.00', fee: '2.5', devexRate: '0.0038',
+                   devexOpen: false, tab: 'A', inA: '', inB: '', inC: '' };
+  var state = Object.assign({}, DEFAULTS);
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (saved && typeof saved === 'object') {
+      Object.keys(DEFAULTS).forEach(function (k) { if (k in saved) state[k] = saved[k]; });
+    }
+  } catch (e) {}
+  if (['pass', 'group'].indexOf(state.delivery) < 0) state.delivery = 'pass';
+  if (['gross', 'net'].indexOf(state.tax) < 0) state.tax = 'gross';
+  if (['A', 'B', 'C'].indexOf(state.tab) < 0) state.tab = 'A';
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  /* ================= การแสดงผล ================= */
+  var $ = function (id) { return document.getElementById(id); };
+  function fmtInt(n) { return Math.floor(n).toLocaleString('en-US'); }
+  function fmtBaht(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtDec(n, d) { return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function rateText(r) { var n = num(r); return n > 0 ? (Number.isInteger(n) ? n.toFixed(1) : String(n)) : '—'; }
+
+  var TAB_INFO = {
+    A: { label: 'Robux ในตัวเรา (ยอดที่จะจ่ายออก)', unit: 'R$', step: '1', hint: 'จำนวนเต็ม ทศนิยมจะถูกปัดลง' },
+    B: { label: 'ยอดสุทธิที่ลูกค้าอยากได้', unit: 'R$', step: '1', hint: 'จำนวนเต็ม ทศนิยมจะถูกปัดลง' },
+    C: { label: 'เงินที่ลูกค้าโอน', unit: '฿', step: '0.01', hint: 'Robux ที่ได้จะปัดลงเป็นจำนวนเต็ม' }
+  };
+
+  function card(title, value, sub, accent) {
+    return '<div class="bg-[#0b0f17] border ' + (accent ? 'border-emerald-600/60' : 'border-gray-800') + ' rounded-xl p-4">' +
+      '<div class="text-xs text-gray-400">' + title + '</div>' +
+      '<div class="num text-3xl font-bold mt-1 ' + (accent ? 'text-emerald-400' : 'text-white') + '">' + value + '</div>' +
+      (sub ? '<div class="num text-xs text-gray-500 mt-1">' + sub + '</div>' : '') + '</div>';
+  }
+
+  var lastText = '';
+
+  function render() {
+    var s = state;
+    var isPass = s.delivery === 'pass';
+    var input = s['in' + s.tab];
+    var r = compute(s.tab, input, s);
+    var hasBaht = r.baht !== null && isFinite(r.baht);
+    var dash = '—';
+    var passLabel = isPass ? 'ราคา Game Pass ที่ต้องตั้ง' : 'ยอดที่ต้องโอนผ่านกลุ่ม';
+
+    // ปุ่มต่างๆ
+    document.querySelectorAll('[data-delivery]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.delivery === s.delivery); });
+    document.querySelectorAll('[data-tax]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tax === s.tax); b.disabled = !isPass; });
+    $('taxGroup').classList.toggle('opacity-40', !isPass);
+    $('taxNote').classList.toggle('hidden', isPass);
+    document.querySelectorAll('.chip').forEach(function (b) { b.setAttribute('aria-pressed', num(b.dataset.rate) === num(s.rate)); });
+    document.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === s.tab); });
+    $('devexPanel').classList.toggle('hidden', !s.devexOpen);
+    $('devexArrow').style.transform = s.devexOpen ? 'rotate(90deg)' : '';
+    $('devexToggle').setAttribute('aria-expanded', s.devexOpen);
+
+    var info = TAB_INFO[s.tab];
+    $('amountLabel').textContent = info.label;
+    $('amountUnit').textContent = info.unit;
+    $('amount').step = info.step;
+    $('amountHint').textContent = info.hint;
+
+    var ok = r.valid && num(s.rate) > 0;
+    var bahtStr = hasBaht && r.baht > 0 ? fmtBaht(r.baht) + ' ฿' : dash;
+    var perBahtStr = r.perBaht ? '1 ฿ = ' + fmtDec(r.perBaht, 2) + ' R$' : dash;
+    var perBahtSub = r.perBaht ? 'ลูกค้าได้จริงต่อ 1 บาท' + (isPass ? ' · ยอดเต็ม ' + fmtDec(r.grossPerBaht, 2) + ' R$/฿' : '') : '';
+    var html = '';
+
+    if (s.tab === 'A') {
+      html += card('ลูกค้าได้สุทธิ', r.valid ? fmtInt(r.net) + ' R$' : dash, isPass && r.valid ? 'หัก 30% แล้ว (' + fmtInt(r.gross - r.net) + ' R$)' : '');
+      html += card('เงินที่เราได้', ok ? bahtStr : dash, ok ? 'คิดจาก' + (isPass && s.tax === 'net' ? 'ยอดสุทธิ' : 'ยอดเต็ม') + ' ÷ เรท ' + rateText(s.rate) : '', true);
+      html += card('เรทเฉลี่ยจริง', ok ? perBahtStr : dash, ok ? perBahtSub : '');
+    } else if (s.tab === 'B') {
+      html += card(passLabel, r.valid ? fmtInt(r.gross) + ' R$' : dash, isPass && r.valid ? 'ลูกค้าได้ ' + fmtInt(netFromGross(r.gross)) + ' R$ หลังหัก 30%' : '', true);
+      html += card('ลูกค้าต้องโอน', ok ? bahtStr : dash, ok ? 'คิดจาก' + (isPass && s.tax === 'net' ? 'ยอดสุทธิ' : 'ยอดเต็ม') + ' ÷ เรท ' + rateText(s.rate) : '');
+      html += card('เรทเฉลี่ยจริง', ok ? perBahtStr : dash, ok ? perBahtSub : '');
+    } else {
+      html += card(passLabel, ok && r.gross > 0 ? fmtInt(r.gross) + ' R$' : dash, '', true);
+      html += card('ลูกค้าได้สุทธิจริง', ok && r.net > 0 ? fmtInt(r.net) + ' R$' : dash, ok && isPass && r.net > 0 ? 'หลังหัก 30%' : '');
+      html += card('เรทเฉลี่ยจริง', ok && r.net > 0 ? perBahtStr : dash, ok && r.net > 0 ? perBahtSub : '');
+    }
+    $('results').innerHTML = html;
+
+    $('resultNote').textContent = num(s.rate) > 0 ? '' : 'ใส่เรทที่มากกว่า 0 เพื่อคำนวณเงินบาท';
+
+    // DevEx
+    var showDx = ok && r.gross > 0 && hasBaht;
+    var dx = devex(r.gross, s);
+    $('dxGrossLabel').textContent = r.gross > 0 ? fmtInt(r.gross) : dash;
+    $('dxSale').textContent = showDx ? fmtBaht(r.baht) + ' ฿' : dash;
+    $('dxNet').textContent = r.gross > 0 ? fmtBaht(dx.net) + ' ฿' : dash;
+    $('dxDetail').textContent = r.gross > 0 ? '$' + fmtDec(dx.usd, 2) + ' × ' + rateText(s.fx) + ' = ' + fmtBaht(dx.thb) + ' ฿ − ค่าธรรมเนียม ' + fmtBaht(dx.feeThb) + ' ฿' : '';
+    var diffEl = $('dxDiff'), pctEl = $('dxPct');
+    if (showDx) {
+      var diff = r.baht - dx.net;
+      var cls = diff >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      diffEl.className = 'num text-2xl font-bold ' + cls;
+      pctEl.className = 'num text-sm mt-1 ' + cls;
+      diffEl.textContent = (diff >= 0 ? '+' : '−') + fmtBaht(Math.abs(diff)) + ' ฿';
+      if (dx.net > 0) {
+        var pct = diff / dx.net * 100;
+        pctEl.textContent = (pct >= 0 ? '+' : '−') + fmtDec(Math.abs(pct), 1) + '% ' + (diff >= 0 ? 'ขายได้มากกว่า DevEx' : 'ขายได้น้อยกว่า DevEx');
+      } else {
+        pctEl.textContent = 'ตั้งค่า DevEx เป็น 0 จึงคิด % ไม่ได้';
+      }
+    } else {
+      diffEl.className = 'num text-2xl font-bold text-white'; diffEl.textContent = dash;
+      pctEl.textContent = '';
+    }
+
+    // ข้อความส่งแชต
+    var lines = [];
+    if (ok && r.gross > 0 && hasBaht) {
+      lines.push('สรุปรายการ Robux');
+      lines.push('• ช่องทาง: ' + (isPass ? 'Game Pass / เสื้อ (Roblox หักภาษี 30%)' : 'Group Payout (ไม่หักภาษี)'));
+      if (isPass) {
+        lines.push('• ราคา Game Pass ที่ต้องตั้ง: ' + fmtInt(r.gross) + ' R$');
+        lines.push('• ได้รับสุทธิหลังหักภาษี: ' + fmtInt(r.net) + ' R$');
+      } else {
+        lines.push('• ได้รับ: ' + fmtInt(r.net) + ' R$');
+      }
+      lines.push('• ยอดโอน: ' + fmtBaht(r.baht) + ' บาท');
+      lines.push('• เรท: ' + rateText(s.rate) + (isPass ? (s.tax === 'gross' ? ' (ร้านออกภาษีให้)' : ' (คิดจากยอดสุทธิ)') : ''));
+      if (isPass) lines.push('กรุณาสร้าง Game Pass ราคา ' + fmtInt(r.gross) + ' R$ แล้วส่งลิงก์มาได้เลยครับ/ค่ะ');
+    }
+    lastText = lines.join('\n');
+    $('chatText').textContent = lastText || 'กรอกตัวเลขด้านบนเพื่อสร้างข้อความ';
+    $('chatText').classList.toggle('text-gray-600', !lastText);
+    $('copyBtn').disabled = !lastText;
+  }
+
+  /* ================= คัดลอก ================= */
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function showCopy(ok) {
+    var el = $('copyStatus');
+    el.textContent = ok ? 'คัดลอกแล้ว' : 'คัดลอกไม่ได้ ลองเลือกข้อความแล้วกด Ctrl+C';
+    el.className = 'text-xs mt-2 h-4 ' + (ok ? 'text-emerald-400' : 'text-rose-400');
+    clearTimeout(showCopy.t); showCopy.t = setTimeout(function () { el.textContent = ''; }, 2500);
+  }
+  $('copyBtn').addEventListener('click', function () {
+    if (!lastText) return;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(lastText).then(function () { showCopy(true); }, function () { showCopy(fallbackCopy(lastText)); });
+    } else {
+      showCopy(fallbackCopy(lastText));
+    }
+  });
+
+  /* ================= ผูกเหตุการณ์ ================= */
+  $('rate').value = state.rate;
+  $('fx').value = state.fx;
+  $('fee').value = state.fee;
+  $('devexRate').value = state.devexRate;
+  $('amount').value = state['in' + state.tab];
+
+  function onField(id, key) {
+    $(id).addEventListener('input', function () { state[key] = this.value; save(); render(); });
+  }
+  onField('rate', 'rate'); onField('fx', 'fx'); onField('fee', 'fee'); onField('devexRate', 'devexRate');
+  $('amount').addEventListener('input', function () { state['in' + state.tab] = this.value; save(); render(); });
+
+  document.querySelectorAll('.chip').forEach(function (b) {
+    b.addEventListener('click', function () { state.rate = b.dataset.rate; $('rate').value = b.dataset.rate; save(); render(); });
+  });
+  document.querySelectorAll('[data-delivery]').forEach(function (b) {
+    b.addEventListener('click', function () { state.delivery = b.dataset.delivery; save(); render(); });
+  });
+  document.querySelectorAll('[data-tax]').forEach(function (b) {
+    b.addEventListener('click', function () { state.tax = b.dataset.tax; save(); render(); });
+  });
+  document.querySelectorAll('[data-tab]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.tab = b.dataset.tab; $('amount').value = state['in' + state.tab]; save(); render(); $('amount').focus();
+    });
+  });
+  $('devexToggle').addEventListener('click', function () { state.devexOpen = !state.devexOpen; save(); render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>

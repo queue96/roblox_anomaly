@@ -1203,6 +1203,475 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 				end
 			end
 		end
+	elseif kind == "flies" then
+		-- ฝูงแมลงวันตอม (Anomaly_Flies): ผิวซีดเขียว + แมลงวันดำ 12 ตัวบินวนรอบหัว (client/HumanEmotesRunner ขยับวงโคจรทุกเฟรม) + ไอหมอกจาง + เสียงหึ่ง 3D
+		double:SetAttribute("FliesDouble", true)
+		double:SetAttribute("TrackHeadParts", true)
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("MeshPart") and (string.sub(c.Name, 1, 4) == "Body" or string.sub(c.Name, 1, 5) == "Lower" or string.sub(c.Name, 1, 5) == "Skin_") then
+				local sa = c:FindFirstChildOfClass("SurfaceAppearance")
+				if sa then
+					pcall(function()
+						(sa :: any).Color = Color3.fromRGB(160, 182, 166)
+					end)
+				else
+					c.Color = Color3.fromRGB(160, 182, 166)
+				end
+			end
+		end
+		local hb = bone(double, "head")
+		local hcf = if hb then hb.WorldCFrame else (d:GetPivot() * CFrame.new(0, 5.2, 0))
+		local anchor = Instance.new("Part")
+		anchor.Name = "FliesAnchor"
+		anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+		anchor.Transparency = 1
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanTouch = false
+		anchor.CanQuery = false
+		anchor.CastShadow = false
+		anchor:SetAttribute("HeadBoneOffset", Vector3.new(0, 0.22, 0))
+		anchor.CFrame = hcf * CFrame.new(0, 0.22, 0)
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(165, 205, 140)
+		light.Range = 6.5
+		light.Brightness = 0.55
+		light.Shadows = false
+		light.Parent = anchor
+		local mist = Instance.new("ParticleEmitter")
+		mist.Name = "FlyMist"
+		mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		mist.Color = ColorSequence.new(Color3.fromRGB(78, 96, 66))
+		mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1.55) })
+		mist.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.94),
+			NumberSequenceKeypoint.new(0.35, 0.80),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		mist.Lifetime = NumberRange.new(1.5, 2.3)
+		mist.Rate = 4
+		mist.Speed = NumberRange.new(0.35, 0.8)
+		mist.SpreadAngle = Vector2.new(35, 35)
+		mist.LightInfluence = 0.5
+		mist.Parent = anchor
+		-- เสียงฝูงแมลงวันตอมของเกมเอง (flies_buzzing, queue966): GhostOnly -> เงียบตาเปล่า ดังเมื่อกด [G] เปิดตาทิพย์
+		local sfxGroup = game:GetService("SoundService"):FindFirstChild("SFX")
+		local buzz = Instance.new("Sound")
+		buzz.Name = "FlyBuzz"
+		buzz.SoundId = "rbxassetid://127541069704844"
+		buzz.Looped = true
+		buzz.Volume = 2.2
+		buzz.PlaybackSpeed = 1.0
+		buzz.RollOffMode = Enum.RollOffMode.InverseTapered
+		buzz.RollOffMinDistance = 8
+		buzz.RollOffMaxDistance = 36
+		if sfxGroup and sfxGroup:IsA("SoundGroup") then
+			buzz.SoundGroup = sfxGroup
+		end
+		buzz.Parent = anchor
+		buzz:Play()
+		anchor.Parent = double
+		-- ใช้แม่แบบแมลงมีปีกตัวเดียวกับที่ตอมหลอดไฟ (ReplicatedStorage.AmbientProps.Moth) ย่อขนาดเล็กและย้อมโทนดำ-เทาหม่นแบบแมลงวัน
+		local ambProps = ReplicatedStorage:FindFirstChild("AmbientProps")
+		local mothTmpl = ambProps and ambProps:FindFirstChild("Moth")
+		local hasMoth = mothTmpl ~= nil and mothTmpl:IsA("Model") and mothTmpl:FindFirstChild("Body") ~= nil
+		for i = 1, 16 do
+			local dir = if i % 2 == 0 then 1 else -1
+			local rad = 0.52 + (i % 5) * 0.17
+			local spd = dir * (2.8 + (i % 4) * 0.7)
+			local ph = i * 1.17
+			local yOff = -0.28 + ((i * 7) % 11) * 0.085
+			if hasMoth then
+				local flyModel = (mothTmpl :: Model):Clone()
+				flyModel.Name = "Fly_" .. i
+				local sc = 0.42 + (i % 3) * 0.08
+				pcall(function()
+					flyModel:ScaleTo(sc)
+				end)
+				for _, p in ipairs(flyModel:GetDescendants()) do
+					if p:IsA("BasePart") then
+						p.Anchored = true
+						p.CanCollide = false
+						p.CanTouch = false
+						p.CanQuery = false
+						p.CastShadow = false
+						p:SetAttribute("VeilSimpleFade", true)
+						local sa = p:FindFirstChildOfClass("SurfaceAppearance")
+						if p.Name == "WingL" or p.Name == "WingR" then
+							p.Color = Color3.fromRGB(78, 82, 74)
+							p.Transparency = 0.28
+							if sa then
+								pcall(function()
+									(sa :: any).Color = Color3.fromRGB(78, 82, 74)
+								end)
+							end
+							local hg = p:GetAttribute("Hinge")
+							if typeof(hg) == "Vector3" then
+								p:SetAttribute("Hinge", hg * sc)
+							end
+						else
+							p.Color = Color3.fromRGB(22, 20, 18)
+							p.Transparency = 0
+							if sa then
+								pcall(function()
+									(sa :: any).Color = Color3.fromRGB(22, 20, 18)
+								end)
+							end
+						end
+					end
+				end
+				flyModel:SetAttribute("FlyOrbit", true)
+				flyModel:SetAttribute("FlyRadius", rad)
+				flyModel:SetAttribute("FlySpeed", spd)
+				flyModel:SetAttribute("FlyPhase", ph)
+				flyModel:SetAttribute("FlyYOff", yOff)
+				flyModel:PivotTo(hcf * CFrame.new(math.cos(i) * 0.9, 0.2, math.sin(i) * 0.9))
+				flyModel.Parent = double
+			else
+				local fly = Instance.new("Part")
+				fly.Name = "Fly_" .. i
+				fly.Shape = Enum.PartType.Ball
+				fly.Size = Vector3.new(0.085, 0.065, 0.13)
+				fly.Material = Enum.Material.SmoothPlastic
+				fly.Color = Color3.fromRGB(18, 16, 14)
+				fly.Transparency = 0
+				fly.Anchored = true
+				fly.CanCollide = false
+				fly.CanTouch = false
+				fly.CanQuery = false
+				fly.CastShadow = false
+				fly:SetAttribute("FlyOrbit", true)
+				fly:SetAttribute("FlyRadius", rad)
+				fly:SetAttribute("FlySpeed", spd)
+				fly:SetAttribute("FlyPhase", ph)
+				fly:SetAttribute("FlyYOff", yOff)
+				fly.CFrame = hcf * CFrame.new(math.cos(i) * 0.9, 0.2, math.sin(i) * 0.9)
+				fly.Parent = double
+			end
+		end
+	elseif kind == "longneck" then
+		-- ผีคอยาว (Anomaly_LongNeck): คงกระดูก neck ไว้ระดับไหล่เดิม (ไม่ดึงไหล่ขึ้น) แล้วยกกระดูก head ขึ้นสูง +1.65 studs ให้ลำคอยืดเนียนเป็นเนื้อเดียว + ก้มหัวจ้องลงมา
+		double:SetAttribute("LongNeckDouble", true)
+		double:SetAttribute("TrackHeadParts", true)
+		local nb = bone(double, "neck")
+		local hb = bone(double, "head")
+		if nb then
+			nb.CFrame = nb.CFrame * CFrame.new(0, 0.04, 0)
+		end
+		if hb then
+			hb.CFrame = hb.CFrame * CFrame.new(0, 1.65, -0.06) * CFrame.Angles(math.rad(-14), 0, math.rad(-8))
+		end
+		local paleCol = Color3.fromRGB(168, 184, 174)
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("MeshPart") and (string.sub(c.Name, 1, 4) == "Body" or string.sub(c.Name, 1, 5) == "Lower" or string.sub(c.Name, 1, 5) == "Skin_") then
+				local sa = c:FindFirstChildOfClass("SurfaceAppearance")
+				if sa then
+					pcall(function()
+						(sa :: any).Color = paleCol
+					end)
+				else
+					c.Color = paleCol
+				end
+			end
+		end
+		local lamp = Instance.new("Part")
+		lamp.Name = "LongNeckLight"
+		lamp.Size = Vector3.new(0.2, 0.2, 0.2)
+		lamp.Transparency = 1
+		lamp.Anchored = true
+		lamp.CanCollide = false
+		lamp.CanTouch = false
+		lamp.CanQuery = false
+		lamp.CastShadow = false
+		lamp:SetAttribute("HeadBoneOffset", Vector3.new(0, 0.3, -1.25))
+		lamp.CFrame = (if hb then hb.WorldCFrame else d:GetPivot() * CFrame.new(0, 6.8, 0)) * CFrame.new(0, 0.3, -1.25)
+		local pl = Instance.new("PointLight")
+		pl.Color = Color3.fromRGB(185, 205, 198)
+		pl.Range = 6.0
+		pl.Brightness = 0.22
+		pl.Shadows = false
+		pl.Parent = lamp
+		lamp.Parent = double
+	elseif kind == "puppet" then
+		-- หุ่นเชิดสายสิญจน์ (Anomaly_Puppet): เปลี่ยนร่างเป็นหุ่นไม้แกะสลัก (Wood material + ข้อต่อลูกกลมไม้ + รอยขากรรไกรหุ่นเชิด) + สายสิญจน์ 5 เส้นพุ่งขึ้นฟ้า
+		double:SetAttribute("PuppetDouble", true)
+		double:SetAttribute("TrackHeadParts", true)
+		local nb = bone(double, "neck")
+		local hb = bone(double, "head")
+		if nb then
+			nb.CFrame = nb.CFrame * CFrame.Angles(math.rad(-12), 0, math.rad(14))
+		end
+		if hb then
+			hb.CFrame = hb.CFrame * CFrame.Angles(math.rad(-16), 0, math.rad(22))
+		end
+		-- ถอดงอบเฉพาะบนร่างผี + ถอด SurfaceAppearance ผิว/ผ้า ออกแล้วเปลี่ยนทุกชิ้นเป็นไม้แกะสลักเก่า (Enum.Material.Wood)
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("BasePart") and (string.sub(c.Name, 1, 4) == "Hat_" or string.find(string.lower(c.Name), "ngob")) then
+				c:Destroy()
+			elseif c:IsA("MeshPart") then
+				local sa = c:FindFirstChildOfClass("SurfaceAppearance")
+				if sa then
+					sa:Destroy()
+				end
+				c.Material = Enum.Material.Wood
+				c:SetAttribute("VeilSimpleFade", true)
+				if c.Name == "BodyHead" then
+					c.Color = Color3.fromRGB(168, 128, 86) -- ไม้สักเก่าส่วนหัวหุ่น
+				elseif c.Name == "BodyUpper" or string.sub(c.Name, 1, 5) == "Skin_" then
+					c.Color = Color3.fromRGB(144, 106, 68) -- ไม้ลำตัว/แขน
+				elseif string.sub(c.Name, 1, 5) == "Hair_" then
+					c.Color = Color3.fromRGB(64, 44, 28) -- ไม้สีเข้มส่วนผม
+				else
+					c.Color = Color3.fromRGB(112, 80, 52) -- ไม้ท่อนล่าง/ผ้าคาด
+				end
+			end
+		end
+		-- รอยผ่าขากรรไกรหุ่นเชิด + ตากลมดำแกะสลักบนหน้าหุ่นไม้ (ไม่มีลูกกลมแปะบนแขน เหลือเฉพาะร่างไม้แกะสลัก + หน้าหุ่น + สายสิญจน์)
+		local faceParts = {
+			{ name = "WoodEye_L", size = Vector3.new(0.10, 0.10, 0.06), off = Vector3.new(-0.14, 0.39, -0.42), col = Color3.fromRGB(20, 14, 10), ball = true },
+			{ name = "WoodEye_R", size = Vector3.new(0.10, 0.10, 0.06), off = Vector3.new(0.14, 0.39, -0.42), col = Color3.fromRGB(20, 14, 10), ball = true },
+			{ name = "WoodJaw_L", size = Vector3.new(0.028, 0.15, 0.045), off = Vector3.new(-0.11, 0.14, -0.41), col = Color3.fromRGB(46, 30, 18), ball = false },
+			{ name = "WoodJaw_R", size = Vector3.new(0.028, 0.15, 0.045), off = Vector3.new(0.11, 0.14, -0.41), col = Color3.fromRGB(46, 30, 18), ball = false },
+			{ name = "WoodMouth", size = Vector3.new(0.22, 0.028, 0.045), off = Vector3.new(0, 0.21, -0.42), col = Color3.fromRGB(42, 26, 16), ball = false },
+		}
+		local hBaseCF = if hb then hb.WorldCFrame else (d:GetPivot() * CFrame.new(0, 5.2, 0))
+		for _, fp in ipairs(faceParts) do
+			local p = Instance.new("Part")
+			p.Name = fp.name
+			if fp.ball then
+				p.Shape = Enum.PartType.Ball
+			end
+			p.Size = fp.size
+			p.Material = Enum.Material.Wood
+			p.Color = fp.col
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+			p.CastShadow = false
+			p:SetAttribute("HeadBoneOffset", fp.off)
+			p:SetAttribute("VeilSimpleFade", true)
+			p.CFrame = hBaseCF * CFrame.new(fp.off)
+			p.Parent = double
+		end
+		-- ผูกปลายล่างของสายสิญจน์ (beam.Attachment0) เข้ากับตัว Bone จริงโดยตรง (Bone เป็น subclass ของ Attachment!)
+		--   ทำให้สายสิญจน์ติดแนบกับข้อมือ/ไหล่/หัวจริงหลัง IKControl ทุกเฟรม ไม่มีทางลอยหลุดจากแขนบนมอไซค์/รถ/คนเดิน!
+		local stringSpecs = {
+			{ name = "PuppetStr_head", boneName = "head", lit = true },
+			{ name = "PuppetStr_armL", boneName = "upper_arm.L", lit = false },
+			{ name = "PuppetStr_armR", boneName = "upper_arm.R", lit = false },
+			{ name = "PuppetStr_handL", boneName = "hand.L", lit = false },
+			{ name = "PuppetStr_handR", boneName = "hand.R", lit = false },
+		}
+		for _, spec in ipairs(stringSpecs) do
+			local tb = bone(double, spec.boneName)
+			if tb then
+				local startPos = tb.WorldPosition
+				local anchor = Instance.new("Part")
+				anchor.Name = spec.name
+				anchor.Size = Vector3.new(0.15, 0.15, 0.15)
+				anchor.Transparency = 1
+				anchor.Anchored = true
+				anchor.CanCollide = false
+				anchor.CanTouch = false
+				anchor.CanQuery = false
+				anchor.CastShadow = false
+				anchor.CFrame = CFrame.new(startPos)
+				anchor:SetAttribute("PuppetString", true)
+				anchor:SetAttribute("TrackBone", spec.boneName)
+				local top = Instance.new("Attachment")
+				top.Name = "Top"
+				top.Position = Vector3.new(0, 32, 0)
+				top.Parent = anchor
+				local beam = Instance.new("Beam")
+				beam.Name = "SaiSinBeam"
+				beam.Attachment0 = tb
+				beam.Attachment1 = top
+				beam.CurveSize0 = 0
+				beam.CurveSize1 = 0
+				beam.Width0 = 0.032
+				beam.Width1 = 0.018
+				beam.FaceCamera = true
+				beam.Color = ColorSequence.new(Color3.fromRGB(235, 228, 206))
+				beam.LightEmission = 0.25
+				beam.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.12),
+					NumberSequenceKeypoint.new(0.5, 0.32),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				beam.Enabled = true
+				beam.Parent = anchor
+				if spec.lit then
+					local pl = Instance.new("PointLight")
+					pl.Color = Color3.fromRGB(225, 195, 145)
+					pl.Range = 6.5
+					pl.Brightness = 0.35
+					pl.Shadows = false
+					pl.Parent = anchor
+				end
+				anchor.Parent = double
+			end
+		end
+	elseif kind == "prayback" then
+		-- ผีพนมมือสวนกลับ (Anomaly_PrayBack): ปลด IK มือออกจากแฮนด์แล้วยกแขนพนมมือสวดสวนผู้เล่น (จัดกระดูกแขนใน client/HumanEmotesRunner) + เสียงสวดทุ้มหลอน 3D
+		double:SetAttribute("PrayBackDouble", true)
+		double:SetAttribute("TrackHeadParts", true)
+		local gac = double:FindFirstChildOfClass("AnimationController")
+		if gac then
+			for _, ik in ipairs(gac:GetChildren()) do
+				if ik:IsA("IKControl") and ik.EndEffector and (ik.EndEffector.Name == "hand.L" or ik.EndEffector.Name == "hand.R") then
+					ik:Destroy()
+				end
+			end
+		end
+		-- ยึดจุดเป้าหมาย IK มือทั้งสองข้างไว้กึ่งกลางหน้าอก (client/HumanEmotesRunner ขยับตามกระดูก chest ทุกเฟรม)
+		--   ใช้ร่วมกับคลิป pray (Action2) ที่จัดนิ้วตรง -> ฝ่ามือประกบชิดกึ่งกลางอกเป๊ะทุกหุ่น (หนุ่ม/สาว/ตา/ยาย) ไม่กางไม่ไขว้
+		if gac then
+			local cb = bone(double, "chest")
+			local prayAnchor = Instance.new("Part")
+			prayAnchor.Name = "PrayHandsAnchor"
+			prayAnchor.Size = Vector3.new(0.2, 0.2, 0.2)
+			prayAnchor.Transparency = 1
+			prayAnchor.Anchored = true
+			prayAnchor.CanCollide = false
+			prayAnchor.CanTouch = false
+			prayAnchor.CanQuery = false
+			prayAnchor.CastShadow = false
+			prayAnchor:SetAttribute("PrayChestAnchor", true)
+			local chestPos = if cb then cb.WorldPosition else (d:GetPivot().Position + Vector3.new(0, 4.3, 0))
+			prayAnchor.CFrame = CFrame.new(chestPos) * d:GetPivot().Rotation
+			prayAnchor.Parent = double
+			-- ฝ่ามือประกบหน้าอก: +Y = ปลายนิ้วชี้ขึ้นเอียงไปหน้านิดๆ (~20°), +Z = หน้าฝ่ามือหันเข้าหากัน (ซ้ายหัน +X, ขวาหัน -X)
+			local waiUp = Vector3.new(0, 0.94, -0.34).Unit
+			for _, pair in ipairs({ { "L", -1 }, { "R", 1 } }) do
+				local sfx = pair[1] :: string
+				local side = pair[2] :: number
+				local armRoot = bone(double, "upper_arm." .. sfx)
+				local handB = bone(double, "hand." .. sfx)
+				if armRoot and handB then
+					local palmNormal = Vector3.new(-side, 0, 0) -- L(-1) หันฝ่ามือไป +X · R(+1) หันฝ่ามือไป -X
+					local handX = waiUp:Cross(palmNormal).Unit
+					local tgt = Instance.new("Attachment")
+					tgt.Name = "PrayHandTarget_" .. sfx
+					tgt.CFrame = CFrame.fromMatrix(Vector3.new(0.04 * side, 0.22, -0.90), handX, waiUp, palmNormal)
+					tgt.Parent = prayAnchor
+					local pole = Instance.new("Attachment")
+					pole.Name = "PrayElbowPole_" .. sfx
+					pole.Position = Vector3.new(1.05 * side, -0.82, -0.32)
+					pole.Parent = prayAnchor
+					local ik = Instance.new("IKControl")
+					ik.Name = "IK_Pray_" .. sfx
+					ik.Type = Enum.IKControlType.Transform
+					ik.ChainRoot = armRoot
+					ik.EndEffector = handB
+					ik.Target = tgt
+					ik.Pole = pole
+					ik.Weight = 1
+					ik.Parent = gac
+				end
+			end
+		end
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("MeshPart") and (string.sub(c.Name, 1, 4) == "Body" or string.sub(c.Name, 1, 5) == "Lower" or string.sub(c.Name, 1, 5) == "Skin_") then
+				local sa = c:FindFirstChildOfClass("SurfaceAppearance")
+				if sa then
+					pcall(function()
+						(sa :: any).Color = Color3.fromRGB(166, 186, 178)
+					end)
+				else
+					c.Color = Color3.fromRGB(166, 186, 178)
+				end
+			end
+		end
+		local hb = bone(double, "head")
+		local lamp = Instance.new("Part")
+		lamp.Name = "PrayBackLight"
+		lamp.Size = Vector3.new(0.2, 0.2, 0.2)
+		lamp.Transparency = 1
+		lamp.Anchored = true
+		lamp.CanCollide = false
+		lamp.CanTouch = false
+		lamp.CanQuery = false
+		lamp.CastShadow = false
+		lamp:SetAttribute("HeadBoneOffset", Vector3.new(0, -0.35, -0.8))
+		lamp.CFrame = (if hb then hb.WorldCFrame else d:GetPivot() * CFrame.new(0, 4.8, 0)) * CFrame.new(0, -0.35, -0.8)
+		local pl = Instance.new("PointLight")
+		pl.Color = Color3.fromRGB(235, 200, 125)
+		pl.Range = 5
+		pl.Brightness = 0.22
+		pl.Shadows = false
+		pl.Parent = lamp
+		-- เสียงสวดล้อเลียนเล่นเฉพาะฝั่ง Client ของแต่ละคน (client/PrayerController) ให้ล้อตามเสียงและจังหวะของคนสวดคนนั้นโดยตรง
+		lamp.Parent = double
+	elseif kind == "contorted" then
+		-- ผีร่างบิด (Anomaly_Contorted): บิดกระดูกสันหลัง อก ไหล่ แขน ศอก คอ หัว ให้ผิดรูปผิดมุม (ไม่มีเลือด/แผล ปลอดภัยกฎ Roblox)
+		--   ปลด IKControl มือจับแฮนด์บนร่างผี เพื่อให้แขนหักงอได้อิสระแม้ลูกค้าขี่มอเตอร์ไซค์มา
+		double:SetAttribute("ContortedDouble", true)
+		double:SetAttribute("TrackHeadParts", true)
+		local gac = double:FindFirstChildOfClass("AnimationController")
+		if gac then
+			for _, ik in ipairs(gac:GetChildren()) do
+				if ik:IsA("IKControl") and ik.EndEffector and (ik.EndEffector.Name == "hand.L" or ik.EndEffector.Name == "hand.R") then
+					ik:Destroy()
+				end
+			end
+		end
+		for _, c in ipairs(double:GetChildren()) do
+			if c:IsA("MeshPart") and (string.sub(c.Name, 1, 4) == "Body" or string.sub(c.Name, 1, 5) == "Lower" or string.sub(c.Name, 1, 5) == "Skin_") then
+				local sa = c:FindFirstChildOfClass("SurfaceAppearance")
+				if sa then
+					pcall(function()
+						(sa :: any).Color = Color3.fromRGB(162, 178, 170)
+					end)
+				else
+					c.Color = Color3.fromRGB(162, 178, 170)
+				end
+			end
+		end
+		-- หมุนกระดูกแต่ละท่อนในพิกัดตัวละคร (ใช้ได้ตรงมุมทุกหุ่นทั้งชาย/หญิง/คนแก่/เด็ก)
+		local charRot = d:GetPivot().Rotation
+		local function twistBone(bname: string, rx: number, ry: number, rz: number)
+			local b = bone(double, bname)
+			if not b then
+				return
+			end
+			local wRot = charRot * CFrame.Angles(math.rad(rx), math.rad(ry), math.rad(rz)) * charRot:Inverse()
+			local bRot = b.WorldCFrame.Rotation
+			b.CFrame = b.CFrame * (bRot:Inverse() * wRot * bRot)
+		end
+		-- เอว–อกบิดเป็นรูปตัว S (ไหล่ซ้ายยกสูง ไหล่ขวาตกต่ำ) + คอพับเอียงเกือบชิดไหล่ + แขนศอกหักงอผิดธรรมชาติ
+		twistBone("spine", -10, 20, -24)
+		twistBone("chest", 16, -34, 32)
+		twistBone("neck", -18, 26, -30)
+		twistBone("head", 14, -20, -48)
+		twistBone("shoulder.L", 0, 0, 24)
+		twistBone("upper_arm.L", 38, 28, 52)
+		twistBone("forearm.L", -78, 22, -38)
+		twistBone("hand.L", 52, 0, -42)
+		twistBone("shoulder.R", 0, 0, -26)
+		twistBone("upper_arm.R", -32, -40, -44)
+		twistBone("forearm.R", -92, -18, 34)
+		twistBone("hand.R", -55, 0, 38)
+
+		local hb = bone(double, "head")
+		local lamp = Instance.new("Part")
+		lamp.Name = "ContortedLight"
+		lamp.Size = Vector3.new(0.2, 0.2, 0.2)
+		lamp.Transparency = 1
+		lamp.Anchored = true
+		lamp.CanCollide = false
+		lamp.CanTouch = false
+		lamp.CanQuery = false
+		lamp.CastShadow = false
+		lamp:SetAttribute("HeadBoneOffset", Vector3.new(0, 0.15, -1.0))
+		lamp.CFrame = (if hb then hb.WorldCFrame else d:GetPivot() * CFrame.new(0, 5.0, 0)) * CFrame.new(0, 0.15, -1.0)
+		local pl = Instance.new("PointLight")
+		pl.Color = Color3.fromRGB(180, 198, 212)
+		pl.Range = 6.0
+		pl.Brightness = 0.22
+		pl.Shadows = false
+		pl.Parent = lamp
+		lamp.Parent = double
 	elseif kind == "pale" then
 		for _, c in ipairs(double:GetChildren()) do
 			if string.sub(c.Name, 1, 4) == "Body" or string.sub(c.Name, 1, 5) == "Lower" or string.sub(c.Name, 1, 5) == "Skin_" then
@@ -1229,6 +1698,32 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 		rig.current = nil
 		if cur then
 			HumanNPC.Play(m, cur)
+		end
+		-- ผีพนมมือสวนกลับ (Anomaly_PrayBack): เล่นคลิปพนมมือจริง (HumanAnimIds.human_base.pray, Action2 ทับเฉพาะช่วงบน+นิ้วครบ 30 ข้อ)
+		if kind == "prayback" then
+			local prayId = (animIds("human_base") :: any).pray
+			if type(prayId) == "string" and #prayId > 0 then
+				local animObj = Instance.new("Animation")
+				animObj.AnimationId = prayId
+				task.spawn(function()
+					local t0 = os.clock()
+					while double.Parent and not double:IsDescendantOf(workspace) and os.clock() - t0 < 20 do
+						task.wait(0.1)
+					end
+					if not double:IsDescendantOf(workspace) then
+						animObj:Destroy()
+						return
+					end
+					local okP, tr = pcall(function()
+						return (animator :: Animator):LoadAnimation(animObj)
+					end)
+					if okP and tr then
+						tr.Priority = Enum.AnimationPriority.Action2
+						tr.Looped = true
+						tr:Play(0.1)
+					end
+				end)
+			end
 		end
 	end
 	return double, real

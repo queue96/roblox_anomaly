@@ -8,6 +8,7 @@
 --       ต้องเดินกลับไปกดปุ่มที่เครื่องใหม่ (ความคืบหน้าที่ทำไว้ยังอยู่) กดซ้ำได้หลังพ้น ShockCooldown
 --   (หน้าจอมินิเกม: client/GeneratorMinigame.client.luau)  ช่วยกันซ่อมได้หลายคน ความคืบหน้ารวมกัน
 -- สถานะไฟ: ReplicatedStorage attribute "PowerOn" (client ใช้ปิดแมลงเม่า / เสียง ฯลฯ ได้)
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -44,6 +45,7 @@ local runSound: Sound? = nil
 local prompt: ProximityPrompt? = nil
 
 ReplicatedStorage:SetAttribute("PowerOn", true)
+ReplicatedStorage:SetAttribute("PowerOutPattern", nil)
 
 local function generator(): Model?
 	return Workspace:FindFirstChild("Generator") :: Model?
@@ -163,12 +165,27 @@ local function setDark(on: boolean)
 end
 
 -- silent = ไม่มีเสียงคัตเอาต์ตัด (ตอนเริ่มคืน: ไฟดับรอสตาร์ทเครื่องอยู่แล้ว ไม่ให้ได้ยินเสียงกระแทกตอนโหลดเข้าเกม)
-function Power.Cut(silent: boolean?)
+-- forcedPattern = "Scarecrow" | "PhiPhong" | "Punish" (ไม่ใส่ = สุ่ม 50-50 ระหว่างหุ่นไล่กา+ทุ่งห่อศพ กับ ผีโพง)
+function Power.Cut(silent: boolean?, forcedPattern: string?)
 	if not powerOn then
 		return
 	end
+	local pattern: string? = nil
+	if not silent then
+		if forcedPattern == "Scarecrow" or forcedPattern == "PhiPhong" or forcedPattern == "Punish" then
+			pattern = forcedPattern
+		elseif #CollectionService:GetTagged("Kongkoi") > 0 then
+			pattern = "Scarecrow" -- กันเกิดชนกับกองกอยที่อยู่ในฉากอยู่แล้ว
+		else
+			-- เช็ก NightCast ประจำคืน (ห้องมือใหม่หรือคืนที่ไม่มีผีโพงในชุดประจำคืน -> ใช้แพทเทิร์นหุ่นไล่กา)
+			local cast = ReplicatedStorage:GetAttribute("NightCast")
+			local allowPhiPhong = type(cast) ~= "string" or string.find("," .. cast .. ",", ",PhiPhong,", 1, true) ~= nil
+			pattern = if allowPhiPhong and math.random() < 0.5 then "PhiPhong" else "Scarecrow"
+		end
+	end
 	powerOn = false
 	progress = 0
+	ReplicatedStorage:SetAttribute("PowerOutPattern", pattern)
 	ReplicatedStorage:SetAttribute("PowerOn", false)
 	if runSound then
 		runSound:Stop()
@@ -192,7 +209,30 @@ function Power.Cut(silent: boolean?)
 	if prompt then
 		prompt.Enabled = true
 	end
-	print("⚡ ไฟร้านดับ! ต้องไปสตาร์ทเครื่องปั่นไฟ")
+	print("⚡ ไฟร้านดับ! ต้องไปสตาร์ทเครื่องปั่นไฟ" .. (if pattern then " (แพทเทิร์น: " .. pattern .. ")" else ""))
+end
+
+-- ตัดไฟลงโทษ (เช่น เปิดไฟร้านใส่ผีโพง): ดับไฟกลับ ลดแถบซ่อมเหลือ keepProgress (ค่าเริ่มต้น 50%) และไม่สุ่มแพทเทิร์นไฟดับใหม่
+function Power.PunishCut(keepProgress: number?)
+	powerOn = false
+	progress = math.clamp(keepProgress or 0.5, 0, 0.95)
+	ReplicatedStorage:SetAttribute("PowerOutPattern", "Punish")
+	ReplicatedStorage:SetAttribute("PowerOn", false)
+	if runSound then
+		runSound:Stop()
+	end
+	GenRemote:FireAllClients("close")
+	table.clear(sessions)
+	for _, s in ipairs(cutSounds()) do
+		s.TimePosition = 0
+		s:Play()
+	end
+	setDark(true)
+	setNeon(false)
+	if prompt then
+		prompt.Enabled = true
+	end
+	print(("⚡ ไฟร้านถูกตัดลงโทษ! แถบเครื่องปั่นไฟเหลือ %d%%"):format(math.floor(progress * 100 + 0.5)))
 end
 
 -- เสียงเครื่องปั่นไฟเดิน: เปิดตั้งแต่เริ่มเกม (ไฟติดอยู่ = เครื่องเดินอยู่) และตอนสตาร์ทติดหลังไฟดับ
@@ -227,6 +267,7 @@ function Power.Restore()
 		return
 	end
 	powerOn = true
+	ReplicatedStorage:SetAttribute("PowerOutPattern", nil)
 	ReplicatedStorage:SetAttribute("PowerOn", true)
 	setDark(not breakerOn)
 	setNeon(true)
@@ -457,7 +498,8 @@ function Power.Start(active: () -> boolean, calm: (() -> boolean)?)
 			while not (powerOn and active()) do
 				task.wait(1)
 			end
-			local c = Power.Config.CutEvery
+			local Diff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty"))
+			local c = Diff.Get(ReplicatedStorage:GetAttribute("NightMode") :: string?).powerCutEvery or Power.Config.CutEvery
 			local duration = math.random(c[1], c[2])
 			local t0 = os.clock()
 			while os.clock() - t0 < duration and powerOn and active() do

@@ -88,6 +88,81 @@ AdminRemote.OnServerEvent:Connect(function(p: Player, cmd: any)
 		print(string.format("🛠️ [Admin %s] %s", p.Name, cmd))
 		return
 	end
+	-- ผีโพง (server/PhiPhong): แพทเทิร์นไฟดับที่ 2 (เห็นกันทุกคน)
+	local pp = string.match(cmd, "^phiphong:(%w+)$")
+	if pp == "show" or pp == "powercut" or pp == "hide" then
+		local ev = game:GetService("ServerStorage"):FindFirstChild("PhiPhongCmd") :: BindableEvent?
+		if ev then
+			ev:Fire(pp)
+		end
+		print(string.format("🛠️ [Admin %s] %s", p.Name, cmd))
+		return
+	end
+	-- ผีขี่คอเพื่อน (server/ShoulderGhost): เกาะตัวเอง / เกาะเพื่อน / ปลดออก
+	local sg = string.match(cmd, "^shoulder:(%w+)$")
+	if sg == "self" or sg == "other" or sg == "hide" then
+		local ev = ServerStorage:FindFirstChild("ShoulderGhostTest") :: BindableEvent?
+		if ev then
+			if sg == "hide" then
+				ev:Fire("hide")
+			elseif sg == "other" then
+				local target: Player = p
+				for _, other in ipairs(Players:GetPlayers()) do
+					if other ~= p then
+						target = other
+						break
+					end
+				end
+				ev:Fire(target)
+			else
+				ev:Fire(p)
+			end
+		end
+		print(string.format("🛠️ [Admin %s] %s", p.Name, cmd))
+		return
+	end
+	-- ผีพรายจำแลง (server/Doppelganger): สุ่ม / เจาะจง 4 แพทเทิร์น / ซ่อน
+	local dp = string.match(cmd, "^doppel:(%w+)$")
+	if dp == "random" or dp == "BlackoutIntruder" or dp == "PumpLoiter" or dp == "ShrineWatcher" or dp == "BackPathPasser" or dp == "hide" then
+		local ev = ServerStorage:FindFirstChild("DoppelgangerTest") :: BindableEvent?
+		if ev then
+			ev:Fire(if dp == "random" then nil else dp, p)
+		end
+		print(string.format("🛠️ [Admin %s] %s", p.Name, cmd))
+		return
+	end
+	-- โหมดคืน / ระดับห้อง / สุ่มชุดผีประจำคืนใหม่ (NightCast)
+	local nm = string.match(cmd, "^nightmode:(%w+)$")
+	local rt = string.match(cmd, "^roomtier:(%w+)$")
+	if nm == "nightmare" or nm == "normal" or nm == "auto" or rt == "newbie" or rt == "veteran" or cmd == "nightcast:reroll" then
+		if nm == "auto" then
+			ReplicatedStorage:SetAttribute("ForceMode", nil)
+			ReplicatedStorage:SetAttribute("ForceRoomTier", nil)
+		elseif nm then
+			ReplicatedStorage:SetAttribute("ForceMode", nm)
+		elseif rt then
+			ReplicatedStorage:SetAttribute("ForceRoomTier", rt)
+		end
+		local okLoop, loop = pcall(function()
+			return require(script.Parent:WaitForChild("CoreLoop")) :: any
+		end)
+		if okLoop and loop then
+			if cmd == "nightcast:reroll" and loop.RollNightCast then
+				local curMode = ReplicatedStorage:GetAttribute("NightMode")
+				local curTier = ReplicatedStorage:GetAttribute("RoomTier")
+				loop.RollNightCast(if type(curMode) == "string" then curMode else "normal", curTier ~= "newbie")
+			elseif loop.ApplyMode then
+				loop.ApplyMode(false)
+			end
+			if loop.Big and loop.Big.roll then
+				loop.Big.roll()
+			end
+		elseif nm and nm ~= "auto" then
+			ReplicatedStorage:SetAttribute("NightMode", nm)
+		end
+		print(string.format("🛠️ [Admin %s] %s", p.Name, cmd))
+		return
+	end
 	if cmd == "scarecrow:move" or cmd == "scarecrow:home" then
 		local ev = game:GetService("ServerStorage"):FindFirstChild("ScarecrowRoamCmd") :: BindableEvent?
 		if ev then

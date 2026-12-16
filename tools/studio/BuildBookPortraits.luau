@@ -687,6 +687,347 @@ local SCENES: { [string]: () -> ...any } = {
 		end
 		return m, m:GetPivot(), 22, 0.58, 1.12
 	end,
+	Big_MaeNak = function()
+		if GHOSTS:FindFirstChild("MaeNak") then
+			local m = GHOSTS.MaeNak:Clone()
+			local cf, sz = m:GetBoundingBox()
+			local yaw = math.rad(tonumber(m:GetAttribute("FaceYaw")) or 0)
+			local feet = CFrame.new(cf.Position.X, cf.Position.Y - sz.Y / 2, cf.Position.Z) * CFrame.Angles(0, yaw, 0)
+			return m, feet, 18, 0.56, 1.02
+		end
+		local m = ghost("ghost_mae_nak", "nak_cradle", 0.3)
+		return m, m:GetPivot(), 18, 0.54, 1.02
+	end,
+	Scenery_PhiPhong = function()
+		local tpl = GHOSTS:FindFirstChild("ghost_phiphong")
+		if tpl and tpl:IsA("Model") then
+			local m = tpl:Clone()
+			local cf, sz = m:GetBoundingBox()
+			local yaw = math.rad(tonumber(m:GetAttribute("FaceYaw")) or 0)
+			local feet = CFrame.new(cf.Position.X, cf.Position.Y - sz.Y / 2, cf.Position.Z) * CFrame.Angles(0, yaw, 0)
+			local pr = feet.Rotation
+			-- ท่าชะงักนั่งคุกเข่าจ้องกล้อง (ALERT จาก client/PhiPhongAnim)
+			local alertPose: { [string]: { number } } = {
+				hips = { -48, 0, 0 }, spine = { 8, 0, 0 }, chest = { 10, 0, 0 },
+				neck = { 26, 0, 0 }, head = { 18, 0, 0 },
+				["upper_arm.L"] = { 72, 0, -6 }, ["upper_arm.R"] = { 72, 0, 6 },
+				["forearm.L"] = { -26, 0, 0 }, ["forearm.R"] = { -26, 0, 0 },
+				["hand.L"] = { 40, 0, 0 }, ["hand.R"] = { 40, 0, 0 },
+				["thigh.L"] = { 58, 0, 4 }, ["thigh.R"] = { 58, 0, -4 },
+				["shin.L"] = { -90, 0, 0 }, ["shin.R"] = { -90, 0, 0 },
+				["foot.L"] = { -40, 0, 0 }, ["foot.R"] = { -40, 0, 0 },
+			}
+			for bname, ang in pairs(alertPose) do
+				poseBone(m, pr, bname, ang[1], ang[2], ang[3])
+			end
+			-- จมูกเรืองแสงสีเขียวอ่อน (เอกลักษณ์ผีโพง)
+			local nb = bone(m, "nose_glow") or bone(m, "head")
+			local noseCol = Color3.fromRGB(145, 255, 115)
+			local k = math.max(0.5, sz.Y / 5.2)
+			if nb then
+				eyeBall(m, "PhiPhongNoseOrb", nb.WorldCFrame, 0.16 * k, noseCol)
+			else
+				eyeBall(m, "PhiPhongNoseOrb", feet * CFrame.new(0, sz.Y * 0.56, -sz.Z * 0.45), 0.16 * k, noseCol)
+			end
+			return m, feet, 22
+		end
+		-- สำรองถ้ายังไม่มี ghost_phiphong: เงาคลานพร้อมจุดเรืองเขียวที่จมูก
+		local m = ghost("ghost_shadow", "ghost_idle", 0.3)
+		local hb = bone(m, "head")
+		if hb then
+			eyeBall(m, "PhiPhongNoseOrb", hb.WorldCFrame * CFrame.new(0, 0.12, -0.42), 0.16, Color3.fromRGB(145, 255, 115))
+		end
+		return m, m:GetPivot(), 20
+	end,
+	Scenery_ShoulderGhost = function()
+		local g = Instance.new("Model")
+		local host = human({ char = "human_base", outfit = "wan_denim", hair = "student", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(host, 0.88)
+		end
+		local rot = host:GetPivot().Rotation
+		host:PivotTo(rot)
+		host.Parent = g
+		local neck = bone(host, "neck")
+		local m = GHOSTS.ghost_child:Clone()
+		local off = hipsOffset(m)
+		local R = math.rad
+		local pose = {
+			["hips"] = CFrame.Angles(R(-4), 0, 0), ["spine"] = CFrame.Angles(R(-6), 0, 0), ["chest"] = CFrame.Angles(R(-6), 0, 0),
+			["neck"] = CFrame.Angles(R(16), 0, 0), ["head"] = CFrame.Angles(R(14), 0, R(-12)),
+			["thigh.L"] = CFrame.Angles(R(-82), R(14), R(-24)), ["thigh.R"] = CFrame.Angles(R(-82), R(-14), R(24)),
+			["shin.L"] = CFrame.Angles(R(72), 0, R(8)), ["shin.R"] = CFrame.Angles(R(72), 0, R(-8)),
+			["foot.L"] = CFrame.Angles(R(-10), 0, 0), ["foot.R"] = CFrame.Angles(R(-10), 0, 0),
+			["upper_arm.L"] = CFrame.Angles(R(-40), R(20), R(60)), ["upper_arm.R"] = CFrame.Angles(R(-40), R(-20), R(-60)),
+			["forearm.L"] = CFrame.Angles(R(55), R(35), R(92)), ["forearm.R"] = CFrame.Angles(R(55), R(-35), R(-92)),
+			["hand.L"] = CFrame.Angles(R(22), 0, 0), ["hand.R"] = CFrame.Angles(R(22), 0, 0),
+		}
+		for _, b in ipairs(m:GetDescendants()) do
+			if b:IsA("Bone") and pose[b.Name] then
+				b.CFrame = b.CFrame * pose[b.Name]
+			end
+		end
+		for _, c in ipairs(m:GetDescendants()) do
+			if c:IsA("MeshPart") and c.Name ~= "RootPart" then
+				local sa = c:FindFirstChildOfClass("SurfaceAppearance")
+				if sa then
+					pcall(function()
+						(sa :: any).Color = Color3.fromRGB(148, 178, 168)
+					end)
+				else
+					c.Color = Color3.fromRGB(148, 178, 168)
+				end
+			end
+		end
+		if neck then
+			m:PivotTo(CFrame.new(neck.WorldPosition) * rot * CFrame.new(0, 0.30, 0.30) * CFrame.new(-off))
+		end
+		m.Parent = g
+		return g, rot, -24, 0.68, 0.72
+	end,
+	Scenery_Doppelganger = function()
+		local m = human({ char = "human_base", outfit = "red_shirt", hair = "side_part", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(m, 0.88)
+		end
+		tintSkin(m, Color3.fromRGB(168, 186, 178))
+		local nb, hb = bone(m, "neck"), bone(m, "head")
+		if nb then
+			nb.CFrame = nb.CFrame * CFrame.Angles(math.rad(-8), 0, math.rad(16))
+		end
+		if hb then
+			hb.CFrame = hb.CFrame * CFrame.Angles(math.rad(-6), math.rad(8), math.rad(26))
+		end
+		return m, m:GetPivot(), 14, 0.72, 0.58
+	end,
+	Anomaly_Flies = function()
+		local m = human({ char = "human_elder_male", outfit = "mohom", hair = "bald_grey", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_elder_male", "idle") then
+			armsDown(m, 0.88)
+		end
+		tintSkin(m, Color3.fromRGB(160, 182, 166))
+		local hb = bone(m, "head")
+		local hpos = if hb then hb.WorldPosition + Vector3.new(0, 0.25, 0) else (m:GetPivot().Position + Vector3.new(0, 5.1, 0))
+		local ambProps = RS:FindFirstChild("AmbientProps")
+		local mothTmpl = ambProps and ambProps:FindFirstChild("Moth")
+		local hasMoth = mothTmpl ~= nil and mothTmpl:IsA("Model") and mothTmpl:FindFirstChild("Body") ~= nil
+		local offsets = {
+			Vector3.new(-0.75, 0.45, -0.35), Vector3.new(0.72, 0.32, -0.45), Vector3.new(-0.45, 0.72, -0.20),
+			Vector3.new(0.48, 0.65, -0.25), Vector3.new(-0.85, -0.05, -0.25), Vector3.new(0.82, 0.05, -0.30),
+			Vector3.new(0.10, 0.82, -0.40), Vector3.new(-0.55, -0.32, -0.50), Vector3.new(0.55, -0.25, -0.45),
+			Vector3.new(-0.18, 0.35, -0.72),
+		}
+		for i, off in ipairs(offsets) do
+			local pos = hpos + off
+			if hasMoth then
+				local f = (mothTmpl :: Model):Clone()
+				f.Name = "Fly_" .. i
+				pcall(function()
+					f:ScaleTo(0.48)
+				end)
+				for _, p in ipairs(f:GetDescendants()) do
+					if p:IsA("BasePart") then
+						p.Anchored = true
+						if p.Name == "WingL" or p.Name == "WingR" then
+							p.Color = Color3.fromRGB(78, 82, 74)
+							p.Transparency = 0.28
+						else
+							p.Color = Color3.fromRGB(22, 20, 18)
+							p.Transparency = 0
+						end
+					end
+				end
+				f:PivotTo(CFrame.new(pos) * CFrame.Angles(0, i * 0.9, 0))
+				f.Parent = m
+			else
+				local p = Instance.new("Part")
+				p.Name = "Fly_" .. i
+				p.Shape = Enum.PartType.Ball
+				p.Size = Vector3.new(0.09, 0.07, 0.13)
+				p.Material = Enum.Material.SmoothPlastic
+				p.Color = Color3.fromRGB(18, 16, 14)
+				p.CFrame = CFrame.new(pos)
+				p.Anchored = true
+				p.Parent = m
+			end
+		end
+		return m, m:GetPivot(), 14, 0.78, 0.56
+	end,
+	Anomaly_LongNeck = function()
+		local m = human({ char = "human_base", outfit = "wan_flannel", hair = "side_part", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(m, 0.88)
+		end
+		tintSkin(m, Color3.fromRGB(168, 184, 174))
+		local nb, hb = bone(m, "neck"), bone(m, "head")
+		if nb then
+			nb.CFrame = nb.CFrame * CFrame.new(0, 0.04, 0)
+		end
+		if hb then
+			hb.CFrame = hb.CFrame * CFrame.new(0, 1.65, -0.06) * CFrame.Angles(math.rad(-14), 0, math.rad(-8))
+		end
+		return m, m:GetPivot(), 20, 0.64, 0.84
+	end,
+	Anomaly_Puppet = function()
+		local m = human({ char = "human_base", outfit = "mohom", hair = "student", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(m, 0.82)
+		end
+		local nb, hb = bone(m, "neck"), bone(m, "head")
+		if nb then
+			nb.CFrame = nb.CFrame * CFrame.Angles(math.rad(-12), 0, math.rad(14))
+		end
+		if hb then
+			hb.CFrame = hb.CFrame * CFrame.Angles(math.rad(-14), 0, math.rad(18))
+		end
+		-- พื้นผิวไม้แกะสลัก (เหมือน HumanNPC.MakeDouble "puppet")
+		local woodSkin = Color3.fromRGB(178, 142, 102)
+		local woodDark = Color3.fromRGB(122, 92, 64)
+		for _, c in ipairs(m:GetChildren()) do
+			if c:IsA("MeshPart") and c.Name ~= "RootPart" then
+				for _, sub in ipairs(c:GetChildren()) do
+					if sub:IsA("SurfaceAppearance") then
+						sub:Destroy()
+					end
+				end
+				c.TextureID = ""
+				c.Material = Enum.Material.Wood
+				if c.Name == "BodyHead" or c.Name == "Body" or string.sub(c.Name, 1, 5) == "Skin_" then
+					c.Color = woodSkin
+				else
+					c.Color = woodDark
+				end
+			end
+		end
+		-- ตาไม้แกะ + รอยปากหุ่นเชิด
+		if hb then
+			local hcf = hb.WorldCFrame
+			local carveCol = Color3.fromRGB(48, 34, 22)
+			for _, side in ipairs({ -1, 1 }) do
+				local eye = Instance.new("Part")
+				eye.Name = "WoodEye_" .. side
+				eye.Shape = Enum.PartType.Ball
+				eye.Size = Vector3.new(0.095, 0.095, 0.06)
+				eye.Material = Enum.Material.Wood
+				eye.Color = carveCol
+				eye.CFrame = hcf * CFrame.new(side * 0.135, 0.44, -0.38)
+				eye.Anchored = true
+				eye.Parent = m
+				local jaw = Instance.new("Part")
+				jaw.Name = "WoodJaw_" .. side
+				jaw.Size = Vector3.new(0.025, 0.24, 0.04)
+				jaw.Material = Enum.Material.Wood
+				jaw.Color = carveCol
+				jaw.CFrame = hcf * CFrame.new(side * 0.11, 0.18, -0.37)
+				jaw.Anchored = true
+				jaw.Parent = m
+			end
+		end
+		-- สายสิญจน์ 5 เส้นเป็นแท่งทรงกระบอกบาง (ViewportFrame ไม่วาด Beam) ดึงตรงขึ้นเหนือหัว ไหล่ และข้อมือ
+		local topY = (if hb then hb.WorldPosition.Y else m:GetPivot().Position.Y + 5.2) + 2.2
+		for _, bname in ipairs({ "head", "upper_arm.L", "upper_arm.R", "hand.L", "hand.R" }) do
+			local tb = bone(m, bname)
+			if tb then
+				local p0 = tb.WorldPosition
+				local len = math.max(0.5, topY - p0.Y)
+				local rod = Instance.new("Part")
+				rod.Name = "SaiSin_" .. bname
+				rod.Shape = Enum.PartType.Cylinder
+				rod.Size = Vector3.new(len, 0.036, 0.036)
+				rod.Material = Enum.Material.Neon
+				rod.Color = Color3.fromRGB(238, 232, 212)
+				rod.CFrame = CFrame.new(p0.X, p0.Y + len * 0.5, p0.Z) * CFrame.Angles(0, 0, math.rad(90))
+				rod.Anchored = true
+				rod.Parent = m
+			end
+		end
+		return m, m:GetPivot(), 18, 0.56, 0.92
+	end,
+	Anomaly_PrayBack = function()
+		local m = human({ char = "human_female", outfit = "sarong_blue", hair = "bun_low", clip = "pray", frac = 0.5, noHat = true })
+		tintSkin(m, Color3.fromRGB(166, 186, 178))
+		-- ถ้าไม่มีคลิป pray ใน HumanAnims ให้ใช้ IK ยกมือประกบพนมกลางอก
+		local cb = bone(m, "chest") or bone(m, "spine")
+		if cb then
+			local rot = m:GetPivot().Rotation
+			local cp = cb.WorldPosition
+			solveIK(m, {
+				handL = {
+					pos = cp + rot:VectorToWorldSpace(Vector3.new(-0.08, 0.22, -0.88)),
+					pole = cp + rot:VectorToWorldSpace(Vector3.new(-1.05, -0.82, -0.32)),
+				},
+				handR = {
+					pos = cp + rot:VectorToWorldSpace(Vector3.new(0.08, 0.22, -0.88)),
+					pole = cp + rot:VectorToWorldSpace(Vector3.new(1.05, -0.82, -0.32)),
+				},
+			})
+		end
+		return m, m:GetPivot(), 16, 0.68, 0.68
+	end,
+	Anomaly_FieldEyes = function()
+		local g = Instance.new("Model")
+		local rot = GHOSTS.ghost_shadow:GetPivot().Rotation
+		local eyeCol = Color3.fromRGB(255, 252, 232)
+		local specs = {
+			{ off = Vector3.new(0, 0, 0), sc = 1.0, tr = 0.45 },
+			{ off = Vector3.new(-2.2, 0, 1.4), sc = 0.96, tr = 0.55 },
+			{ off = Vector3.new(2.2, 0, 1.4), sc = 1.04, tr = 0.55 },
+			{ off = Vector3.new(-1.1, 0, 3.0), sc = 1.12, tr = 0.65 },
+			{ off = Vector3.new(1.2, 0, 3.2), sc = 1.15, tr = 0.65 },
+		}
+		for i, s in ipairs(specs) do
+			local m = GHOSTS.ghost_shadow:Clone()
+			m.Name = "Shadow_" .. i
+			pcall(function()
+				m:ScaleTo(m:GetScale() * s.sc)
+			end)
+			m:PivotTo(rot * CFrame.new(s.off))
+			armsDown(m, 0.88)
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					if d.Name == "Eyes" then
+						d.Size *= 1.5
+						d.Color = eyeCol
+						d.Transparency = 0
+					elseif d.Name ~= "RootPart" then
+						d.Transparency = s.tr
+					end
+				end
+			end
+			m.Parent = g
+		end
+		return g, rot, 6, 0.56, 1.02
+	end,
+	Anomaly_Contorted = function()
+		local m = human({ char = "human_base", outfit = "wan_flannel", hair = "side_part", clip = "idle", frac = 0.3, noHat = true })
+		if not humanKfs("human_base", "idle") then
+			armsDown(m, 0.88)
+		end
+		tintSkin(m, Color3.fromRGB(162, 178, 170))
+		local charRot = m:GetPivot().Rotation
+		local function twistBone(bname: string, rx: number, ry: number, rz: number)
+			local b = bone(m, bname)
+			if not b then
+				return
+			end
+			local wRot = charRot * CFrame.Angles(math.rad(rx), math.rad(ry), math.rad(rz)) * charRot:Inverse()
+			local bRot = b.WorldCFrame.Rotation
+			b.CFrame = b.CFrame * (bRot:Inverse() * wRot * bRot)
+		end
+		twistBone("spine", -10, 20, -24)
+		twistBone("chest", 16, -34, 32)
+		twistBone("neck", -18, 26, -30)
+		twistBone("head", 14, -20, -48)
+		twistBone("shoulder.L", 0, 0, 24)
+		twistBone("upper_arm.L", 38, 28, 52)
+		twistBone("forearm.L", -78, 22, -38)
+		twistBone("hand.L", 52, 0, -42)
+		twistBone("shoulder.R", 0, 0, -26)
+		twistBone("upper_arm.R", -32, -40, -44)
+		twistBone("forearm.R", -92, -18, 34)
+		twistBone("hand.R", -55, 0, 38)
+		return m, m:GetPivot(), 16, 0.56, 0.96
+	end,
 }
 
 local function finish(model: Model, facing: CFrame, yaw: number, focusY: number?, fit: number?)

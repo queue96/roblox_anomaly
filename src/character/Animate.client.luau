@@ -259,8 +259,12 @@ local function setCrouch(on: boolean)
 		hum.WalkSpeed = standSpeed * CROUCH_SPEED
 	else
 		hum.HipHeight = standHip
-		-- ระหว่างนั่งถูกอย่างอื่นตั้งความเร็วใหม่ (โดนช็อต ฯลฯ) = ไม่ทับ
+		-- ระหว่างนั่งถูกอย่างอื่นตั้งความเร็วใหม่ (โดนช็อต ฯลฯ) = ไม่ทับ · แต่ถ้าผีขี่คอเปลี่ยนระหว่างนั่งให้ใช้ความเร็วล่าสุดจาก RobuxShop
 		if math.abs(hum.WalkSpeed - standSpeed * CROUCH_SPEED) < 0.01 then
+			local rs = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("RobuxShop")
+			if rs and rs:IsA("ModuleScript") then
+				standSpeed = (require(rs) :: any).WalkSpeed(player)
+			end
 			hum.WalkSpeed = standSpeed
 		end
 	end
@@ -268,6 +272,21 @@ local function setCrouch(on: boolean)
 		crouchRemote:FireServer(on)
 	end
 end
+-- ถ้าโดนผีขี่คอหรือหลุดผีขี่คอระหว่างนั่งย่อง: ปรับความเร็วเดินให้ตรงทันทีไม่ค้างความเร็วเก่า
+local sgConn = player:GetAttributeChangedSignal("ShoulderGhost"):Connect(function()
+	local rs = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("RobuxShop")
+	if not (rs and rs:IsA("ModuleScript")) then
+		return
+	end
+	local latest = (require(rs) :: any).WalkSpeed(player)
+	standSpeed = latest
+	if crouching and hum.WalkSpeed > 0 then
+		hum.WalkSpeed = latest * CROUCH_SPEED
+	end
+end)
+char.Destroying:Connect(function()
+	sgConn:Disconnect()
+end)
 ContextActionService:BindAction("VillagerCrouch", function(_, state)
 	if state == Enum.UserInputState.Begin then
 		setCrouch(not crouching)

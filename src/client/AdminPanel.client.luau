@@ -396,6 +396,106 @@ local function start()
 	button(g, "🫗 น้ำมันในตู้หมด", "fuelempty")
 	button(g, "💡 ไฟดับ (ต้องสตาร์ทเครื่อง)", "powercut")
 
+	-- การ์ดแสดงแพทเทิร์นชุดผีประจำคืนแบบสดๆ (Night Cast + ปกป้องคืนแรกมือใหม่)
+	local castCard = Instance.new("Frame")
+	castCard.Name = "NightCastCard"
+	castCard.LayoutOrder = nextOrder(pages.shop)
+	castCard.Size = UDim2.new(1, 0, 0, 0)
+	castCard.AutomaticSize = Enum.AutomaticSize.Y
+	castCard.BackgroundColor3 = C.Card
+	castCard.BorderSizePixel = 0
+	castCard.Parent = pages.shop
+	corner(castCard, 6)
+	local castStroke = stroke(castCard, C.Line, 0.15)
+	local castPad = Instance.new("UIPadding")
+	castPad.PaddingLeft = UDim.new(0, 10)
+	castPad.PaddingRight = UDim.new(0, 10)
+	castPad.PaddingTop = UDim.new(0, 8)
+	castPad.PaddingBottom = UDim.new(0, 8)
+	castPad.Parent = castCard
+	local castLayout = Instance.new("UIListLayout")
+	castLayout.Padding = UDim.new(0, 3)
+	castLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	castLayout.Parent = castCard
+
+	local castHeading = text(castCard, "📋 แพทเทิร์นประจำคืน (Night Cast)", 14, C.Ember, FONT_BOLD)
+	castHeading.LayoutOrder = 1
+	castHeading.Size = UDim2.new(1, 0, 0, 18)
+	local castModeLine = text(castCard, "", 12, C.Cream)
+	castModeLine.LayoutOrder = 2
+	castModeLine.Size = UDim2.new(1, 0, 0, 0)
+	castModeLine.AutomaticSize = Enum.AutomaticSize.Y
+	local castListLine = text(castCard, "", 12, C.Good, FONT_BOLD)
+	castListLine.LayoutOrder = 3
+	castListLine.Size = UDim2.new(1, 0, 0, 0)
+	castListLine.AutomaticSize = Enum.AutomaticSize.Y
+	local castBigLine = text(castCard, "", 12, C.Dim)
+	castBigLine.LayoutOrder = 4
+	castBigLine.Size = UDim2.new(1, 0, 0, 0)
+	castBigLine.AutomaticSize = Enum.AutomaticSize.Y
+
+	local CAST_TH: { [string]: string } = {
+		Kongkoi = "👣 กองกอย",
+		PhiPhong = "💚 ผีโพง",
+		ShoulderGhost = "👧 ผีขี่คอ",
+		Doppelganger = "🎭 ผีพรายจำแลง",
+	}
+	local BIG_TH: { [string]: string } = {
+		Krasue = "กระสือ",
+		Pret = "เปรต",
+		Saming = "เสือสมิง",
+		MaeNak = "แม่นาค",
+	}
+	local function mapCsv(csv: any, dict: { [string]: string }, sep: string): string
+		if type(csv) ~= "string" or #csv == 0 then
+			return "—"
+		end
+		local out: { string } = {}
+		for part in string.gmatch(csv, "[^,]+") do
+			table.insert(out, dict[part] or part)
+		end
+		return if #out > 0 then table.concat(out, sep) else "—"
+	end
+	local function paintNightCast()
+		local mode = ReplicatedStorage:GetAttribute("NightMode")
+		local tier = ReplicatedStorage:GetAttribute("RoomTier")
+		local vetInfo = ReplicatedStorage:GetAttribute("RoomVeteranInfo")
+		local cast = ReplicatedStorage:GetAttribute("NightCast")
+		local bigPool = ReplicatedStorage:GetAttribute("BigPool")
+		local bigNext = remotes:GetAttribute("BigNext")
+
+		local isWp = mode == "nightmare"
+		local modeTxt = if isWp then "🌕 คืนวันพระ (1,200฿)" else "🌙 คืนปกติ (1,000฿)"
+		local tierTxt = if tier == "newbie" then "👶 ห้องมือใหม่" elseif tier == "veteran" then "🎖️ ห้องเล่นเป็นแล้ว" else "รอเปิดร้าน..."
+		local extra = if type(vetInfo) == "string" and #vetInfo > 0 then " (" .. vetInfo .. ")" else ""
+		castModeLine.Text = modeTxt .. " · " .. tierTxt .. extra
+		castStroke.Color = if isWp then C.Bad elseif tier == "newbie" then C.Info else C.Line
+
+		if type(cast) == "string" and #cast > 0 then
+			castListLine.Text = "ผีพิเศษคืนนี้: " .. mapCsv(cast, CAST_TH, "  ·  ")
+			castListLine.TextColor3 = if isWp then C.Ember else C.Good
+		else
+			castListLine.Text = "ผีพิเศษคืนนี้: รอดึงเชือกเปิดร้านเพื่อสุ่มชุดประจำคืน"
+			castListLine.TextColor3 = C.Dim
+		end
+
+		local nextTxt = if type(bigNext) == "string" then (BIG_TH[bigNext] or bigNext) else "ครบโควตา / รอสุ่ม"
+		castBigLine.Text = "บอสที่มีสิทธิ์: " .. mapCsv(bigPool, BIG_TH, ", ") .. "  |  ตัวถัดไป: " .. nextTxt
+	end
+	paintNightCast()
+	for _, attr in ipairs({ "NightMode", "RoomTier", "RoomVeteranInfo", "NightCast", "BigPool" }) do
+		ReplicatedStorage:GetAttributeChangedSignal(attr):Connect(paintNightCast)
+	end
+	remotes:GetAttributeChangedSignal("BigNext"):Connect(paintNightCast)
+
+	g = section("shop", "คุมโหมดคืน & ชุดผีประจำคืน", "เปลี่ยนโหมด / จำลองห้องมือใหม่ / สุ่มชุดผีใหม่ได้ทันที")
+	button(g, "🌕 คืนวันพระ (1,200฿)", "nightmode:nightmare", "danger")
+	button(g, "🌙 คืนปกติ (1,000฿)", "nightmode:normal")
+	button(g, "👶 จำลองห้องมือใหม่", "roomtier:newbie")
+	button(g, "🎖️ จำลองห้องเล่นเป็นแล้ว", "roomtier:veteran")
+	button(g, "🎲 สุ่มชุดผีคืนนี้ใหม่", "nightcast:reroll")
+	button(g, "🔄 คืนค่าสุ่มปกติทั้งหมด", "nightmode:auto")
+
 	-- คัทซีน: Studio เลือกจำนวนคน (ผู้เล่นจริง + หุ่นทดสอบเติมให้ครบ) ไว้ดูที่นั่ง/ลงรถ/กล้องตอนหลายคน
 	-- รถเปลี่ยนตามจำนวน: 1 มอไซค์ / 2 ตุ๊กตุ๊ก / 3 เก๋ง / 4-6 กระบะ
 	local cutN = 0 -- 0 = ตามผู้เล่นจริงในห้อง (ไม่เติมหุ่น)
@@ -459,10 +559,25 @@ local function start()
 		Anomaly_NoUmbrella = true,
 		Anomaly_GhostWalkIn = true,
 	}
-	local ok, keys = pcall(function()
+	local ok, rawKeys = pcall(function()
 		return HttpService:JSONDecode(ReplicatedStorage:GetAttribute("AdminAnomalies") or "[]")
 	end)
-	for _, k in ipairs(if ok then keys else {}) do
+	-- เรียงจากผีที่อัปเดตล่าสุด -> เก่าสุด ตามลำดับท้ายตาราง LanguageModule.BookOrder
+	local bookRank: { [string]: number } = {}
+	if type(LanguageModule.BookOrder) == "table" then
+		for idx, bk in ipairs(LanguageModule.BookOrder) do
+			bookRank[bk] = idx
+		end
+	end
+	local keys: { string } = if ok and type(rawKeys) == "table" then table.clone(rawKeys) else {}
+	table.sort(keys, function(a: string, b: string)
+		local ra, rb = bookRank[a] or 0, bookRank[b] or 0
+		if ra ~= rb then
+			return ra > rb
+		end
+		return a < b
+	end)
+	for _, k in ipairs(keys) do
 		if not HIDDEN_ANOMALIES[k] then
 			local name = k
 			pcall(function()
@@ -528,6 +643,21 @@ local function start()
 	button(g, "👣👣 2 ตัว", "kongkoi:show2")
 	button(g, "👣👣👣 3 ตัว", "kongkoi:show3")
 	button(g, "ซ่อนกองกอย", "kongkoi:hide")
+	g = section("scenery", "ผีโพง (แพทเทิร์นไฟดับที่ 2 — เห็นกันทุกคน)", "ห้ามส่องไฟฉายใส่ (โดน >1.2 วิ = ชาร์จเฉพาะคนส่องแล้วคลานต่อ) · ห้ามเปิดไฟร้านจนกว่าจะผ่านไป (โดน 100% + ตัดไฟกลับ 50%)")
+	button(g, "💚 ไฟดับ + ผีโพง (เหมือนจริง)", "phiphong:powercut")
+	button(g, "💚 โผล่ผีโพงเลย (ไม่ตัดไฟ)", "phiphong:show")
+	button(g, "ซ่อนผีโพง", "phiphong:hide")
+	g = section("scenery", "ผีขี่คอเพื่อน (Co-op สวด [G] ช่วย 3 วิ)", "คนโดนเดินช้าลง + ก้มเห็นขาห้อย · เพื่อนกด [G] ถึงเห็นและสวดไล่ช่วยได้ · ทดสอบ 1 คนกดเกาะตัวเองได้")
+	button(g, "👧 เกาะคอตัวเอง (ดูขาห้อย)", "shoulder:self")
+	button(g, "👧 เกาะคอเพื่อนในห้อง", "shoulder:other")
+	button(g, "ปลดผีขี่คอออก", "shoulder:hide")
+	g = section("scenery", "ผีพรายจำแลง (ปลอมเป็นเพื่อน — 4 แพทเทิร์น)", "ป้ายชื่อเหมือนเพื่อนเป๊ะ · กด [G] เห็นร่างคอเอียงเฉพาะจอตัวเอง (จ้อง 3 วิ = หาย) · เดินชน <=6.5 = ล้ม 3 วิ")
+	button(g, "🎭 สุ่ม 1 ใน 4 แพทเทิร์น", "doppel:random")
+	button(g, "💡 1: แอบโผล่ตอนไฟดับ", "doppel:BlackoutIntruder")
+	button(g, "⛽ 2: ยืนเฝ้าตู้ปั๊ม", "doppel:PumpLoiter")
+	button(g, "🛕 3: จ้องข้างศาล", "doppel:ShrineWatcher")
+	button(g, "🌿 4: เดินผ่านหลังร้าน", "doppel:BackPathPasser")
+	button(g, "ซ่อนผีพรายจำแลง", "doppel:hide")
 	g = section("scenery", "หุ่นไล่กา (Weeping Angel & ตอนไฟดับ)", "ย้ายจุดอัตโนมัติเมื่อละสายตา · ไฟดับหายตัว + สุ่มไปดักหลังผู้เล่น รอให้หันไปเจอเอง")
 	button(g, "🌾 ย้ายจุดหุ่นไล่กาถัดไป", "scarecrow:move")
 	button(g, "😱 หุ่นดักข้างหลัง (หันไปเจอเอง)", "scarecrow:close")

@@ -46,6 +46,7 @@ if not atmo then
 	atmo.Parent = Lighting
 end
 -- หมอกปกติหนาพอกลบภูเขา/ขอบแมพ (เดิม 0.42 / Offset 0.15 ยังเห็นภูเขาลางๆ) แต่ยังเห็นแนวไม้ขอบทุ่ง
+-- โหมดคืนวันพระ (NightMode == "nightmare"): โทนอมแดงหม่นสลัวๆ + หมอกหนาขึ้นเล็กน้อย (+0.04) ให้รู้บรรยากาศตั้งแต่วินาทีแรก
 local FOG_DENSITY = { min = 0.54, max = 0.62 }
 atmo.Density = (FOG_DENSITY.min + FOG_DENSITY.max) / 2
 atmo.Offset = 0.08
@@ -71,6 +72,24 @@ grade.Saturation = -0.32
 grade.Contrast = 0.04
 grade.Brightness = 0
 grade.Parent = Lighting
+
+local function applyNightModeTone()
+	local isWanPhra = ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
+	FOG_DENSITY.min = if isWanPhra then 0.58 else 0.54
+	FOG_DENSITY.max = if isWanPhra then 0.66 else 0.62
+	if not Lighting:GetAttribute("Cutscene") and not Lighting:GetAttribute("Dawn") then
+		atmo.Color = if isWanPhra then Color3.fromRGB(28, 17, 20) else Color3.fromRGB(18, 22, 28)
+		atmo.Decay = if isWanPhra then Color3.fromRGB(16, 10, 12) else Color3.fromRGB(10, 12, 15)
+		grade.TintColor = if isWanPhra then Color3.fromRGB(246, 224, 220) else Color3.fromRGB(235, 245, 235)
+	end
+end
+applyNightModeTone()
+ReplicatedStorage:GetAttributeChangedSignal("NightMode"):Connect(applyNightModeTone)
+Lighting:GetAttributeChangedSignal("Cutscene"):Connect(function()
+	if not Lighting:GetAttribute("Cutscene") then
+		task.delay(0.2, applyNightModeTone)
+	end
+end)
 
 -- Post-Processing ให้ภาพฟุ้งนุ่มและมีมิติระยะชัดลึก (เหมือนแมพ Horror ดังๆ)
 local bloom = (Lighting:FindFirstChild("NightBloom") :: BloomEffect?) or Instance.new("BloomEffect")

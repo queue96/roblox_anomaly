@@ -23,8 +23,9 @@ local HOLD: { [string]: Hold } = {
 
 -- กลางฝ่ามือ (มือแบ): ระหว่างข้อมือกับโคนนิ้วกลาง
 local function palmCenter(char: Model, side: string): Vector3?
+	local search: Instance = char:FindFirstChild("RootPart") or char
 	local function pos(n: string): Vector3?
-		local b = char:FindFirstChild(n .. "." .. side, true)
+		local b = search:FindFirstChild(n .. "." .. side, true)
 		return if b and b:IsA("Bone") then b.TransformedWorldCFrame.Position else nil
 	end
 	local h, m = pos("hand"), pos("middle_01")

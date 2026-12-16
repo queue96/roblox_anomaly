@@ -44,6 +44,10 @@ local FX = {
 	Scenery_HutShadow = { focus = "rigged", tint = SCENERY_RED },
 	-- กองกอย (server/Kongkoi เห็นกันทุกคน): ร่างชั่วคราวเป็น Part มีกระดูก "head" ในหัวให้เล็งหน้า
 	Scenery_Kongkoi = { focus = "rigged", tint = SCENERY_RED },
+	-- ผีโพง (server/PhiPhong แพทเทิร์นไฟดับที่ 2): โทนเขียวซีดตามแสงจมูก มีกระดูก "head" ในหัว
+	Scenery_PhiPhong = { focus = "rigged", tint = Color3.fromRGB(28, 95, 38) },
+	-- ผีพรายจำแลง (server/Doppelganger): ร่างปลอมเป็นเพื่อน มีกระดูก "head" บน DriverNPC
+	Scenery_Doppelganger = { focus = "rigged", tint = SCENERY_RED },
 	-- ผีฉากแบบมีกระดูก (AnomalyManager.RIGGED_SCENERY): ตัวผีที่โผล่อยู่ส่งมาเป็น source
 	Scenery_Dancer = { focus = "rigged", tint = SCENERY_RED },
 	Scenery_MaeNak = { focus = "rigged", tint = SCENERY_RED },
@@ -78,6 +82,12 @@ local FX = {
 	Anomaly_Relatives = { focus = "relative", tint = Color3.fromRGB(72, 84, 88), extra = "grey" }, -- ญาติมารับ (หน้าผีชุดขาวผิวซีด)
 	Anomaly_Faceless = { focus = "head", tint = Color3.fromRGB(95, 20, 20), extra = "grey" }, -- คนไร้หน้า (ตอนหลอกสวมหน้าผีจริงผ่าน FACE_SWAP เหมือนตัวอื่น)
 	Anomaly_CarryHead = { focus = "carried_head", tint = Color3.fromRGB(78, 92, 86), extra = "grey" }, -- ลูกค้าหิ้วหัว (หัวผีหน้าซีดในมือลอยพุ่งเข้าจอ)
+	Anomaly_Flies = { focus = "head", tint = Color3.fromRGB(55, 85, 35) }, -- ฝูงแมลงวันตอม (โทนเขียวหม่น)
+	Anomaly_LongNeck = { focus = "head", tint = Color3.fromRGB(85, 25, 45) }, -- ผีคอยาว
+	Anomaly_Puppet = { focus = "head", tint = Color3.fromRGB(95, 95, 105), extra = "grey" }, -- หุ่นเชิดสายสิญจน์
+	Anomaly_PrayBack = { focus = "head", tint = Color3.fromRGB(125, 95, 35) }, -- ผีพนมมือสวนกลับ (โทนเทียนหม่น)
+	Anomaly_FieldEyes = { focus = "head", tint = Color3.fromRGB(35, 45, 55), extra = "grey" }, -- ฝูงดวงตาในทุ่งนา
+	Anomaly_Contorted = { focus = "head", tint = Color3.fromRGB(68, 22, 78) }, -- ผีร่างบิด
 	Anomaly_NoUmbrella = { focus = "head", tint = Color3.fromRGB(200, 210, 255), extra = "lightning" },
 }
 local DEFAULT_FX = { focus = "head", tint = Color3.fromRGB(120, 0, 0) }
@@ -206,6 +216,12 @@ local FACE_SWAP: { [string]: { [string]: string } } = {
 	Anomaly_NeckTwist = { human_base = "ghost_funeral_elder_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
 	Anomaly_Faceless = { human_base = "ghost_shroud", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
 	Anomaly_CarryHead = { human_base = "ghost_funeral_man", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
+	Anomaly_Flies = { human_base = "ghost_funeral_elder_man", human_female = "ghost_funeral_elder_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_elder_man" },
+	Anomaly_LongNeck = { human_base = "ghost_shroud", human_female = "ghost_tani", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
+	Anomaly_Puppet = { human_base = "ghost_funeral_man", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_man" },
+	Anomaly_PrayBack = { human_base = "ghost_shroud", human_female = "ghost_funeral_woman", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shroud" },
+	Anomaly_FieldEyes = { human_base = "ghost_shadow", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_shadow" },
+	Anomaly_Contorted = { human_base = "ghost_funeral_man", human_female = "ghost_mirror", human_elder_male = "ghost_funeral_elder_man", human_elder_female = "ghost_funeral_elder_woman", human_child = "ghost_child", human_ajarn_dam = "ghost_funeral_man" },
 }
 local function swapBody(key: string?, driver: Instance): Model?
 	local set = key and FACE_SWAP[key]
@@ -307,6 +323,9 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 	local function boneFocus(c: Instance, boneName: string): BasePart?
 		-- ชื่อกระดูกไม่สนตัวพิมพ์: กระสือ (GhostModels.Krasue) ใช้ "Head" ตัวใหญ่ ไม่งั้นป้ายผีหลอกขึ้นจอแดงเปล่า (2026-11-28)
 		local want = string.lower(boneName)
+		-- PosedFocus (ผีโพงคลาน): ท่าห่างจากท่าพักมาก (หัวต่ำลง ~2.5 studs) -> เล็งตามท่าที่คัดลอกมา (CFrame * Transform ไล่จากชิ้นเมช)
+		--   ผีตัวอื่นเล็งกระดูกท่าพักแบบเดิมที่ผู้ใช้ชอบแล้ว (CLING_LIVE_FRAME)
+		local posedFocus = c:GetAttribute("PosedFocus") == true
 		for _, d in ipairs(c:GetDescendants()) do
 			if d:IsA("Bone") and string.lower(d.Name) == want then
 				local p = Instance.new("Part")
@@ -316,7 +335,22 @@ local function ghostModel(key: string?, focus: string, source: Instance?): (Mode
 				p.Anchored = true
 				p.CanCollide = false
 				p.CanQuery = false
-				p.CFrame = d.WorldCFrame
+				local cf = d.WorldCFrame
+				if posedFocus then
+					local chain: { Bone } = {}
+					local b: Instance? = d
+					while b and b:IsA("Bone") do
+						table.insert(chain, 1, b)
+						b = b.Parent
+					end
+					if b and b:IsA("BasePart") then
+						cf = b.CFrame
+						for _, x in ipairs(chain) do
+							cf = cf * x.CFrame * x.Transform
+						end
+					end
+				end
+				p.CFrame = cf
 				p.Parent = c
 				return p
 			end
@@ -752,7 +786,7 @@ local function showScare(key: string?, source: Instance?, opts: { side: number?,
 		freezeCling(model)
 	end
 	-- แต่งสีหน้าผีในจอหลอกให้ซีดเย็น/คมขึ้น (ไม่เพิ่มเลือดหรือบาดแผล — ใช้โทนซีดกับเงาลึก)
-	if model and not faceOnly and key ~= "Anomaly_Shadow" and key ~= "Anomaly_BurnedCorpse" and key ~= "Big_Saming" and key ~= "Scenery_Kongkoi" then
+	if model and not faceOnly and key ~= "Anomaly_Shadow" and key ~= "Anomaly_BurnedCorpse" and key ~= "Big_Saming" and key ~= "Scenery_Kongkoi" and key ~= "Scenery_PhiPhong" then
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("MeshPart") and d.Name == "BodyHead" then
 				local sa = d:FindFirstChildOfClass("SurfaceAppearance")

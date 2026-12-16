@@ -47,17 +47,18 @@ local CONFIG = {
 	Height = 4.6, -- ความสูงตัวจริง (ผู้เล่น ~5)
 	-- ตา 2 ข้างของโมเดล Hy3D ที่สูง 4.6 (tools/blender/kongkoi_prep.py EYE0/EYE1): right, up, forward
 	Eyes = { { -0.116, 4.182, 0.475 }, { 0.141, 4.182, 0.474 } },
-	FirstAfter = { 240, 420 }, -- หลังเปิดร้าน (วินาที) ถึงโผล่ครั้งแรก
-	Every = { 420, 660 }, -- ห่างกันเท่านี้
-	MinProgress = 0.5, -- เงินยังไม่ถึงเท่านี้ยังไม่มา (ผู้ใช้ 2026-12-11: กลางคืนขึ้นไปถึงเกิด เดิม 0.15 = มาเร็วเกิน)
+	FirstAfter = { 210, 360 }, -- หลังเปิดร้าน (วินาที) ถึงโผล่ครั้งแรก (3.5–6 นาที · กันเกิดต้นคืนเกินไป)
+	Every = { 450, 660 }, -- เว้นระยะห่างระหว่างฝูง 7.5–11 นาที (หลังฝูงแรกหายจะมีช่วงพักอย่างน้อย 5.5–9 นาที ไม่ถี่จนรำคาญ)
+	MinMoney = 300, -- ปลดล็อกให้เกิดได้เมื่อเก็บเงินถึง 300฿ (ผู้ใช้ 2026-12-15: เดิม MinProgress = 0.5)
 	MaxPerNight = 2,
 	NightChance = 0.5, -- ทอยตอนเริ่มคืน: คืนนี้มีกองกอยไหม (ผู้ใช้ 2026-12-11 "ให้สุ่มบางคืน") · 1 = ทุกคืน · สมุดหมอผี/แผง admin เรียกได้เสมอ
-	-- ปรับความเร็วและความถี่ตามระดับความยากของห้อง (TeleportData.difficulty)
+	-- ปรับความเร็วและความถี่ตามระดับความยากของห้อง (TeleportData.difficulty / NightMode)
+	--   nightmare (คืนวันพระ): กองกอยไม่จมหายจากไฟฉาย จึงจำกัดไม่เกิน 2 ฝูง/คืนเพื่อไม่ให้รบกวนถี่เกิน
 	ByDifficulty = {
 		easy = { hopGap = 1.45, maxPerNight = 1 },
 		normal = { hopGap = 1.25, maxPerNight = 2 },
 		hard = { hopGap = 1.05, maxPerNight = 2 },
-		nightmare = { hopGap = 0.90, maxPerNight = 3 },
+		nightmare = { hopGap = 0.95, maxPerNight = 2 },
 	},
 	StartDelay = 4, -- โผล่แล้วยืนนิ่งก่อนเริ่มกระโดด (ให้มีโอกาสหันไปเห็นมันตอนยังไกล)
 	HopDist = 4, -- studs ต่อการกระโดด 1 ครั้ง
@@ -131,6 +132,10 @@ local function rand(r: { number }): number
 end
 
 local function difficultyProfile(): { hopGap: number, maxPerNight: number }
+	local mode = ReplicatedStorage:GetAttribute("NightMode")
+	if type(mode) == "string" and (CONFIG.ByDifficulty :: any)[mode] then
+		return (CONFIG.ByDifficulty :: any)[mode]
+	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		local ok, data = pcall(function()
 			return p:GetJoinData().TeleportData
@@ -623,6 +628,8 @@ local shownTonight = 0
 local function canShow(): boolean
 	return remotes:GetAttribute("ShopOpen") == true
 		and ReplicatedStorage:GetAttribute("TestMode") ~= true
+		and ReplicatedStorage:GetAttribute("PhiPhongActive") ~= true
+		and ReplicatedStorage:GetAttribute("PowerOutPattern") ~= "PhiPhong"
 		and remotes:GetAttribute("BigEvent") == nil
 		and remotes:GetAttribute("BigOmen") == nil
 		and Workspace:GetServerTimeNow() >= (remotes:GetAttribute("CalmUntil") or 0)
@@ -634,6 +641,8 @@ end
 local function mustLeave(): boolean
 	return remotes:GetAttribute("BigEvent") ~= nil
 		or remotes:GetAttribute("BigOmen") ~= nil
+		or ReplicatedStorage:GetAttribute("PhiPhongActive") == true
+		or ReplicatedStorage:GetAttribute("PowerOutPattern") == "PhiPhong"
 		or ReplicatedStorage:GetAttribute("CutsceneRunning") == true
 		or Lighting:GetAttribute("Cutscene") == true
 		or Lighting:GetAttribute("Dawn") == true
@@ -872,7 +881,11 @@ local function show(side: string, forced: boolean?, myWave: number?): Inst?
 			end)
 		end
 		while i.alive and m.Parent do
+			local noBanish = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty")) :: any).Get(ReplicatedStorage:GetAttribute("NightMode")).kongkoiNoBanish == true
 			if os.clock() - t0 >= stayMax or (not forced and remotes:GetAttribute("ShopOpen") ~= true) or mustLeave() then
+				if noBanish and (os.clock() - t0 >= stayMax or mustLeave()) then
+					markWaveSurvived(i.wave)
+				end
 				hide(i, true)
 				return
 			end
@@ -887,17 +900,24 @@ local function show(side: string, forced: boolean?, myWave: number?): Inst?
 				-- วิธีไล่ทางเดียว = ส่องไฟฉาย: กระโดดถอยหนีจากคนส่องทีละครั้ง หน้ายังหันมามองคนนั้น
 				local away = Vector3.new(pos.X - litFrom.X, 0, pos.Z - litFrom.Z)
 				away = if away.Magnitude > 0.01 then away.Unit else Vector3.new(0, 0, -1)
-				local to = pos + away * CONFIG.HopDist
-				to = Vector3.new(to.X, groundAt(to.X, to.Z), to.Z)
+				local curDist = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(shopFront().X, 0, shopFront().Z)).Magnitude
 				m:SetAttribute("KState", "retreat") -- สถานะไว้ดูตอนทดสอบ
 				retreats += 1
 				if retreats == 1 or retreats % 3 == 0 then
 					flinch(i)
 				end
+				-- คืนวันพระ (kongkoiNoBanish): ไม่จมหายเมื่อพ้นเขต แค่ถอยไปสุดขอบแล้วยืนคอยกลับมาใหม่จนกว่าจะหมดเวลาหรือผีใหญ่มา
+				if noBanish and (outOfBounds(pos) or curDist >= CONFIG.RetreatClearDist) then
+					task.wait(CONFIG.RetreatGap)
+					nextHop = os.clock() + CONFIG.RetreatPause
+					continue
+				end
+				local to = pos + away * CONFIG.HopDist
+				to = Vector3.new(to.X, groundAt(to.X, to.Z), to.Z)
 				hopTo(to, -away, CONFIG.RetreatHopTime, true)
 				task.wait(CONFIG.RetreatGap)
 				local farFromShop = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(shopFront().X, 0, shopFront().Z)).Magnitude >= CONFIG.RetreatClearDist
-				if retreats >= CONFIG.MinRetreats and (outOfBounds(pos) or farFromShop) then
+				if not noBanish and retreats >= CONFIG.MinRetreats and (outOfBounds(pos) or farFromShop) then
 					print(
 						"👣 กองกอยทาง "
 							.. side
@@ -1063,6 +1083,8 @@ local function onWorldInterrupt()
 end
 remotes:GetAttributeChangedSignal("BigOmen"):Connect(onWorldInterrupt)
 remotes:GetAttributeChangedSignal("BigEvent"):Connect(onWorldInterrupt)
+ReplicatedStorage:GetAttributeChangedSignal("PhiPhongActive"):Connect(onWorldInterrupt)
+ReplicatedStorage:GetAttributeChangedSignal("PowerOutPattern"):Connect(onWorldInterrupt)
 ReplicatedStorage:GetAttributeChangedSignal("CutsceneRunning"):Connect(onWorldInterrupt)
 Lighting:GetAttributeChangedSignal("Cutscene"):Connect(onWorldInterrupt)
 Lighting:GetAttributeChangedSignal("Dawn"):Connect(onWorldInterrupt)
@@ -1075,14 +1097,31 @@ task.spawn(function()
 		end
 		shownTonight = 0
 		local nextAt = os.clock() + rand(CONFIG.FirstAfter)
-		local tonight = math.random() < CONFIG.NightChance
-		print("👣 [Kongkoi] คืนนี้" .. (if tonight then "มีกองกอย" else "ไม่มีกองกอย") .. " (โอกาส " .. math.floor(CONFIG.NightChance * 100 + 0.5) .. "%)")
+		local isWanPhra = ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
+		local castInit = ReplicatedStorage:GetAttribute("NightCast")
+		local chance = if isWanPhra then 1.0 else CONFIG.NightChance
+		local fallbackTonight = math.random() < chance
+		local function allowedByCast(): boolean
+			local c = ReplicatedStorage:GetAttribute("NightCast")
+			if type(c) == "string" then
+				return string.find("," .. c .. ",", ",Kongkoi,", 1, true) ~= nil
+			end
+			return fallbackTonight
+		end
+		print("👣 [Kongkoi] คืนนี้" .. (if allowedByCast() then "มีกองกอย" else "ไม่มีกองกอย") .. (if type(castInit) == "string" then " (ตาม NightCast)" else " (โอกาส " .. math.floor(chance * 100 + 0.5) .. "%)"))
 		while remotes:GetAttribute("ShopOpen") == true do
 			task.wait(1)
-			local progress = remotes:GetAttribute("NightProgress")
-			local early = type(progress) == "number" and progress < CONFIG.MinProgress
+			local props = Workspace:FindFirstChild("InteractiveProps")
+			local tin = props and props:FindFirstChild("MoneyTin")
+			local curMoney = if tin then tonumber(tin:GetAttribute("Money")) else nil
+			if curMoney == nil then
+				local progress = tonumber(remotes:GetAttribute("NightProgress")) or 0
+				local target = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty")) :: any).Get(ReplicatedStorage:GetAttribute("NightMode")).targetMoney or 1000
+				curMoney = progress * target
+			end
+			local early = (curMoney :: number) < CONFIG.MinMoney
 			if
-				tonight
+				allowedByCast()
 				and #actives == 0
 				and shownTonight < difficultyProfile().maxPerNight
 				and os.clock() >= nextAt

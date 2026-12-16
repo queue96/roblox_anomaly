@@ -182,12 +182,21 @@ task.spawn(function()
 	flickerLight.Brightness = 2.2
 	flickerLight.Range = 52
 
+	local RS = game:GetService("ReplicatedStorage")
 	while true do
-		task.wait(math.random(60, 120)) -- (เดิม 25-55 ถี่เกิน ผู้ใช้ 2026-11-05)
+		-- ช่วง 200฿ สุดท้ายคืนวันพระ (FinalStretch): กะพริบถี่ขึ้นเป็นทุก 14–28 วิ (ปกติ 60–120 วิ)
+		local waitSec = if RS:GetAttribute("FinalStretch") == true then math.random(14, 28) else math.random(60, 120)
+		local elapsed = 0
+		while elapsed < waitSec do
+			task.wait(2)
+			elapsed += 2
+			if RS:GetAttribute("FinalStretch") == true and waitSec > 28 then
+				waitSec = math.min(waitSec, elapsed + math.random(4, 12))
+			end
+		end
 		-- กะพริบเบาๆ 1-2 ครั้ง นานๆ ที ไม่ให้ถี่จนลายตา (ไฟดับอยู่ = ไม่กะพริบ ไม่งั้นไฟจะกลับมาติดเอง)
 		-- เช็กไฟทุกจังหวะ (เดิมเช็กครั้งเดียวก่อนกะพริบ: ไฟดับกลางจังหวะ = บรรทัดล่างเปิดไฟเสา/สีหลอดกลับมาทั้งที่ไฟดับ 2026-12-05)
 		--   ไม่ตั้ง Enabled เอง: server/Power ดับไฟด้วย Enabled = false แล้วคืนค่าที่จำไว้
-		local RS = game:GetService("ReplicatedStorage")
 		local function lit(): boolean
 			return RS:GetAttribute("PowerOn") ~= false and RS:GetAttribute("BreakerOn") ~= false
 		end
