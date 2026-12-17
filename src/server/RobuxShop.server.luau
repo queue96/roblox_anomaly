@@ -333,18 +333,16 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Playe
 		end
 	end
 end)
--- รองเท้าแตะติดปีก: ได้/เอาคืนระหว่างเดินอยู่ = ปรับความเร็วทันที (ไม่แตะตอนโดนชะลอ/หยุดเดินอยู่)
+-- รองเท้าแตะติดปีก: ได้/เอาคืนระหว่างเดินอยู่ = ปรับความเร็วทันที (ไม่แตะตอนโดนสตัน/ล้มอยู่)
 local function onSandals(player: Player)
 	player:GetAttributeChangedSignal("WingSandals"):Connect(function()
-		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if not hum then
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not hum or hum.Health <= 0 or (root and root.Anchored) or player:GetAttribute("MoveLocked") == true or hum.WalkSpeed <= 0 then
 			return
 		end
-		local base = game:GetService("StarterPlayer").CharacterWalkSpeed
-		local normal = math.abs(hum.WalkSpeed - base) < 0.01 or math.abs(hum.WalkSpeed - base * IDS.SANDALS_SPEED) < 0.01
-		if normal then
-			hum.WalkSpeed = IDS.WalkSpeed(player)
-		end
+		hum.WalkSpeed = IDS.WalkSpeed(player)
 	end)
 end
 Players.PlayerAdded:Connect(onSandals)

@@ -34,6 +34,32 @@ local guiFolder = Instance.new("Folder")
 guiFolder.Name = "DoppelgangerClientUI"
 guiFolder.Parent = playerGui
 
+local losParams = RaycastParams.new()
+losParams.FilterType = Enum.RaycastFilterType.Exclude
+local function hasClearLOS(fromPos: Vector3, toPos: Vector3, targetModel: Model): boolean
+	local ignore: { Instance } = { targetModel }
+	if localPlayer.Character then
+		table.insert(ignore, localPlayer.Character)
+	end
+	local delta = toPos - fromPos
+	if delta.Magnitude < 0.05 then
+		return true
+	end
+	for _ = 1, 6 do
+		losParams.FilterDescendantsInstances = ignore
+		local hit = Workspace:Raycast(fromPos, delta, losParams)
+		if not hit then
+			return true
+		end
+		if hit.Instance.Transparency > 0.5 or not hit.Instance.CanCollide then
+			table.insert(ignore, hit.Instance)
+		else
+			return false
+		end
+	end
+	return true
+end
+
 local function isCutscene(): boolean
 	return ReplicatedStorage:GetAttribute("CutsceneRunning") == true
 end
@@ -252,14 +278,14 @@ RunService:BindToRenderStep("DoppelgangerFXUpdate", Enum.RenderPriority.Camera.V
 			end
 		end
 
-		-- จ้องจับผิดด้วยตาทิพย์ [G] จากระยะปลอดภัย (> 2.6 และ <= 36 studs) แบบไม่มีหลอด UI บนหัว
+		-- จ้องจับผิดด้วยตาทิพย์ [G] จากระยะปลอดภัย (> 2.6 และ <= 36 studs) แบบไม่มีหลอด UI บนหัว (เช็ก LOS เฉพาะรอบส่ง 4 Hz ไม่ยิง Raycast ทุกเฟรม)
 		if sight and not cut and not t.vanishing and state == "active" and cam and myRoot and t.headPart then
 			local mp = m:GetPivot().Position
 			local dx, dz = myRoot.Position.X - mp.X, myRoot.Position.Z - mp.Z
 			local flatD = math.sqrt(dx * dx + dz * dz)
-			if flatD > DANGER_DIST and flatD <= SPOT_RANGE then
+			if flatD > DANGER_DIST and flatD <= SPOT_RANGE and (not t.revealedOnce or (now - t.lastSpotSend) >= 0.25) then
 				local toHead = (t.headPart.Position - cam.CFrame.Position)
-				if toHead.Magnitude > 0.1 and cam.CFrame.LookVector:Dot(toHead.Unit) > 0.52 then
+				if toHead.Magnitude > 0.1 and cam.CFrame.LookVector:Dot(toHead.Unit) > 0.52 and hasClearLOS(cam.CFrame.Position, t.headPart.Position, m) then
 					if not t.revealedOnce then
 						t.revealedOnce = true
 						SoundBank.PlayOneShot("BreathBehindSlow", t.headPart, 32)

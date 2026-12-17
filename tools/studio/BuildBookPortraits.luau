@@ -944,7 +944,7 @@ local SCENES: { [string]: () -> ...any } = {
 		return m, m:GetPivot(), 18, 0.56, 0.92
 	end,
 	Anomaly_PrayBack = function()
-		local m = human({ char = "human_female", outfit = "sarong_blue", hair = "bun_low", clip = "pray", frac = 0.5, noHat = true })
+		local m = human({ char = "human_female", outfit = "indigo_scarf", hair = "bob", clip = "pray", frac = 0.5, noHat = true })
 		tintSkin(m, Color3.fromRGB(166, 186, 178))
 		-- ถ้าไม่มีคลิป pray ใน HumanAnims ให้ใช้ IK ยกมือประกบพนมกลางอก
 		local cb = bone(m, "chest") or bone(m, "spine")

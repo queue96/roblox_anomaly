@@ -247,9 +247,11 @@ function MaeNak.Run(kind: string, _plan: any, ctx: any, group: Model, h: any): {
 		woman:PivotTo(cf)
 		group:SetAttribute("ArmShoulder", cf:PointToWorldSpace(shoulderOff))
 	end
-	-- ผีผมแยกชิ้น: โผล่/หายแบบกะพริบ ไม่จางครึ่งๆ (Roblox วาดหัวทับผม)
+	-- ผีผมแยกชิ้น: โผล่/หายแบบกะพริบ ไม่จางครึ่งๆ (เฟดเฉพาะ woman ไม่แตะ LullabyWall ที่ซ่อนอยู่หลังผนัง)
 	local function show(on: boolean)
-		h.fade(group, if on then 0 else 1, 0)
+		if woman then
+			h.fade(woman, if on then 0 else 1, 0)
+		end
 	end
 	show(false)
 	group.Parent = Workspace:FindFirstChild("AnomalyProps") or Workspace
@@ -406,11 +408,13 @@ function MaeNak.Run(kind: string, _plan: any, ctx: any, group: Model, h: any): {
 			local creep = 1 + 0.18 * math.sin(os.clock() * 1.3 + seed) + 0.22 * math.noise(os.clock() * 0.6, seed)
 			armS = math.min(path.len, armS + vFill * math.max(0.25, creep) * dt)
 			if armS >= path.len then
+				group:SetAttribute("ArmS", armS)
 				setMode("hold")
 			end
 		elseif armMode == "out" or armMode == "yank" then
 			armS = math.max(0, armS - (if armMode == "yank" then vOut * 2 else vOut) * dt)
 			if armS <= 0 then
+				group:SetAttribute("ArmS", 0)
 				setMode(if armMode == "out" then "unwind" else "off") -- หดในร้านเสร็จ = คลายขดรอบเพิง (client)
 			end
 		end
@@ -420,9 +424,56 @@ function MaeNak.Run(kind: string, _plan: any, ctx: any, group: Model, h: any): {
 		end
 	end)
 
+	-- ป้องกันคนเพิ่ง Rejoin/เกิดใหม่กลางช่วงขดแขนโดนคว้าทันทีที่ ShackSpawn (Z ≈ 21): ย้ายไปแถบปลอดภัยหลังร้าน + คุ้มครอง 3 วิ + ส่งคำเตือนซ้ำ
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local graceUntil: { [Player]: number } = {}
+	local spawnConns: { RBXScriptConnection } = {}
+	local function protectLateSpawn(p: Player, char: Model)
+		if not group.Parent or caught then
+			return
+		end
+		graceUntil[p] = os.clock() + 3.0
+		if armMode == "fill" or armMode == "hold" then
+			ctx.notice("Big_MaeNak_Danger", 8, { p })
+			task.defer(function()
+				local r = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if r and group.Parent and (armMode == "fill" or armMode == "hold") then
+					local safeZ = math.max(path.lastZ + 2.4, 26.2)
+					if r.Position.Z < safeZ and r.Position.Z > doorZ then
+						r.CFrame = CFrame.new(math.clamp(r.Position.X, -8, 8), r.Position.Y, safeZ)
+					end
+				end
+			end)
+		end
+	end
+	local function hookSpawn(p: Player)
+		table.insert(spawnConns, p.CharacterAdded:Connect(function(ch)
+			protectLateSpawn(p, ch)
+		end))
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		hookSpawn(p)
+	end
+	table.insert(spawnConns, Players.PlayerAdded:Connect(function(p)
+		hookSpawn(p)
+		if p.Character then
+			protectLateSpawn(p, p.Character)
+		end
+	end))
+	local function disconnectSpawns()
+		for _, c in ipairs(spawnConns) do
+			c:Disconnect()
+		end
+		table.clear(spawnConns)
+	end
+	local function isAborted(): boolean
+		return (remotes ~= nil and remotes:GetAttribute("GameOver") == true)
+			or ReplicatedStorage:GetAttribute("CutsceneRunning") == true
+	end
+
 	-- ตรวจ: ไฟ/แผง (ทั้งทีม) + คนนอกร้านสลบ + มือ/ตัวแขนในร้านโดนตัวใคร = คว้า
 	task.spawn(function()
-		while group.Parent and not caught do
+		while group.Parent and not caught and not isAborted() do
 			task.wait(0.1)
 			if not checking or os.clock() < checkFrom then
 				continue
@@ -442,7 +493,11 @@ function MaeNak.Run(kind: string, _plan: any, ctx: any, group: Model, h: any): {
 			h.checkOutside(ctx, fainted)
 			if armS > 0.5 and (armMode == "fill" or armMode == "hold") then
 				local head, lastIdx = MaeNakPath.At(path, armS)
+				local nowChk = os.clock()
 				for _, p in ipairs(h.activePlayers()) do
+					if (graceUntil[p] or 0) > nowChk then
+						continue
+					end
 					local c = p.Character
 					local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 					if
@@ -478,7 +533,7 @@ function MaeNak.Run(kind: string, _plan: any, ctx: any, group: Model, h: any): {
 		local t0 = os.clock()
 		while os.clock() - t0 < sec do
 			task.wait()
-			if caught then
+			if caught or isAborted() then
 				return false
 			end
 		end
@@ -730,17 +785,34 @@ function MaeNak.Run(kind: string, _plan: any, ctx: any, group: Model, h: any): {
 	end
 
 	warnPhase()
-	local ok = dangerPhase() and not caught
+	local ok = (not isAborted()) and dangerPhase() and not caught and not isAborted()
 	checking = false
+	disconnectSpawns()
+
+	if isAborted() and not caught then
+		conn:Disconnect()
+		fx:FireAllClients("nk_end")
+		if group.Parent then
+			group:Destroy()
+		end
+		return { ok = true, faults = faults, team = team, group = group }
+	end
 
 	if not ok then
-		-- คว้าได้ / ไฟยังติด / แผงยังเปิด: แขนกระชากกลับ แล้วเธอหายไปหลังจอผีหลอก
+		-- คว้าได้ / ไฟยังติด / แผงยังเปิด: แขนกระชากกลับ แล้วเธอหายไปหลังจอผีหลอก (ถ้าจบคืน/ธูปหมดล้างทันทีไม่ค้าง 4 วิทับคัทซีน)
 		if armMode ~= "off" then
 			setMode("yank")
 		end
 		fx:FireAllClients("nk_caught")
 		lullabyTo(0, 0.4)
-		task.delay(4, function()
+		task.spawn(function()
+			local tClean = os.clock()
+			while os.clock() - tClean < 4 do
+				if isAborted() then
+					break
+				end
+				task.wait(0.1)
+			end
 			conn:Disconnect()
 			fx:FireAllClients("nk_end")
 			if group.Parent then
@@ -752,20 +824,27 @@ function MaeNak.Run(kind: string, _plan: any, ctx: any, group: Model, h: any): {
 
 	-- ---------------------------------------------------------------- Leave
 	group:SetAttribute("ArmActive", false)
-	task.wait(1.5)
-	show(false)
-	task.wait(1.5)
-	standAt(standX + 32, ROAD_Z - 1)
-	show(true)
-	lullabyTo(0.4, 2)
-	task.wait(4)
-	show(false)
-	lullabyTo(0, 3)
-	task.wait(MaeNak.Time.leave - 7)
+	if pause(1.5) then
+		show(false)
+		if pause(1.5) then
+			standAt(standX + 32, ROAD_Z - 1)
+			show(true)
+			lullabyTo(0.4, 2)
+			if pause(4) then
+				show(false)
+				lullabyTo(0, 3)
+				pause(MaeNak.Time.leave - 7)
+			end
+		end
+	end
 	conn:Disconnect()
 	fx:FireAllClients("nk_end")
-	leaveLime()
-	group:Destroy()
+	if not isAborted() then
+		leaveLime()
+	end
+	if group.Parent then
+		group:Destroy()
+	end
 	return { ok = true, faults = faults, team = team, group = group }
 end
 

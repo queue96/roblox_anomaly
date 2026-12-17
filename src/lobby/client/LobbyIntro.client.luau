@@ -223,7 +223,7 @@ local function applyText()
 	prompt.Text = LanguageModule.GetUI(if touch then "IntroTap" else "IntroClick", langCode())
 end
 applyText()
-player:GetAttributeChangedSignal("Lang"):Connect(applyText)
+local langConn = player:GetAttributeChangedSignal("Lang"):Connect(applyText)
 
 -- ซ่อน UI อื่นระหว่างโพสท่า (คืนค่าเดิมตอนจบ)
 local hiddenGuis: { [ScreenGui]: boolean } = {}
@@ -617,24 +617,33 @@ RunService:UnbindFromRenderStep("LobbyIntroFollow")
 
 -- ถึงช่วงควบคุมเอง: เลื่อนกล้องจากจุดเดิมไปหลังตัวผู้เล่น (มุมกล้องปกติ) แบบค่อยเป็นค่อยไป ไม่ตัดภาพ
 --   ปลายทาง = หลังตัว ระยะ 12.5 (ระยะซูมเริ่มต้นของกล้อง Custom) มองหัว แล้วจึงสลับเป็น Custom ที่มุมเดียวกัน
-local fromCf = camera.CFrame
-local MOVE = 1.6
-local tm = os.clock()
-while true do
-	local a = math.clamp((os.clock() - tm) / MOVE, 0, 1)
-	local e = TweenService:GetValue(a, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-	local head = root.Position + Vector3.new(0, 1.5, 0)
-	local back = -root.CFrame.LookVector
-	local toPos = head + back * 12 + Vector3.new(0, 4, 0)
-	local pos = fromCf.Position:Lerp(toPos, e)
-	local look = (fromCf.Position + fromCf.LookVector * 12):Lerp(head, e)
-	camera.CFrame = CFrame.lookAt(pos, look)
-	if a >= 1 then
-		break
+local curChar = player.Character
+local curRoot = (curChar and curChar:FindFirstChild("HumanoidRootPart") :: BasePart?) or root
+local curHum = (curChar and curChar:FindFirstChildOfClass("Humanoid")) or humanoid
+if curRoot and curRoot.Parent and curHum and curHum.Health > 0 then
+	local fromCf = camera.CFrame
+	local MOVE = 1.6
+	local tm = os.clock()
+	while curRoot.Parent and curHum.Health > 0 do
+		local a = math.clamp((os.clock() - tm) / MOVE, 0, 1)
+		local e = TweenService:GetValue(a, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		local head = curRoot.Position + Vector3.new(0, 1.5, 0)
+		local back = -curRoot.CFrame.LookVector
+		local toPos = head + back * 12 + Vector3.new(0, 4, 0)
+		local pos = fromCf.Position:Lerp(toPos, e)
+		local look = (fromCf.Position + fromCf.LookVector * 12):Lerp(head, e)
+		camera.CFrame = CFrame.lookAt(pos, look)
+		if a >= 1 then
+			break
+		end
+		RunService.RenderStepped:Wait()
 	end
-	RunService.RenderStepped:Wait()
 end
-camera.CameraSubject = humanoid
+local liveChar = player.Character
+local liveHum = (liveChar and liveChar:FindFirstChildOfClass("Humanoid")) or humanoid
+if liveHum and liveHum.Parent then
+	camera.CameraSubject = liveHum
+end
 camera.CameraType = Enum.CameraType.Custom
 
 -- คืนทุกอย่าง
@@ -646,6 +655,7 @@ RunService:UnbindFromRenderStep("LobbyIntroHideOthers")
 setOthersHidden(false)
 restoreWorldBoards()
 guiAddedConn:Disconnect()
+langConn:Disconnect()
 for g in pairs(hiddenGuis) do
 	if g.Parent then
 		g.Enabled = true

@@ -4,8 +4,11 @@
 --   หมอกพื้น (GroundMist) ลอยตามลม (Workspace.GlobalWind)
 -- หมุนทั้งกลุ่มรอบจุดโคน (หญ้า กล้วย) / โคนพุ่มใบ (มะม่วง) / ขอบบน (ธง ผ้า) ด้วย BulkMoveTo
 -- ประหยัด: ไกลกล้องเกิน FAR ไม่ขยับ, ระยะกลางอัปเดตห่างขึ้น, ใบมะม่วงในป่ารอบนอกนับรวมไม่เกิน PART_BUDGET ต่อรอบ
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local DeviceInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DeviceInfo")) :: any
+local IS_PHONE = DeviceInfo.IsPhone() == true
 
 local lobby = Workspace:WaitForChild("TempleLobby", 30)
 if not lobby then
@@ -14,9 +17,9 @@ end
 
 local WIND_DIR = Vector3.new(0.94, 0, 0.34).Unit -- ลมพัดจากทุ่งฝั่งตะวันตกเข้าวัด
 local TILT_AXIS = Vector3.new(0, 1, 0):Cross(WIND_DIR).Unit -- เอนไปทางที่ลมพัด
-local NEAR, FAR = 70, 150
-local PART_BUDGET = 1200 -- ชิ้นที่ขยับได้ต่อรอบ (ใบไม้แยกชิ้นเยอะมาก)
-local TICK = 1 / 30
+local NEAR, FAR = if IS_PHONE then 45 else 70, if IS_PHONE then 95 else 150
+local PART_BUDGET = if IS_PHONE then 450 else 1200 -- มือถือลดงบชิ้นขยับต่อรอบกัน FPS ตกในวัดธีมแม่นาค
+local TICK = if IS_PHONE then 1 / 20 else 1 / 30
 
 Workspace.GlobalWind = WIND_DIR * 7
 
@@ -49,7 +52,7 @@ local function collect(roots: { Instance }): { BasePart }
 	return list
 end
 
-local function add(roots: { Instance }, pivot: Vector3, amp: number, freq: number, opts: { axis: Vector3?, flutter: number? }?)
+local function add(roots: { Instance }, pivot: Vector3, amp: number, freq: number, opts: { axis: Vector3?, flutter: number?, interval: number? }?)
 	local parts = collect(roots)
 	if #parts == 0 then
 		return
@@ -72,7 +75,7 @@ local function add(roots: { Instance }, pivot: Vector3, amp: number, freq: numbe
 		phase = pivot:Dot(WIND_DIR) * 0.08 + math.random() * 0.8,
 		flutter = (opts and opts.flutter) or 0,
 		-- ใบมะม่วง (~700 ชิ้น/ต้น) ขยับ 10 ครั้ง/วิ พอ (แกว่งช้าและน้อย ตาแยกไม่ออก) ของชิ้นน้อยขยับทุกรอบ
-		interval = if #parts > 200 then 3 elseif #parts > 40 then 2 else 1,
+		interval = (opts and opts.interval) or (if #parts > 200 then 3 elseif #parts > 40 then 2 else 1),
 		slot = #groups,
 	})
 end
@@ -94,12 +97,12 @@ local function scan(container: Instance, background: boolean?)
 				local axis = Vector3.new(0, 1, 0):Cross(Vector3.new(face.X, 0, face.Z))
 				add({ m }, top, 12, 0.9, { axis = if axis.Magnitude > 0.01 then axis.Unit else TILT_AXIS, flutter = 0.5 })
 			elseif m:IsA("BasePart") and name == "WardCloth" then
-				-- ผ้ายันต์/ธงผ้าบนสายสิญจน์ (server/MaeNakWardBuild): แกว่งรอบจุดที่ผูกกับด้าย
+				-- ผ้ายันต์/ธงผ้าบนสายสิญจน์ (server/MaeNakWardBuild): บนมือถือลดความถี่ลง 3 เท่าลดภาระ SurfaceGui 120+ อัน
 				local top = m:GetAttribute("HangAt")
 				if typeof(top) == "Vector3" then
 					local face = m.CFrame.LookVector
 					local axis = Vector3.new(0, 1, 0):Cross(Vector3.new(face.X, 0, face.Z))
-					add({ m }, top, 10, 0.85, { axis = if axis.Magnitude > 0.01 then axis.Unit else TILT_AXIS, flutter = 0.45 })
+					add({ m }, top, 10, 0.85, { axis = if axis.Magnitude > 0.01 then axis.Unit else TILT_AXIS, flutter = 0.45, interval = if IS_PHONE then 3 else 1 })
 				end
 			end
 			continue
@@ -135,6 +138,13 @@ local function scan(container: Instance, background: boolean?)
 					add({ p }, top, if n == "SacredThaiRibbons" then 3 else 1.2, 0.55, { flutter = if n == "SacredThaiRibbons" then 0.35 else 0 })
 				end
 			end
+		elseif name == "WardDress" then
+			local top = m:GetAttribute("HangAt")
+			if typeof(top) == "Vector3" then
+				local customAxis = m:GetAttribute("SwingAxis")
+				local axis = if typeof(customAxis) == "Vector3" and customAxis.Magnitude > 0.01 then customAxis.Unit else Vector3.zAxis
+				add({ m }, top, 9, 0.85, { axis = axis, flutter = 0.35 })
+			end
 		elseif name == "FuneralFlag" or string.match(name, "^FuneralFlag_") then
 			scan(m)
 		end
@@ -157,7 +167,40 @@ task.spawn(function()
 	local ward = Workspace:WaitForChild("MaeNakWard", 20)
 	if ward then
 		task.wait(1) -- รอลูกๆ replicate ครบ
-		scan(ward)
+		local seen: { [Instance]: boolean } = {}
+		local function scanWard()
+			for _, ch in ipairs(ward:GetChildren()) do
+				if not seen[ch] then
+					seen[ch] = true
+				end
+			end
+			scan(ward)
+		end
+		scanWard()
+		ward.ChildAdded:Connect(function(ch)
+			if not seen[ch] then
+				seen[ch] = true
+				task.defer(function()
+					if ch.Parent == ward then
+						if ch:IsA("BasePart") and ch.Name == "WardCloth" then
+							local top = ch:GetAttribute("HangAt")
+							if typeof(top) == "Vector3" then
+								local face = ch.CFrame.LookVector
+								local axis = Vector3.new(0, 1, 0):Cross(Vector3.new(face.X, 0, face.Z))
+								add({ ch }, top, 10, 0.85, { axis = if axis.Magnitude > 0.01 then axis.Unit else TILT_AXIS, flutter = 0.45, interval = if IS_PHONE then 3 else 1 })
+							end
+						elseif ch:IsA("Model") and ch.Name == "WardDress" then
+							local top = ch:GetAttribute("HangAt")
+							if typeof(top) == "Vector3" then
+								local customAxis = ch:GetAttribute("SwingAxis")
+								local axis = if typeof(customAxis) == "Vector3" and customAxis.Magnitude > 0.01 then customAxis.Unit else Vector3.zAxis
+								add({ ch }, top, 9, 0.85, { axis = axis, flutter = 0.35 })
+							end
+						end
+					end
+				end)
+			end
+		end)
 	end
 end)
 

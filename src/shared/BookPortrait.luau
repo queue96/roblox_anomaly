@@ -145,6 +145,22 @@ function BookPortrait.Mount(holder: GuiObject, key: string, radius: number?): Vi
 	local f = folder()
 	local src = f and f:FindFirstChild(key)
 	if not (src and src:IsA("Model")) then
+		-- สำรองกรณีโมเดลรูป 3D ยังไม่ถูกก๊อปเข้า ReplicatedStorage.BookPortraits (เช่น Lobby ยังไม่ซิงก์รูปใหม่): ใส่เงาจาง + vignette ไม่ให้เป็นกล่องว่าง
+		local stub = Instance.new("TextLabel")
+		stub.Name = "PortraitFallback"
+		stub.Size = UDim2.fromScale(1, 1)
+		stub.BackgroundTransparency = 1
+		stub.Text = "👻"
+		stub.TextScaled = true
+		stub.TextColor3 = Color3.fromRGB(165, 155, 138)
+		stub.TextTransparency = 0.55
+		stub.ZIndex = 2
+		stub.Parent = holder
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0.24, 0)
+		pad.PaddingBottom = UDim.new(0.24, 0)
+		pad.Parent = stub
+		vignette(holder)
 		return nil
 	end
 	local vf = Instance.new("ViewportFrame")

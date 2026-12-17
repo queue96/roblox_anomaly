@@ -145,34 +145,44 @@ local function shutterClosed(): boolean
 	local closedY = (door:GetAttribute("ClosedY") :: number?) or 6.0
 	return door.Position.Y < (openY + closedY) / 2
 end
-local function shack(): Model?
+local cachedShack: Model? = nil
+local cachedShackCF: CFrame? = nil
+local cachedShackSize: Vector3? = nil
+local function shackBounds(): (CFrame?, Vector3?)
+	if cachedShack and cachedShack.Parent and cachedShackCF and cachedShackSize then
+		return cachedShackCF, cachedShackSize
+	end
 	local env = Workspace:FindFirstChild("MapEnvironment")
-	return env and env:FindFirstChild("ShackStructure") :: Model?
-end
-local function insideShop(pos: Vector3): boolean
-	local s, door = shack(), shutterDoor()
-	if not (s and door) then
-		return false
+	local s = env and env:FindFirstChild("ShackStructure") :: Model?
+	if not s then
+		return nil, nil
 	end
 	local cf, size = s:GetBoundingBox()
+	cachedShack, cachedShackCF, cachedShackSize = s, cf, size
+	return cf, size
+end
+local function insideShop(pos: Vector3): boolean
+	local cf, size = shackBounds()
+	local door = shutterDoor()
+	if not (cf and size and door) then
+		return false
+	end
 	local lp = cf:PointToObjectSpace(pos)
 	return math.abs(lp.X) < size.X / 2 - 0.4 and pos.Z > door.Position.Z + 0.3 and lp.Z < size.Z / 2
 end
 local function inShackBox(pos: Vector3): boolean
-	local s = shack()
-	if not s then
+	local cf, size = shackBounds()
+	if not (cf and size) then
 		return false
 	end
-	local cf, size = s:GetBoundingBox()
 	local lp = cf:PointToObjectSpace(pos)
 	return math.abs(lp.X) < size.X / 2 + 2.2 and math.abs(lp.Z) < size.Z / 2 + 2.2
 end
 local function pushOutShack(pos: Vector3): Vector3
-	local s = shack()
-	if not s then
+	local cf, size = shackBounds()
+	if not (cf and size) then
 		return pos
 	end
-	local cf, size = s:GetBoundingBox()
 	local lp = cf:PointToObjectSpace(pos)
 	local hx, hz = size.X / 2 + 2.5, size.Z / 2 + 2.5
 	local inX, inZ = hx - math.abs(lp.X), hz - math.abs(lp.Z)
@@ -199,7 +209,8 @@ local function aliveRoot(p: Player): BasePart?
 end
 
 local function mustLeave(): boolean
-	return remotes:GetAttribute("BigEvent") ~= nil
+	return remotes:GetAttribute("GameOver") == true
+		or remotes:GetAttribute("BigEvent") ~= nil
 		or remotes:GetAttribute("BigOmen") ~= nil
 		or ReplicatedStorage:GetAttribute("CutsceneRunning") == true
 		or Lighting:GetAttribute("Cutscene") == true
@@ -618,6 +629,10 @@ local function cleanup(inst: ActiveInst, sink: boolean?)
 		return
 	end
 	inst.alive = false
+	stopVoice()
+	if inst.rampage then
+		setAnger(0)
+	end
 	if current == inst then
 		current = nil
 		ReplicatedStorage:SetAttribute("PhiPhongActive", false)
@@ -815,6 +830,13 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 		m:PivotTo(CFrame.lookAt(feet, feet + flat) * CFrame.Angles(pitch or 0, 0, roll or 0))
 	end
 
+	local lastState = "crawl"
+	local function setState(st: string)
+		if lastState ~= st then
+			lastState = st
+			m:SetAttribute("PPState", st)
+		end
+	end
 	place(pos, initFace, 0, 0, 0)
 	fade(m, true, 0)
 	m:SetAttribute("PPState", "crawl")
@@ -937,7 +959,7 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 					end
 					inst.chargeTarget = victims[1]
 				else
-					m:SetAttribute("PPState", "alert")
+					setState("alert")
 					place(pos, face, 0.08, math.rad(18), math.sin(now * 34) * math.rad(6))
 					continue
 				end
@@ -954,7 +976,7 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 					alertActive = true
 					setNoseAlert(m, true)
 				end
-				m:SetAttribute("PPState", "charge")
+				setState("charge")
 				playHiss(m, true)
 
 				local chargeStart = os.clock()
@@ -1017,14 +1039,19 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 				if not inst.alive then
 					return
 				end
-				-- ข้อ 5 คลั่ง: ตัวแรกพุ่งถึงแล้ว (หรือชนแผง/หมดเวลา) -> คนนอกร้านที่เหลือโดนตามกันทีละคน แล้วหนีหายไป
+				-- ข้อ 5 คลั่ง: ตัวแรกพุ่งถึงแล้ว (หรือชนแผง/หมดเวลา) -> คนนอกร้านคนอื่นโดนตามกันทีละคน แล้วหนีหายไป
+				-- (ไม่ตีซ้ำเป้าหมายแรกที่วิ่งหลบหลังเพิงจนผีชนผนังไปแล้ว และเช็ก inst.alive / mustLeave ก่อนทุก callback)
 				if inst.rampage then
 					local k = 0
 					for _, p in ipairs(rampageVictims(pos)) do
-						if p ~= cTarget or not hitDone then
+						if p ~= cTarget then
 							k += 1
 							task.delay(0.35 * k, function()
-								if aliveRoot(p) and not (insideShop((aliveRoot(p) :: BasePart).Position) and shutterClosed()) then
+								if not inst.alive or mustLeave() or runToken ~= myToken then
+									return
+								end
+								local r = aliveRoot(p)
+								if r and not (insideShop(r.Position) and shutterClosed()) then
 									hitLighter(inst, p)
 								end
 							end)
@@ -1038,7 +1065,7 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 					return
 				end
 				-- พักสั้นๆ หลังชาร์จหรือชนแผง แล้วลดแสงเขียวกลับไปคลานต่อ
-				m:SetAttribute("PPState", "sniff")
+				setState("sniff")
 				local recoverEnd = os.clock() + (if hitDone then 1.1 elseif slammed then 0.9 else 0.5)
 				while inst.alive and os.clock() < recoverEnd do
 					if inst.lightsArmed and Power.LightsOn() then
@@ -1133,7 +1160,7 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 				end
 				if litRoot then
 					-- คลานตรงเข้าหาแสง
-					m:SetAttribute("PPState", "crawl")
+					setState("crawl")
 					local nextPos = pos + face * (CONFIG.StalkSpeed * dt)
 					if inShackBox(nextPos) then
 						nextPos = pushOutShack(nextPos)
@@ -1148,7 +1175,7 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 					end
 				else
 					-- ไฟเพิ่งดับ: หยุดนิ่งเงยหน้าดมหาทิศทาง (ให้รู้ว่ามันยังจ้องอยู่)
-					m:SetAttribute("PPState", "sniff")
+					setState("sniff")
 					place(pos, face, 0, math.rad(8) + math.sin(now * 5) * math.rad(4), 0)
 				end
 				tryCall(now)
@@ -1157,7 +1184,7 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 
 			-- โหมดหยุดดม/คุ้ยพื้นเป็นระยะ
 			if now < sniffUntil then
-				m:SetAttribute("PPState", "sniff")
+				setState("sniff")
 				local t = now - t0
 				place(pos, face, -0.06 + math.sin(t * 5) * 0.04, math.rad(-14) + math.sin(t * 6) * math.rad(6), math.sin(t * 2.4) * math.rad(5))
 				continue
@@ -1185,7 +1212,7 @@ local function spawnPhiPhong(forced: boolean?, fromBook: boolean?)
 				continue
 			end
 
-			m:SetAttribute("PPState", "crawl")
+			setState("crawl")
 			local dir = diff.Unit
 			face = face:Lerp(dir, math.min(1, dt * 5)).Unit
 			local nextPos = pos + dir * (CONFIG.CrawlSpeed * dt)
@@ -1316,6 +1343,7 @@ local function onWorldInterrupt()
 		cleanup(current, true)
 	end
 end
+remotes:GetAttributeChangedSignal("GameOver"):Connect(onWorldInterrupt)
 remotes:GetAttributeChangedSignal("BigOmen"):Connect(onWorldInterrupt)
 remotes:GetAttributeChangedSignal("BigEvent"):Connect(onWorldInterrupt)
 ReplicatedStorage:GetAttributeChangedSignal("CutsceneRunning"):Connect(onWorldInterrupt)

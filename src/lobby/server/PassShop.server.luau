@@ -39,6 +39,9 @@ local GOT = { ElephantLight = "Shop_ElephantGot", FastPrayer = "Shop_FastPrayGot
 
 -- ---------------------------------------------------------------- เจ้าของ Game Pass
 local function applySandals(player: Player)
+	if player:GetAttribute("WaiLock") == true then
+		return -- กำลังไหว้พระอยู่: BuddhaWai จะคืนความเร็วผ่าน RobuxShop.WalkSpeed ให้เองตอนจบ
+	end
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.WalkSpeed = game:GetService("StarterPlayer").CharacterWalkSpeed * (if player:GetAttribute("WingSandals") == true then IDS.SANDALS_SPEED else 1)

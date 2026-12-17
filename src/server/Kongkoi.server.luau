@@ -178,26 +178,37 @@ local function shutterClosed(): boolean
 	local closedY = (door:GetAttribute("ClosedY") :: number?) or 6.0
 	return door.Position.Y < (openY + closedY) / 2
 end
-local function shack(): Model?
+local cachedShack: Model? = nil
+local cachedShackCF: CFrame? = nil
+local cachedShackSize: Vector3? = nil
+local function shackBounds(): (CFrame?, Vector3?)
+	if cachedShack and cachedShack.Parent and cachedShackCF and cachedShackSize then
+		return cachedShackCF, cachedShackSize
+	end
 	local env = Workspace:FindFirstChild("MapEnvironment")
-	return env and env:FindFirstChild("ShackStructure") :: Model?
-end
-local function insideShop(pos: Vector3): boolean
-	local s, door = shack(), shutterDoor()
-	if not (s and door) then
-		return false
+	local s = env and env:FindFirstChild("ShackStructure") :: Model?
+	if not s then
+		return nil, nil
 	end
 	local cf, size = s:GetBoundingBox()
+	cachedShack, cachedShackCF, cachedShackSize = s, cf, size
+	return cf, size
+end
+local function insideShop(pos: Vector3): boolean
+	local cf, size = shackBounds()
+	local door = shutterDoor()
+	if not (cf and size and door) then
+		return false
+	end
 	local lp = cf:PointToObjectSpace(pos)
 	return math.abs(lp.X) < size.X / 2 - 0.4 and pos.Z > door.Position.Z + 0.3 and lp.Z < size.Z / 2
 end
 -- กรอบเพิงกว้างกว่าผนัง 2 studs: ห้ามกระโดดเข้าไปในร้าน
 local function inShackBox(pos: Vector3): boolean
-	local s = shack()
-	if not s then
+	local cf, size = shackBounds()
+	if not (cf and size) then
 		return false
 	end
-	local cf, size = s:GetBoundingBox()
 	local lp = cf:PointToObjectSpace(pos)
 	return math.abs(lp.X) < size.X / 2 + 2 and math.abs(lp.Z) < size.Z / 2 + 2
 end
@@ -206,11 +217,10 @@ end
 --   อยู่หลัง/หน้าเพิง = เลียบไปทางมุมที่ใกล้กว่า (ทางเดียวตลอด ไม่สลับซ้ายขวาจนติดอยู่ที่เดิม)
 --   อยู่ข้างเพิง = เลียบไปทางเป้าหมาย (ปกติคือหน้าร้าน)
 local function slideAround(pos: Vector3, target: Vector3): Vector3
-	local s = shack()
-	if not s then
+	local cf, size = shackBounds()
+	if not (cf and size) then
 		return Vector3.zero
 	end
-	local cf, size = s:GetBoundingBox()
 	local lp = cf:PointToObjectSpace(pos)
 	local hx, hz = size.X / 2 + 2, size.Z / 2 + 2
 	-- อยู่ชิดผนังด้านไหน: ด้านที่ล้ำเข้ากรอบน้อยกว่า (ห่างขอบกรอบน้อยกว่า)
@@ -228,11 +238,10 @@ end
 
 -- หลุดเข้ากรอบเพิงแล้ว: ทิศออกทางผนังที่ใกล้ที่สุด
 local function pushOut(pos: Vector3): Vector3
-	local s = shack()
-	if not s then
+	local cf, size = shackBounds()
+	if not (cf and size) then
 		return Vector3.zero
 	end
-	local cf, size = s:GetBoundingBox()
 	local lp = cf:PointToObjectSpace(pos)
 	local inX, inZ = size.X / 2 + 2 - math.abs(lp.X), size.Z / 2 + 2 - math.abs(lp.Z)
 	local d = if inX < inZ
@@ -627,6 +636,7 @@ local shownTonight = 0
 
 local function canShow(): boolean
 	return remotes:GetAttribute("ShopOpen") == true
+		and remotes:GetAttribute("GameOver") ~= true
 		and ReplicatedStorage:GetAttribute("TestMode") ~= true
 		and ReplicatedStorage:GetAttribute("PhiPhongActive") ~= true
 		and ReplicatedStorage:GetAttribute("PowerOutPattern") ~= "PhiPhong"
@@ -639,7 +649,8 @@ local function canShow(): boolean
 end
 -- ระหว่างอยู่ในฉาก: เจอเหตุการณ์พวกนี้ = หลบไปก่อน (admin เรียกตอน TestMode ได้)
 local function mustLeave(): boolean
-	return remotes:GetAttribute("BigEvent") ~= nil
+	return remotes:GetAttribute("GameOver") == true
+		or remotes:GetAttribute("BigEvent") ~= nil
 		or remotes:GetAttribute("BigOmen") ~= nil
 		or ReplicatedStorage:GetAttribute("PhiPhongActive") == true
 		or ReplicatedStorage:GetAttribute("PowerOutPattern") == "PhiPhong"
@@ -883,10 +894,11 @@ local function show(side: string, forced: boolean?, myWave: number?): Inst?
 		while i.alive and m.Parent do
 			local noBanish = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty")) :: any).Get(ReplicatedStorage:GetAttribute("NightMode")).kongkoiNoBanish == true
 			if os.clock() - t0 >= stayMax or (not forced and remotes:GetAttribute("ShopOpen") ~= true) or mustLeave() then
-				if noBanish and (os.clock() - t0 >= stayMax or mustLeave()) then
+				local survivedNoBanish = noBanish and (os.clock() - t0 >= stayMax or (mustLeave() and remotes:GetAttribute("GameOver") ~= true))
+				hide(i, true)
+				if survivedNoBanish then
 					markWaveSurvived(i.wave)
 				end
-				hide(i, true)
 				return
 			end
 			local target, tpos = pickTarget(pos)
@@ -1078,9 +1090,22 @@ end)
 -- ผีใหญ่เริ่มมีลาง (BigOmen) / บุก (BigEvent) / คัทซีน / เช้า: สั่งกองกอยจมหายทันทีและยกเลิกตัวที่รอหน่วง SpawnStagger ด้วย
 local function onWorldInterrupt()
 	if mustLeave() then
+		-- คืนวันพระ (noBanish): ถ้าบอส/คัทซีนมาไล่กองกอยหายไปโดยไม่มีใครโดนจับ นับว่ารอดฝูงนี้ (ปลดสมุดผีได้)
+		local noBanish = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty")) :: any).Get(ReplicatedStorage:GetAttribute("NightMode")).kongkoiNoBanish == true
+		if noBanish and #actives > 0 and remotes:GetAttribute("GameOver") ~= true then
+			local myWave = waveId
+			waveRemaining = 0
+			markWaveSurvived(myWave)
+		end
 		hideAll(true)
 	end
 end
+remotes:GetAttributeChangedSignal("GameOver"):Connect(onWorldInterrupt)
+remotes:GetAttributeChangedSignal("ShopOpen"):Connect(function()
+	if remotes:GetAttribute("ShopOpen") ~= true and #actives > 0 then
+		hideAll(true)
+	end
+end)
 remotes:GetAttributeChangedSignal("BigOmen"):Connect(onWorldInterrupt)
 remotes:GetAttributeChangedSignal("BigEvent"):Connect(onWorldInterrupt)
 ReplicatedStorage:GetAttributeChangedSignal("PhiPhongActive"):Connect(onWorldInterrupt)

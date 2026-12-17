@@ -72,7 +72,7 @@ local gui = new("ScreenGui", {
 	ResetOnSpawn = false,
 	IgnoreGuiInset = true,
 	AutoLocalize = false,
-	DisplayOrder = 6,
+	DisplayOrder = 5,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, player:WaitForChild("PlayerGui"))
 do
@@ -357,12 +357,14 @@ local function showTab(which: string)
 end
 local function open(which: string)
 	showTab(which)
+	gui.DisplayOrder = 7
 	dim.Visible = true
 	win.Position = UDim2.fromScale(0.5, 0.53)
 	TweenService:Create(win, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
 end
 local function close()
 	dim.Visible = false
+	gui.DisplayOrder = 5
 end
 shopBtn.Activated:Connect(function()
 	if dim.Visible then

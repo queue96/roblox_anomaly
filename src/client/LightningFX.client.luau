@@ -12,6 +12,8 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local DeviceInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DeviceInfo")) :: any
+local IS_PHONE = DeviceInfo.IsPhone() == true
 
 local THUNDER_ID = "rbxassetid://9120016037" -- เสียงฟ้าร้องเดิมของเกม (ระบบฝนที่ตัดออก 2026-11-16)
 local COLOR = Color3.fromRGB(205, 218, 255)
@@ -29,6 +31,14 @@ local function build(): Rig
 	local cur = rig
 	if cur and cur.folder.Parent then
 		return cur
+	end
+	if cur then
+		if cur.cc.Parent then
+			cur.cc:Destroy()
+		end
+		if cur.frame.Parent then
+			cur.frame.Parent:Destroy()
+		end
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LightningFX_Local"
@@ -48,7 +58,7 @@ local function build(): Rig
 		l.Color = COLOR
 		l.Range = sp.range
 		l.Brightness = 0
-		l.Shadows = true
+		l.Shadows = not IS_PHONE -- มือถือปิดเงาไฟฟ้าแลบชั่วคราว (0.5 วิ) กันเฟรมกระตุกจังหวะผีใหญ่บุก
 		l.Enabled = false
 		l.Parent = p
 		p.Parent = folder
@@ -74,11 +84,13 @@ local function build(): Rig
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Name = "LightningFlash"
 	cc.TintColor = Color3.new(1, 1, 1)
+	cc.Enabled = false
 	cc.Parent = Lighting
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LightningFlash"
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = -4
 	local frame = Instance.new("Frame")
@@ -112,6 +124,7 @@ local function strike(power: number, outPos: Vector3?, insideK: number, thunder:
 			l.Enabled = k > 0.01
 			l.Brightness = SPOTS[i].peak * k * power * mult[i]
 		end
+		r.cc.Enabled = k > 0.01
 		r.cc.Brightness = 0.1 * k * power
 		r.cc.TintColor = Color3.new(1, 1, 1):Lerp(COLOR, k)
 		r.frame.BackgroundTransparency = 1 - 0.22 * k * power

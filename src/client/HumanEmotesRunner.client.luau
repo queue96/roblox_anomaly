@@ -491,7 +491,7 @@ RunService.PreSimulation:Connect(function(dt)
 							anchor.CFrame = CFrame.new(cb2.TransformedWorldCFrame.Position + Vector3.new(0, breath, 0)) * dbl:GetPivot().Rotation
 						end
 					end
-					-- ผีร่างบิด (Anomaly_Contorted): ใส่จังหวะกระตุกเฮือกที่อกและแขนสองข้างพร้อมหัวเป็นพักๆ
+					-- ผีร่างบิด (Anomaly_Contorted): ใส่จังหวะกระตุกเฮือกแบบบวกทับท่าเดิม (ไม่เขียนทับฐาน/ไม่หลุดท่าซ้อนมอไซค์)
 					if isContorted then
 						local cyc = t % 1.85
 						local pulse = if cyc < 0.22 then math.sin((cyc / 0.22) * math.pi) else 0
@@ -499,8 +499,9 @@ RunService.PreSimulation:Connect(function(dt)
 							for _, bn in ipairs({ "chest", "forearm.L", "forearm.R" }) do
 								local b2 = st2.bones[bn]
 								if b2 then
+									local cur = if keep2[b2] then b2.Transform else baseOf(st2, b2)
 									local j = CFrame.Angles(math.sin(t * 44) * 0.10 * pulse, 0, math.cos(t * 50) * 0.12 * pulse)
-									write(st2, b2, j)
+									write(st2, b2, cur * j)
 									keep2[b2] = true
 								end
 							end

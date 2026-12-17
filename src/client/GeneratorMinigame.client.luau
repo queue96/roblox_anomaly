@@ -207,13 +207,13 @@ RunService.RenderStepped:Connect(function()
 	if checking then
 		local deg = (os.clock() - checkStart) / SWEEP_TIME * 360
 		needle.Rotation = math.max(deg, 0)
-		if deg > zoneAt + ZONE + LATE_GRACE + 6 then
+		if deg > zoneAt + zoneDeg() + LATE_GRACE + 6 then
 			finishCheck("miss") -- เลยช่องไปแล้วยังไม่กด
 		end
 	elseif os.clock() >= nextCheck then
 		checking = true
 		checkStart = os.clock() + 0.4 -- เห็นวงก่อนเข็มเริ่มหมุนนิดหนึ่ง
-		zoneAt = 110 + math.random() * (300 - 110 - ZONE)
+		zoneAt = 110 + math.random() * (300 - 110 - zoneDeg())
 		drawZone(zoneAt)
 		needle.Rotation = 0
 		key.Text = if IS_TOUCH then ui("GenKeyTap") else "Space"

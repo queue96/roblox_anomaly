@@ -119,7 +119,7 @@ function M.PlaceElephant(mainCF: CFrame, scale: number, parent: Instance): { [st
 	return out
 end
 
--- ความเร็วเดินปกติของผู้เล่นคนนี้ (รองเท้าแตะติดปีก + ผีขี่คอ) ใช้แทน StarterPlayer.CharacterWalkSpeed ตอนคืนความเร็ว
+-- ความเร็วเดินปกติของผู้เล่นคนนี้ (รองเท้าแตะติดปีก + ผีขี่คอ + คำสาปศาล) ใช้แทน StarterPlayer.CharacterWalkSpeed ตอนคืนความเร็ว
 function M.WalkSpeed(player: Player?): number
 	local base = game:GetService("StarterPlayer").CharacterWalkSpeed
 	if player and player:GetAttribute("WingSandals") == true then
@@ -127,6 +127,9 @@ function M.WalkSpeed(player: Player?): number
 	end
 	if player and player:GetAttribute("ShoulderGhost") == true then
 		base *= M.SHOULDER_SLOW
+	end
+	if player and player:GetAttribute("CurseSlow") == true then
+		base = math.min(base, 5)
 	end
 	return base
 end

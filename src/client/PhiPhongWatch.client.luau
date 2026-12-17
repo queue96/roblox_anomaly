@@ -47,8 +47,34 @@ local function beamOn(): boolean
 	if beam then
 		return beam.Enabled
 	end
-	local bat = tool:GetAttribute("Battery")
-	return type(bat) ~= "number" or bat > 0
+	return tool:GetAttribute("On") == true
+end
+
+local function hasClearLOS(fromPos: Vector3, toPos: Vector3, extraIgnore: Instance?): boolean
+	local ignore: { Instance } = {}
+	if extraIgnore then
+		table.insert(ignore, extraIgnore)
+	end
+	if player.Character then
+		table.insert(ignore, player.Character)
+	end
+	local delta = toPos - fromPos
+	if delta.Magnitude < 0.05 then
+		return true
+	end
+	for _ = 1, 6 do
+		rayParams.FilterDescendantsInstances = ignore
+		local hit = Workspace:Raycast(fromPos, delta, rayParams)
+		if not hit then
+			return true
+		end
+		if hit.Instance.Transparency > 0.5 or not hit.Instance.CanCollide or string.sub(hit.Instance.Name, 1, 10) == "PaddyWater" then
+			table.insert(ignore, hit.Instance)
+		else
+			return false
+		end
+	end
+	return true
 end
 
 local function inBeam(cam: Camera, p: Vector3, ghost: Instance): boolean
@@ -132,7 +158,7 @@ local function reflectNear(cam: Camera, ghostPos: Vector3): boolean
 		local hit = Workspace:Raycast(ray.Origin, ray.Direction * FLASH_MAX_DIST, waterParams)
 		if hit then
 			local d = (hit.Position - ghostPos) * Vector3.new(1, 0, 1)
-			if d.Magnitude <= REFLECT_RADIUS then
+			if d.Magnitude <= REFLECT_RADIUS and hasClearLOS(ray.Origin, hit.Position, nil) then
 				return true
 			end
 		end

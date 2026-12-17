@@ -337,13 +337,26 @@ local function shock(p: Player, gp: BasePart?)
 	GenRemote:FireClient(p, "shock", if gp then gp.Position else nil)
 	local char = p.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hum and hum.WalkSpeed > 0 then
-		local speed = hum.WalkSpeed
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hum and hum.Health > 0 and not (root and root.Anchored) then
+		local okP, Prayer = pcall(function()
+			return require(script.Parent:WaitForChild("Prayer")) :: any
+		end)
+		if okP and Prayer and Prayer.Stop then
+			Prayer.Stop(p)
+		end
+		p:SetAttribute("MoveLocked", true)
 		hum.WalkSpeed = 0
 		task.delay(Power.Config.ShockStun, function()
-			-- ระหว่างนั้นถูกอย่างอื่นตั้งค่าใหม่ (ล้ม ฯลฯ) = ไม่ทับ
-			if hum.Parent and hum.WalkSpeed == 0 then
-				hum.WalkSpeed = speed
+			if not p.Parent then
+				return
+			end
+			p:SetAttribute("MoveLocked", false)
+			local c = p.Character
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if h and h.Health > 0 and not (r and r.Anchored) and h.WalkSpeed == 0 then
+				h.WalkSpeed = require(ReplicatedStorage.Shared.RobuxShop).WalkSpeed(p)
 			end
 		end)
 	end

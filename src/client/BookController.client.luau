@@ -15,6 +15,14 @@ local UserInputService = game:GetService("UserInputService")
 
 local localPlayer = Players.LocalPlayer
 local LanguageModule = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LanguageModule"))
+local DeviceInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DeviceInfo")) :: any
+local IS_TOUCH_UI = UserInputService.TouchEnabled and (not UserInputService.KeyboardEnabled or DeviceInfo.IsPhone() == true)
+local function adaptTouchKeys(s: string): string
+	if IS_TOUCH_UI then
+		return (string.gsub(s, "%[G%]", "🙏"))
+	end
+	return s
+end
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local BookUnlocked = remotes:WaitForChild("BookUnlocked") :: RemoteEvent
 
@@ -498,7 +506,8 @@ for i, key in ipairs(LanguageModule.BookOrder) do
 		Name = "NewBadge",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -10, 0, 10),
-		Size = UDim2.new(0, 58, 0, 20),
+		Size = UDim2.new(0, 0, 0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = C.Ember,
 		BorderSizePixel = 0,
 		FontFace = FONT_BODY,
@@ -508,6 +517,7 @@ for i, key in ipairs(LanguageModule.BookOrder) do
 		Visible = false,
 		ZIndex = 7,
 	}, f)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, newBadge)
 	new("UICorner", { CornerRadius = UDim.new(0, 3) }, newBadge)
 	cards[key] = { frame = f, pic = pic, name = name, btn = btn, newBadge = newBadge, shown = nil }
 end
@@ -541,6 +551,7 @@ local pageLabel = new("TextLabel", {
 local function pageCount(): number
 	return math.max(1, math.ceil(#LanguageModule.BookOrder / perPage))
 end
+local syncPagePics: () -> ()
 applyPage = function()
 	local pages = pageCount()
 	page = math.clamp(page, 1, pages)
@@ -554,6 +565,9 @@ applyPage = function()
 		b.Active = enabled
 		b.TextColor3 = if enabled then C.Cream else C.Faint
 		b.BackgroundColor3 = if enabled then C.Bar else C.CardLocked
+	end
+	if syncPagePics then
+		syncPagePics()
 	end
 end
 local function turn(delta: number)
@@ -715,7 +729,7 @@ local function fillDetail()
 	dName.Text = title
 	dCount.Text = (string.gsub(ui("BookSurvived"), "{n}", tostring(n)))
 	dHead.Text = ui("BookTraits")
-	dDesc.Text = text
+	dDesc.Text = adaptTouchKeys(text)
 	backBtn.Text = ui("BookBack")
 end
 
@@ -738,10 +752,9 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- วาดรูปการ์ด: เปลี่ยนเฉพาะตอนสถานะเปลี่ยน (เจอแล้ว / ยังไม่เจอ) ไม่สร้างใหม่ทุกครั้ง
-local function drawPic(card: Card, key: string, found: boolean)
-	local want = if found then "found" else "unknown"
-	if card.shown == want then
+-- วาดรูปการ์ดแบบประหยัดแรมมือถือ: โหลด ViewportFrame 3D เฉพาะ 6–8 ใบที่อยู่บนหน้าปัจจุบัน และถอดหน้าอื่นออก
+local function clearPic(card: Card)
+	if card.shown == nil then
 		return
 	end
 	for _, c in ipairs(card.pic:GetChildren()) do
@@ -749,12 +762,33 @@ local function drawPic(card: Card, key: string, found: boolean)
 			c:Destroy()
 		end
 	end
+	card.shown = nil
+end
+
+local function drawPic(card: Card, key: string, found: boolean)
+	local want = if found then "found" else "unknown"
+	if card.shown == want then
+		return
+	end
+	clearPic(card)
 	if found then
 		BookPortrait.Mount(card.pic, key)
 	else
 		mountUnknown(card.pic)
 	end
 	card.shown = want
+end
+
+syncPagePics = function()
+	local book = readBook()
+	for _, key in ipairs(LanguageModule.BookOrder) do
+		local card = cards[key]
+		if panel.Visible and card.frame.Visible then
+			drawPic(card, key, (book[key] or 0) > 0)
+		else
+			clearPic(card)
+		end
+	end
 end
 
 local function refresh()
@@ -770,9 +804,11 @@ local function refresh()
 		if isFound then
 			found += 1
 		end
-		-- รูปสร้างตอนเปิดสมุดครั้งแรก (ไม่โหลดโมเดลตั้งแต่เข้าเกม)
-		if panel.Visible then
+		-- รูปสร้างเฉพาะการ์ดที่มองเห็นบนหน้าปัจจุบัน (ลด ViewportFrame บนมือถือจาก 30 เหลือ 6)
+		if panel.Visible and card.frame.Visible then
 			drawPic(card, key, isFound)
+		else
+			clearPic(card)
 		end
 		card.frame.BackgroundColor3 = if isFound then C.Card else C.CardLocked
 		card.name.TextColor3 = if isFound then C.Cream else C.Dim
@@ -832,6 +868,7 @@ refresh()
 localPlayer:GetAttributeChangedSignal("Book"):Connect(refresh)
 localPlayer:GetAttributeChangedSignal("Lang"):Connect(refresh)
 ReplicatedStorage:GetAttributeChangedSignal("EnableBeastEnding"):Connect(refresh)
+ReplicatedStorage:GetAttributeChangedSignal("EnableWanPhraEndings"):Connect(refresh)
 endPanel:GetPropertyChangedSignal("Visible"):Connect(function()
 	if endPanel.Visible then
 		refresh()
@@ -842,6 +879,7 @@ panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		refresh()
 	else
 		closeDetail()
+		syncPagePics()
 	end
 end)
 
@@ -918,6 +956,9 @@ local toastText = new("TextLabel", {
 local toastToken = 0
 BookUnlocked.OnClientEvent:Connect(function(key: string)
 	if key == "Ending_Beast" and not LanguageModule.IsBeastEndingVisible() then
+		return
+	end
+	if LanguageModule.WAN_PHRA_ENDINGS[key] and not LanguageModule.IsWanPhraEndingsEnabled() then
 		return
 	end
 	if string.sub(key, 1, 7) == "Ending_" then

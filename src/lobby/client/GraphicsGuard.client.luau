@@ -21,6 +21,10 @@ local MAIN = { UbosotFacadeLight = true }
 local function classify(l: Light): string?
 	local a: Instance? = l.Parent
 	local lobby = workspace:FindFirstChild("TempleLobby")
+	local ward = workspace:FindFirstChild("MaeNakWard")
+	if ward and l:IsDescendantOf(ward) then
+		return "decor" -- ไฟเทียนชัยลานพิธีแม่นาค: PC มีเงา / มือถือและ GfxTrim ปิดเงา
+	end
 	if not (lobby and l:IsDescendantOf(lobby)) then
 		return nil -- ไฟที่สคริปต์อื่นสร้าง (แผงขาย Game Pass ฯลฯ) ไม่แตะ
 	end

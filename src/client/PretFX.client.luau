@@ -153,13 +153,20 @@ local function breath(t0: number, from: Vector3, to: Vector3, down: number, tota
 end
 
 -- ---------------------------------------------------------------- 3) มือลูบหลังคา
+-- เก็บ CFrame ฐานของแผ่นสังกะสีครั้งเดียว (ห้ามอ่าน p.CFrame สดตอนมือกำลังกดยุบหรือกำลังแหวก ไม่งั้นแผ่นสังกะสีจะยุบ/เบี้ยวถาวร)
+local baseRoofCF: { [BasePart]: CFrame } = {}
 local function roofPanels(): { { p: BasePart, cf: CFrame } }
 	local out = {}
 	local env = Workspace:FindFirstChild("MapEnvironment")
 	local shack = env and env:FindFirstChild("ShackStructure")
 	for _, p in ipairs(shack and shack:GetDescendants() or {}) do
 		if p:IsA("BasePart") and p.Name == "TinRoofPanel" then
-			table.insert(out, { p = p, cf = p.CFrame })
+			local base = baseRoofCF[p]
+			if not base then
+				base = p.CFrame
+				baseRoofCF[p] = base
+			end
+			table.insert(out, { p = p, cf = base })
 		end
 	end
 	return out
@@ -238,7 +245,10 @@ end
 --   ผู้ใช้ 2026-12-14: เง้อหน้าลอดช่องเหนือแผงไม่ตรงช่อง -> "ให้แหวกสังกะสีแทน"
 --   แผ่นสังกะสี 2 แผ่นตรงรอยต่อที่ใกล้หน้าเปรตที่สุด ยกขึ้นแบบบานประตูเปิดออกจากกัน (บานพับขอบนอก) ช่องยาวตามแนวหน้า-หลังร้าน
 --   หน้าเปรตก้มลงมาในช่อง (ท่าใน runGiant) · ปิดลงก่อนเปรตตบหลังคาตอนท้าย
+local partSeq = 0
 local function partRoof(t0: number, px: number, dur: number)
+	partSeq += 1
+	local myPart = partSeq
 	local my = token
 	local list = roofPanels()
 	table.sort(list, function(a, b)
@@ -277,9 +287,9 @@ local function partRoof(t0: number, px: number, dur: number)
 		creak:Play()
 	end
 	local conn: RBXScriptConnection
-	conn = RunService.PreRender:Connect(function()
+	conn = RunService.PreRender:Connect(function(dt: number)
 		local el = now() - t0
-		local done = token ~= my or el > dur + 0.3
+		local done = token ~= my or partSeq ~= myPart or el > dur + 0.3
 		local k
 		if el < 1.4 then
 			local u = el / 1.4
@@ -290,7 +300,7 @@ local function partRoof(t0: number, px: number, dur: number)
 			k = 1 - math.clamp((el - (dur - 0.25)) / 0.15, 0, 1) -- ปิดลงเร็ว
 		end
 		if creak and el > 1.4 then
-			creak.Volume *= 0.9
+			creak.Volume *= math.pow(0.9, math.max(dt, 1 / 240) * 60)
 		end
 		for _, it in ipairs(items) do
 			if it.p.Parent then
@@ -301,8 +311,10 @@ local function partRoof(t0: number, px: number, dur: number)
 		end
 		if done then
 			conn:Disconnect()
-			for _, it in ipairs(items) do
-				openPanels[it.p] = nil
+			if partSeq == myPart then
+				for _, it in ipairs(items) do
+					openPanels[it.p] = nil
+				end
 			end
 			task.delay(2, function()
 				att:Destroy()
@@ -330,7 +342,7 @@ local PEER_FINGER_DOWN = 0 -- นิ้วก้มลงเท่านี้ (
 local PEER_LOOK_FWD = 0.6 -- หน้ามองลง + เอียงไปทางหลังร้านเท่านี้ (0 = มองดิ่งลงพื้น)
 local PEER_MAX_SHIFT = 8 -- studs: เลื่อนตัวได้มากสุด (เดิม 16 ตัวพุ่งเข้าร้าน แขนทะลุ)
 local BEND = { spine = -46, chest = -40, neck = 14, head = 6 } -- องศา (ลบ = ก้มไปข้างหน้า)
-local ORDER = { "hips", "spine", "chest", "neck", "head", "upper_arm.R", "forearm.R", "upper_arm.L", "forearm.L", "thigh.L", "shin.L", "thigh.R", "shin.R" }
+local ORDER = { "hips", "spine", "chest", "neck", "head", "upper_arm.R", "forearm.R", "hand.R", "upper_arm.L", "forearm.L", "hand.L", "thigh.L", "shin.L", "thigh.R", "shin.R" }
 
 local function addWorldRotation(b: Bone, rw: CFrame)
 	local t = b.Transform
@@ -383,8 +395,8 @@ local function runGiant(m: Model)
 	end
 	local mem: { [Bone]: { base: CFrame, wrote: CFrame } } = {}
 	local feet: { [string]: Vector3 } = {}
-	-- เริ่มเง้อหน้า = แหวกสังกะสีหลังคาพร้อมกัน
-	m:GetAttributeChangedSignal("PeerT0"):Connect(function()
+	-- เริ่มเง้อหน้า = แหวกสังกะสีหลังคาพร้อมกัน (เช็กค่าที่มีอยู่แล้วด้วยเผื่อผู้เล่น Rejoin กลางจังหวะแหวกหลังคา)
+	local function triggerPeer()
 		local pt = m:GetAttribute("PeerT0")
 		if type(pt) == "number" then
 			local px = m:GetAttribute("PeerX")
@@ -395,7 +407,11 @@ local function runGiant(m: Model)
 				if type(pd) == "number" then pd else 6
 			)
 		end
-	end)
+	end
+	m:GetAttributeChangedSignal("PeerT0"):Connect(triggerPeer)
+	if type(m:GetAttribute("PeerT0")) == "number" then
+		triggerPeer()
+	end
 	local conn: RBXScriptConnection
 	conn = RunService.PreSimulation:Connect(function()
 		if not m:IsDescendantOf(Workspace) then

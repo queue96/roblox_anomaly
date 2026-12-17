@@ -1520,14 +1520,20 @@ local function curseOne(p: Player, symptom: string?)
 	local s = symptom or pick({ "shake", "slow", "stumble" })
 	if s == "slow" then
 		slowUntil[p] = os.clock() + 8
-		hum.WalkSpeed = CONFIG.CurseSlowSpeed
+		p:SetAttribute("CurseSlow", true)
+		if p:GetAttribute("MoveLocked") ~= true then
+			hum.WalkSpeed = require(ReplicatedStorage.Shared.RobuxShop).WalkSpeed(p)
+		end
 		Curse:FireClient(p, "slow", 8)
 		task.delay(8.1, function()
 			if slowUntil[p] and os.clock() >= slowUntil[p] then
 				slowUntil[p] = nil
+				if p.Parent then
+					p:SetAttribute("CurseSlow", false)
+				end
 				local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 				local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if h and r and not r.Anchored and h.WalkSpeed == CONFIG.CurseSlowSpeed then
+				if h and r and not r.Anchored and p:GetAttribute("MoveLocked") ~= true and h.WalkSpeed > 0 then
 					h.WalkSpeed = require(ReplicatedStorage.Shared.RobuxShop).WalkSpeed(p)
 				end
 			end
@@ -1537,7 +1543,7 @@ local function curseOne(p: Player, symptom: string?)
 		if hum.MoveDirection.Magnitude > 0.1 and not Prayer.Duration(p) then
 			local Diff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Difficulty"))
 			local stumbleSec = Diff.Get(ReplicatedStorage:GetAttribute("NightMode") :: string?).curseStumbleSec or 2.2
-			Curse:FireClient(p, "stumble", 2.5)
+			Curse:FireClient(p, "stumble", stumbleSec)
 			knockDown(p, stumbleSec)
 		else
 			Curse:FireClient(p, "shake", 2.5)
@@ -3212,6 +3218,7 @@ local function serveCustomer(c: Customer)
 			stats.fooled += 1
 			CoreLoop.LogGhost(c.anomaly, "fooled")
 			print("👻 เติมน้ำมันให้ผี! ธูปเหลือ " .. incense)
+			v:SetAttribute("Departing", true)
 			-- หลอกเสร็จ ผีกับรถหายวับไปตรงนั้น (ไม่ขับ/เดินออกไปต่อ): เริ่มจางตอนจอยังโดนผีหลอกเต็มจออยู่
 			task.delay(GHOST_VANISH_AFTER, function()
 				if v.Parent then
@@ -3289,6 +3296,7 @@ local function serveCustomer(c: Customer)
 					CoreLoop.Rampage.down(p)
 				end)
 			end
+			v:SetAttribute("Departing", true)
 			-- สุ่มไว้ก่อนว่าผีจะทำอะไรต่อ: เคาะแผง = ลูกค้าผีไม่พูดอะไร เริ่มเคาะทันที (ผู้ใช้ 2026-11-07)
 			local lingerKind = if not gameOver then CoreLoop.Linger.Pick(#outside > 0) else "vanish"
 			local knockNow = lingerKind == "knock"
@@ -3676,10 +3684,21 @@ function CoreLoop.Big.run(kind: string?)
 	})
 	if not okRun then
 		warn("🌑 ผีใหญ่ error: " .. tostring(r))
+		if k == "MaeNak" then
+			local stray = Workspace:FindFirstChild("BigEvent_MaeNak", true)
+			if stray then
+				stray:Destroy()
+			end
+			local bigFx = remotes:FindFirstChild("BigFX") :: RemoteEvent?
+			if bigFx then
+				bigFx:FireAllClients("nk_end")
+			end
+		end
 		CoreLoop.Big.wakeOutside()
 		CoreLoop.Big.running = false
 		remotes:SetAttribute("BigEvent", nil)
 		remotes:SetAttribute("BigOmen", nil)
+		remotes:SetAttribute("BigFake", nil)
 		if not kind then
 			CoreLoop.Big.roll()
 		end
@@ -3691,8 +3710,12 @@ function CoreLoop.Big.run(kind: string?)
 		CoreLoop.Big.lethalEnding = r.ending or "Ending_Beast"
 		gameOver = true
 		CoreLoop.Big.running = false
+		remotes:SetAttribute("ShopOpen", false)
 		remotes:SetAttribute("BigEvent", nil)
 		remotes:SetAttribute("BigOmen", nil)
+		remotes:SetAttribute("BigFake", nil)
+		ReplicatedStorage:SetAttribute("FinalStretch", false)
+		publishState()
 		print("🐅 ผีใหญ่จับได้ (ตายทั้งห้อง -> " .. tostring(CoreLoop.Big.lethalEnding) .. ")")
 		return
 	end
@@ -3838,7 +3861,7 @@ function CoreLoop.CanRollWanPhra(): (boolean, number, number, number)
 		active += 1
 		local done = tonumber(p:GetAttribute("Completions")) or 0
 		-- บัญชีผู้พัฒนา (LeaderboardStats.IsDev) ไม่ถูกบันทึก completions ลงป้าย จึงนับว่าเคยจบแล้ว (เว้นแต่ตั้ง ForceNewbie = true เพื่อทดสอบ)
-		if done >= minDone or (LeaderboardStats.IsDev(p.UserId) and p:GetAttribute("ForceNewbie") ~= true) then
+		if p:GetAttribute("ForceNewbie") ~= true and (done >= minDone or LeaderboardStats.IsDev(p.UserId)) then
 			veterans += 1
 		end
 	end
@@ -3939,7 +3962,7 @@ function CoreLoop.RefitNightCast()
 	local cur = ReplicatedStorage:GetAttribute("NightCast")
 	local tier = ReplicatedStorage:GetAttribute("RoomTier")
 	local n = #Players:GetPlayers()
-	if remotes:GetAttribute("ShopOpen") ~= true or type(cur) ~= "string" or type(tier) ~= "string" or n == 0 then
+	if gameOver or remotes:GetAttribute("ShopOpen") ~= true or type(cur) ~= "string" or type(tier) ~= "string" or n == 0 then
 		return
 	end
 	local isWp = ReplicatedStorage:GetAttribute("NightMode") == "nightmare"
@@ -3967,6 +3990,11 @@ function CoreLoop.RefitNightCast()
 	if #kept < want then
 		for _, id in ipairs(CoreLoop.PickCast(pool, want - #kept, {}, has)) do
 			table.insert(kept, id)
+		end
+	elseif #kept > want then
+		-- จำนวนคนลดลง (เช่น 2 -> 1 ในคืนปกติห้องเล่นเป็นแล้ว): ตัดส่วนเกินออกให้ตรงโควตา (เก็บตัวบังคับไว้ก่อน)
+		while #kept > want do
+			table.remove(kept)
 		end
 	end
 	local castStr = table.concat(kept, ",")
@@ -4043,13 +4071,24 @@ function CoreLoop.ApplyMode(deferRoll: boolean?)
 	end
 end
 
+-- ให้ AdminPanel เรียกหลังสลับโหมดกลางคืน: ซิงก์เป้าเงิน HUD + GhostPlan ทันที
+function CoreLoop.SyncAfterModeChange()
+	require(script.Parent:WaitForChild("GhostPlan")).NewNight(CONFIG.TargetMoney, nil, ReplicatedStorage:GetAttribute("NightMode") == "nightmare")
+	broadcastHUD()
+end
+
 -- ---------------------------------------------------------------- ลูปเกม
 local function resetGame()
 	CoreLoop.ApplyMode(true)
 	ReplicatedStorage:SetAttribute("FinalStretch", false)
+	ReplicatedStorage:SetAttribute("RoomTier", nil)
+	ReplicatedStorage:SetAttribute("NightCast", nil)
+	ReplicatedStorage:SetAttribute("BigPool", nil)
+	ReplicatedStorage:SetAttribute("RoomVeteranInfo", nil)
 	money = 0
 	incense = CONFIG.StartIncense
 	gameOver = false
+	forcedEnding = nil
 	CoreLoop.Big.lethalEnding = nil
 	CoreLoop.Big.fainted = {}
 	forceGhostNext = false
@@ -4153,8 +4192,8 @@ local function waitForShopOpen()
 	if not shopOpened then
 		GameState:FireAllClients("Waiting") -- "ไปดึงเชือกเปิดแผงเพื่อเริ่มคืนนี้"
 	end
-	-- admin กด "ชนะทันที" ก่อนเปิดร้าน (เงินถึงเป้าแล้ว) = ไม่ต้องรอดึงเชือก ลูปหลักเข้าคัทซีนเช้าเลย
-	while not shopOpened and money < CONFIG.TargetMoney do
+	-- admin กด "ชนะทันที" ก่อนเปิดร้าน (เงินถึงเป้าแล้ว หรือสั่ง Paranoid แล้ว) = ไม่ต้องรอดึงเชือก ลูปหลักเข้าคัทซีนเช้าเลย
+	while not shopOpened and money < CONFIG.TargetMoney and stats.rejectedHumans < CONFIG.ParanoidRejects and incense > 0 and not gameOver do
 		task.wait(0.2)
 	end
 	if not shopOpened then
@@ -4197,7 +4236,7 @@ local function waitForShopOpen()
 	--   PrepLeft = วินาทีที่เหลือ, PrepOffered = ถวายขนมแล้วหรือยัง (ไฟ = ReplicatedStorage.PowerOn, น้ำมัน = PetrolLevel/DieselLevel)
 	local prepEnd = os.clock() + CONFIG.PrepTime
 	local prepTrimmed = false
-	while os.clock() < prepEnd and not gameOver and money < CONFIG.TargetMoney and not CoreLoop.Night.skipPrep do -- (admin ชนะทันทีระหว่างเตรียมร้าน = จบช่วงเตรียมเลย)
+	while os.clock() < prepEnd and not gameOver and money < CONFIG.TargetMoney and stats.rejectedHumans < CONFIG.ParanoidRejects and incense > 0 and not CoreLoop.Night.skipPrep do -- (admin ชนะทันทีระหว่างเตรียมร้าน = จบช่วงเตรียมเลย)
 		-- ถวายขนมเสร็จ + ไฟติด + น้ำมันพร้อมแล้ว: ร่นเวลาเตรียมร้านที่เหลือเป็น 4 วิทันที (เดินกลับเข้าร้านทัน ไม่ต้องยืนรอเก้อ)
 		if not prepTrimmed and stats.offerings > 0 and Power.IsOn() and petrolLevel >= CONFIG.PourBelow and dieselLevel >= CONFIG.PourBelow then
 			prepTrimmed = true
@@ -4311,7 +4350,10 @@ local function pickWinEnding(): string
 	if forcedEnding then
 		local f = forcedEnding
 		forcedEnding = nil
-		return f
+		local LM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LanguageModule")) :: any
+		if not (LM.WAN_PHRA_ENDINGS[f] and not CoreLoop.WanPhraEndingsOn()) then
+			return f
+		end
 	end
 	-- ปิดแผงไล่ลูกค้าคนปกติครบโควตา -> ฉากจบ 6 (ลูกค้าคนไหนก็ผีหมด!) มาก่อนฉากจบอื่นทุกแบบ
 	if stats.rejectedHumans >= CONFIG.ParanoidRejects then
@@ -4467,6 +4509,10 @@ function CoreLoop.Start()
 					task.wait(0.2)
 				end
 			end
+			-- จบคืนทันที: ปิด ShopOpen + เผยแพร่ GameOver=true + ปิด FinalStretch เพื่อให้ผีพิเศษ/ผีฉาก/Refit หยุดก่อนเข้าคัทซีนเช้า/หน้าสรุป/จอตาย
+			remotes:SetAttribute("ShopOpen", false)
+			ReplicatedStorage:SetAttribute("FinalStretch", false)
+			publishState()
 			Weather.Reset() -- จบคืน: ฝนไม่ตกค้างเข้าคัทซีนเช้าหรือจอตาย
 			if CoreLoop.Big.lethalEnding then
 				-- ฉากจบที่ 5 (เสียงเรียกจากพงไพร): คัทซีนเช้าพี่ชายมาถึงปั๊ม -> การ์ดฉากจบสีอำพัน -> จอสรุป/เริ่มใหม่เหมือน Bad Ending

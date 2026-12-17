@@ -1011,6 +1011,7 @@ local function closeEnsure(): CloseFx
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "MaeNakClose"
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = -5 -- ใต้ HUD ทุกตัว
 	local frames = {}

@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local HttpService = game:GetService("HttpService")
 
 local AnomalyManager = require(script.Parent:WaitForChild("AnomalyManager"))
+local LanguageModule = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LanguageModule")) :: any
 
 local ADMINS = {
 	[5022620650] = true, -- queue966 (เจ้าของ experience)
@@ -143,6 +144,9 @@ AdminRemote.OnServerEvent:Connect(function(p: Player, cmd: any)
 			ReplicatedStorage:SetAttribute("ForceMode", nm)
 		elseif rt then
 			ReplicatedStorage:SetAttribute("ForceRoomTier", rt)
+			if rt == "newbie" and ReplicatedStorage:GetAttribute("ForceMode") == "nightmare" then
+				ReplicatedStorage:SetAttribute("ForceMode", nil)
+			end
 		end
 		local okLoop, loop = pcall(function()
 			return require(script.Parent:WaitForChild("CoreLoop")) :: any
@@ -154,6 +158,9 @@ AdminRemote.OnServerEvent:Connect(function(p: Player, cmd: any)
 				loop.RollNightCast(if type(curMode) == "string" then curMode else "normal", curTier ~= "newbie")
 			elseif loop.ApplyMode then
 				loop.ApplyMode(false)
+				if loop.SyncAfterModeChange then
+					loop.SyncAfterModeChange()
+				end
 			end
 			if loop.Big and loop.Big.roll then
 				loop.Big.roll()
@@ -216,6 +223,9 @@ AdminRemote.OnServerEvent:Connect(function(p: Player, cmd: any)
 	elseif BIG[cmd] then
 		devDecision():Fire(cmd) -- ผีใหญ่บุกประชิด (CoreLoop รับ "big:<ชื่อ>")
 	elseif ALLOWED[cmd] then
+		if (cmd == "win:wpalms" or cmd == "win:wpshaman" or cmd == "win:wpdark") and not LanguageModule.IsWanPhraEndingsEnabled() then
+			return
+		end
 		devDecision():Fire(cmd)
 	else
 		return

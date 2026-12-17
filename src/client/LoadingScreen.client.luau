@@ -1031,7 +1031,7 @@ _G.HideTeleportScreen = hideTeleportScreen
 
 -- ผูกอัตโนมัติในแมพ Lobby: เมื่อห้องสั่งเริ่มเกม (state.launching == true) ให้ขึ้นหน้าจอ Teleport ทันที
 task.spawn(function()
-	local lobbyRemotes = ReplicatedStorage:WaitForChild("LobbyRoomRemotes", 10)
+	local lobbyRemotes = ReplicatedStorage:WaitForChild("LobbyRemotes", 10)
 	if lobbyRemotes then
 		local roomState = lobbyRemotes:WaitForChild("RoomState", 10) :: RemoteEvent?
 		if roomState then

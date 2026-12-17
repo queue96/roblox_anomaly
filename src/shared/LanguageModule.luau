@@ -27,10 +27,6 @@ LanguageModule.Dialogues = {
 		th = "เติมน้ำมันให้หน่อยจ้ะ... ทางข้างหน้ามืดเหลือเกิน...",
 		en = "Please give me some fuel... the road ahead to the cemetery is so dark...", es = "Por favor, un poco de gasolina... el camino al cementerio está tan oscuro...", pt = "Por favor, um pouco de gasolina... a estrada até o cemitério tá tão escura...", id = "Tolong isi bensin... jalan ke kuburan di depan gelap sekali...",
 	},
-	Anomaly_Cremate = {
-		th = "ขอน้ำมันเต็มหลอด... จะเอาไปราดเผาศพตัวเองที่เมรุหน่อยจ้ะ ฮ่าๆๆ",
-		en = "Fill it up... I need gasoline to cremate my own corpse tonight! Hahaha!", es = "Llénalo... ¡necesito gasolina para cremar mi propio cadáver esta noche! ¡Jajaja!", pt = "Enche o tanque... preciso de gasolina pra cremar meu próprio cadáver hoje! Hahaha!", id = "Isi penuh... aku butuh bensin buat membakar mayatku sendiri malam ini! Hahaha!",
-	},
 	-- ลูกค้าปกติเพิ่ม (Phase 3)
 	Normal_Aunt = {
 		th = "เติมให้ป้าหน่อยลูก ป้าจะรีบไปตลาดเช้า",
@@ -1054,6 +1050,7 @@ local BASE_ENDING_ORDER = {
 	"Ending_Normal",
 	"Ending_True",
 	"Ending_Secret",
+	"Ending_Paranoid",
 }
 
 -- สวิตช์ตัวเดียวสำหรับเปิด/ปิดฉากจบคืนวันพระ 7–10 (เลื่อนไปอัปเดต 1.3 ผู้ใช้ 2026-12-17 "ตอนนี้น่าจะไม่ทัน")
@@ -1083,7 +1080,7 @@ local function withoutWanPhra(order: { string }, keep: boolean): { string }
 	return out
 end
 
--- ฉากจบที่เปิดให้ผู้เล่นเก็บในเกมจริงตอนนี้ (4 แบบเมื่อ BeastEndingEnabled = false, 5 แบบเมื่อ true)
+-- ฉากจบที่เปิดให้ผู้เล่นเก็บในเกมจริงตอนนี้ (5 แบบเมื่อ BeastEndingEnabled = false, 6 แบบเมื่อ true)
 LanguageModule.EndingOrder = withoutWanPhra(if LanguageModule.BeastEndingEnabled then LanguageModule.AllEndingOrder else BASE_ENDING_ORDER, LanguageModule.WanPhraEndingsEnabled)
 
 function LanguageModule.IsBeastEndingVisible(): boolean

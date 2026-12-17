@@ -272,8 +272,8 @@ local function setCrouch(on: boolean)
 		crouchRemote:FireServer(on)
 	end
 end
--- ถ้าโดนผีขี่คอหรือหลุดผีขี่คอระหว่างนั่งย่อง: ปรับความเร็วเดินให้ตรงทันทีไม่ค้างความเร็วเก่า
-local sgConn = player:GetAttributeChangedSignal("ShoulderGhost"):Connect(function()
+-- ถ้าโดนผีขี่คอ/คำสาป/รองเท้า หรือ Server เปลี่ยนความเร็วระหว่างนั่งย่อง: ปรับความเร็วเดินให้ตรงทันทีไม่ค้างความเร็วเก่าและไม่หลุดเป็นวิ่งเต็มสปีด
+local function syncCrouchSpeed()
 	local rs = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("RobuxShop")
 	if not (rs and rs:IsA("ModuleScript")) then
 		return
@@ -281,11 +281,26 @@ local sgConn = player:GetAttributeChangedSignal("ShoulderGhost"):Connect(functio
 	local latest = (require(rs) :: any).WalkSpeed(player)
 	standSpeed = latest
 	if crouching and hum.WalkSpeed > 0 then
-		hum.WalkSpeed = latest * CROUCH_SPEED
+		local want = latest * CROUCH_SPEED
+		if math.abs(hum.WalkSpeed - want) > 0.05 then
+			hum.WalkSpeed = want
+		end
+	end
+end
+local sgConn = player:GetAttributeChangedSignal("ShoulderGhost"):Connect(syncCrouchSpeed)
+local csConn = player:GetAttributeChangedSignal("CurseSlow"):Connect(syncCrouchSpeed)
+local wsConn = hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+	if crouching and hum.WalkSpeed > 0 then
+		local want = standSpeed * CROUCH_SPEED
+		if math.abs(hum.WalkSpeed - want) > 0.05 then
+			syncCrouchSpeed()
+		end
 	end
 end)
 char.Destroying:Connect(function()
 	sgConn:Disconnect()
+	csConn:Disconnect()
+	wsConn:Disconnect()
 end)
 ContextActionService:BindAction("VillagerCrouch", function(_, state)
 	if state == Enum.UserInputState.Begin then

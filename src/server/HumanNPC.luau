@@ -1255,9 +1255,11 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 		mist.LightInfluence = 0.5
 		mist.Parent = anchor
 		-- เสียงฝูงแมลงวันตอมของเกมเอง (flies_buzzing, queue966): GhostOnly -> เงียบตาเปล่า ดังเมื่อกด [G] เปิดตาทิพย์
-		local sfxGroup = game:GetService("SoundService"):FindFirstChild("SFX")
+		-- ใช้กลุ่ม Music (เหมือน PrayBackMockChant) เพื่อไม่ให้โดน PrayMuffle ตัดย่านเสียงแหลม -28 dB ตอนผู้เล่นกำลังกด [G] ฟัง
+		local musicGroup = game:GetService("SoundService"):FindFirstChild("Music")
 		local buzz = Instance.new("Sound")
 		buzz.Name = "FlyBuzz"
+		buzz:SetAttribute("SoundCategory", "Music")
 		buzz.SoundId = "rbxassetid://127541069704844"
 		buzz.Looped = true
 		buzz.Volume = 2.2
@@ -1265,8 +1267,8 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 		buzz.RollOffMode = Enum.RollOffMode.InverseTapered
 		buzz.RollOffMinDistance = 8
 		buzz.RollOffMaxDistance = 36
-		if sfxGroup and sfxGroup:IsA("SoundGroup") then
-			buzz.SoundGroup = sfxGroup
+		if musicGroup and musicGroup:IsA("SoundGroup") then
+			buzz.SoundGroup = musicGroup
 		end
 		buzz.Parent = anchor
 		buzz:Play()
@@ -1404,15 +1406,16 @@ function HumanNPC.MakeDouble(m: Model, kind: string): (Model?, { Instance })
 		if hb then
 			hb.CFrame = hb.CFrame * CFrame.Angles(math.rad(-16), 0, math.rad(22))
 		end
-		-- ถอดงอบเฉพาะบนร่างผี + ถอด SurfaceAppearance ผิว/ผ้า ออกแล้วเปลี่ยนทุกชิ้นเป็นไม้แกะสลักเก่า (Enum.Material.Wood)
+		-- ถอดงอบ/แว่นเฉพาะบนร่างผี + ล้าง TextureID/SurfaceAppearance ออกแล้วเปลี่ยนทุกชิ้นเป็นไม้แกะสลักเก่า (Enum.Material.Wood)
 		for _, c in ipairs(double:GetChildren()) do
-			if c:IsA("BasePart") and (string.sub(c.Name, 1, 4) == "Hat_" or string.find(string.lower(c.Name), "ngob")) then
+			if c:IsA("BasePart") and (string.sub(c.Name, 1, 4) == "Hat_" or string.sub(c.Name, 1, 8) == "Glasses_" or string.find(string.lower(c.Name), "ngob")) then
 				c:Destroy()
 			elseif c:IsA("MeshPart") then
 				local sa = c:FindFirstChildOfClass("SurfaceAppearance")
 				if sa then
 					sa:Destroy()
 				end
+				c.TextureID = ""
 				c.Material = Enum.Material.Wood
 				c:SetAttribute("VeilSimpleFade", true)
 				if c.Name == "BodyHead" then

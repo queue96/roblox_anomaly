@@ -98,8 +98,8 @@ function Prayer.Start(player: Player): boolean
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (char and hum and root) or hum.Health <= 0 or root.Anchored then
-		return false -- ล้มนอนอยู่ / ตายแล้ว พนมมือไม่ได้
+	if not (char and hum and root) or hum.Health <= 0 or root.Anchored or hum.WalkSpeed <= 0 or player:GetAttribute("MoveLocked") == true then
+		return false -- ล้มนอนอยู่ / โดนสตัน / ตายแล้ว พนมมือไม่ได้
 	end
 	local s: Session = { started = os.clock(), origC0 = {} }
 	sessions[player] = s
@@ -125,9 +125,8 @@ function Prayer.Stop(player: Player)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	-- ถ้าโดนผีหลอกล้มอยู่ (root ยึดไว้) ไม่คืนความเร็วเดิน ให้ระบบล้มคืนเอง
+	-- Prayer.Start ไม่ได้แก้ WalkSpeed แล้ว จึงไม่เขียนทับ WalkSpeed ตรงนี้ (กันกด [G] หลุดสตัน/คำสาป/นั่งย่อง)
 	if hum and root and not root.Anchored and hum.Health > 0 then
-		hum.WalkSpeed = require(game:GetService("ReplicatedStorage").Shared.RobuxShop).WalkSpeed(player)
 		hum.JumpPower = StarterPlayer.CharacterJumpPower
 		hum.JumpHeight = StarterPlayer.CharacterJumpHeight
 	end

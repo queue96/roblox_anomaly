@@ -572,13 +572,15 @@ local function closeRoom(pad: BasePart, th: string, en: string, keepPosition: bo
 	rooms[pad] = nil
 	setWall(pad, false)
 	for _, p in ipairs(room.members) do
-		setLocked(p, false)
-		RoomState:FireClient(p, nil)
-		Notice:FireClient(p, th, en)
-		cooldownUntil[p] = os.clock() + REJOIN_COOLDOWN
 		onPad[p] = nil
-		if not keepPosition then
-			sendToSpawn(p)
+		if p.Parent == Players then
+			setLocked(p, false)
+			RoomState:FireClient(p, nil)
+			Notice:FireClient(p, th, en)
+			cooldownUntil[p] = os.clock() + REJOIN_COOLDOWN
+			if not keepPosition then
+				sendToSpawn(p)
+			end
 		end
 	end
 	refresh(pad)
@@ -814,7 +816,24 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	local pad = onPad[player]
 	if pad then
-		leaveRoom(player, pad)
+		local room = rooms[pad]
+		if room and room.launching then
+			-- ทีมที่วาร์ปออกไปแล้ว: ถ้าทุกคนในห้องออกจาก Lobby หมดแล้วให้รีบเปิดวงคืนทันทีไม่ต้องรอ 20 วิ
+			local stillHere = false
+			for _, m in ipairs(room.members) do
+				if m ~= player and m.Parent == Players then
+					stillHere = true
+					break
+				end
+			end
+			if not stillHere then
+				rooms[pad] = nil
+				setWall(pad, false)
+				refresh(pad)
+			end
+		else
+			leaveRoom(player, pad)
+		end
 	end
 	onPad[player] = nil
 	cooldownUntil[player] = nil

@@ -1981,7 +1981,7 @@ local NOT_CAR = {
 
 -- ลูกค้าแบบไหนที่ผีตัวนี้เกิดได้ (ใช้ตอน admin เรียกผีเฉพาะตัว): "vehicle" | "walker"
 function AnomalyManager.KindFor(key: string): string
-	if key == "Anomaly_GhostWalkIn" or key == "Anomaly_CarryHead" or key == "Anomaly_BackFeet" or key == "Anomaly_Contorted" then
+	if key == "Anomaly_GhostWalkIn" or key == "Anomaly_CarryHead" or key == "Anomaly_BackFeet" then
 		return "walker"
 	end
 	return "vehicle"

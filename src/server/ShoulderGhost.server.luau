@@ -62,8 +62,11 @@ end
 
 local function isNightActive(): boolean
 	return remotes:GetAttribute("ShopOpen") == true
+		and remotes:GetAttribute("GameOver") ~= true
 		and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true
 		and remotes:GetAttribute("BigEvent") == nil
+		and remotes:GetAttribute("BigOmen") == nil
+		and (isWanPhra() or (ReplicatedStorage:GetAttribute("PhiPhongActive") ~= true and ReplicatedStorage:GetAttribute("PowerOutPattern") ~= "PhiPhong"))
 		and ReplicatedStorage:GetAttribute("TestMode") ~= true
 end
 
@@ -90,7 +93,7 @@ end
 local function applyWalkSpeed(p: Player)
 	local hum = humOf(p)
 	local root = rootOf(p)
-	if hum and root and hum.Health > 0 and not root.Anchored and hum.WalkSpeed > 0 then
+	if hum and root and hum.Health > 0 and not root.Anchored and p:GetAttribute("MoveLocked") ~= true then
 		hum.WalkSpeed = RobuxShop.WalkSpeed(p)
 	end
 end
@@ -142,22 +145,25 @@ local function bumpNightStat(key: string)
 	ServerStorage:SetAttribute(key, (tonumber(ServerStorage:GetAttribute(key)) or 0) + 1)
 end
 
-local function releaseVictim(victim: Player, reason: string)
-	-- สถิติฉากจบคืนวันพระ: เพื่อนสวดไล่สำเร็จ = NS_Handled · ปล่อยให้ขี่จนหมดเวลา = NS_Failed
-	if reason == "exorcised" then
-		bumpNightStat("NS_Handled")
-	elseif reason == "timeout" then
-		bumpNightStat("NS_Failed")
+local function releaseVictim(victim: Player, reason: string, skipStats: boolean?)
+	-- สถิติฉากจบคืนวันพระ: เพื่อนสวดไล่สำเร็จ = NS_Handled · ปล่อยให้ขี่จนหมดเวลา = NS_Failed (ไม่นับตอนแอดมินทดสอบ F2)
+	if not skipStats then
+		if reason == "exorcised" then
+			bumpNightStat("NS_Handled")
+		elseif reason == "timeout" then
+			bumpNightStat("NS_Failed")
+		end
 	end
 	if activeVictim == victim then
 		activeVictim = nil
 	end
+	-- ยิง FXRemote ก่อนล้าง attribute เพื่อให้ Client เล่นแอนิเมชันผีลอยหนี 0.45 วิได้ทันก่อน clearFriend(false)
+	FXRemote:FireAllClients(reason, victim.UserId)
 	if victim.Parent then
 		victim:SetAttribute("ShoulderGhost", false)
 		victim:SetAttribute("ShoulderGhostProgress", nil)
 		applyWalkSpeed(victim)
 	end
-	FXRemote:FireAllClients(reason, victim.UserId)
 end
 
 local function runHaunt(victim: Player, ignoreGuards: boolean?)
@@ -184,12 +190,12 @@ local function runHaunt(victim: Player, ignoreGuards: boolean?)
 		local now = os.clock()
 		local hum = humOf(victim)
 		local root = rootOf(victim)
-		if not (victim.Parent and hum and root and hum.Health > 0 and not root.Anchored and hum.WalkSpeed > 0) then
-			releaseVictim(victim, "cancel")
+		if not (victim.Parent and hum and root and hum.Health > 0 and not root.Anchored) then
+			releaseVictim(victim, "cancel", ignoreGuards)
 			return
 		end
 		if not ignoreGuards and not isNightActive() then
-			releaseVictim(victim, "cancel")
+			releaseVictim(victim, "cancel", ignoreGuards)
 			return
 		end
 
@@ -230,7 +236,7 @@ local function runHaunt(victim: Player, ignoreGuards: boolean?)
 		end
 
 		if progress >= 1 then
-			releaseVictim(victim, "exorcised")
+			releaseVictim(victim, "exorcised", ignoreGuards)
 			Notice:FireClient(victim, "ShoulderGhostBanished", 5)
 			AnomalyBook.SurvivedBy(victim, "Scenery_ShoulderGhost")
 			for helper in pairs(helpedBy) do
@@ -244,7 +250,7 @@ local function runHaunt(victim: Player, ignoreGuards: boolean?)
 		end
 
 		if now >= expiresAt then
-			releaseVictim(victim, "timeout")
+			releaseVictim(victim, "timeout", ignoreGuards)
 			Notice:FireClient(victim, "ShoulderGhostLeft", 4)
 			print("👻 [ShoulderGhost] ครบ " .. CONFIG.Duration .. " วิ ผีขี่คอหลุดจาก " .. victim.Name .. " ไปเอง")
 			return

@@ -32,7 +32,7 @@ worldFolder.Name = "ShoulderGhostClientFX"
 worldFolder.Parent = Workspace
 
 local function getLang(): string
-	local l = localPlayer:GetAttribute("Language")
+	local l = localPlayer:GetAttribute("Lang")
 	return if type(l) == "string" and #l > 0 then l else "th"
 end
 
@@ -73,15 +73,22 @@ local selfGui = Instance.new("ScreenGui")
 selfGui.Name = "ShoulderGhostVictimUI"
 selfGui.ResetOnSpawn = false
 selfGui.IgnoreGuiInset = true
+selfGui.ScreenInsets = Enum.ScreenInsets.None
 selfGui.AutoLocalize = false
 selfGui.DisplayOrder = 14
 selfGui.Parent = playerGui
+do
+	local fit = Shared:FindFirstChild("UiFit")
+	if fit then
+		(require(fit) :: any).Attach(selfGui)
+	end
+end
 
 local selfCard = Instance.new("Frame")
 selfCard.Name = "ExorciseCard"
 selfCard.AnchorPoint = Vector2.new(0.5, 1)
-selfCard.Position = UDim2.new(0.5, 0, 1, -108)
-selfCard.Size = UDim2.fromOffset(250, 44)
+selfCard.Position = UDim2.new(0.5, 0, 1, -138) -- ยกสูงพ้นกล่องข้อความล่างจอบนมือถือ (360–430px)
+selfCard.Size = UDim2.fromOffset(284, 48)
 selfCard.BackgroundColor3 = DARK
 selfCard.BackgroundTransparency = 0.25
 selfCard.BorderSizePixel = 0
@@ -100,14 +107,18 @@ selfStroke.Parent = selfCard
 
 local selfLabel = Instance.new("TextLabel")
 selfLabel.Position = UDim2.fromOffset(10, 4)
-selfLabel.Size = UDim2.new(1, -20, 0, 18)
+selfLabel.Size = UDim2.new(1, -20, 0, 20)
 selfLabel.BackgroundTransparency = 1
 selfLabel.FontFace = FONT
-selfLabel.TextSize = 13
+selfLabel.TextScaled = true
 selfLabel.TextColor3 = CREAM
 selfLabel.Text = ""
 selfLabel.AutoLocalize = false
 selfLabel.Parent = selfCard
+local selfLabelMax = Instance.new("UITextSizeConstraint")
+selfLabelMax.MaxTextSize = 14
+selfLabelMax.MinTextSize = 9
+selfLabelMax.Parent = selfLabel
 
 local selfTrack = Instance.new("Frame")
 selfTrack.Position = UDim2.new(0, 12, 1, -14)
@@ -223,9 +234,19 @@ local function createFriendGhost(target: Player): FriendGhost?
 		wisp = pe
 	end
 
+	-- ตั้ง VeilProp/VeilShow/VeilHide บนทุก BasePart ย่อยก่อน Parent และติด tag GhostOnly
+	-- -> PrayerController ซ่อนจากตาปกติ (Transparency=1) และเผยให้เห็นเฉพาะตอนเพื่อนกด [G] เปิดตาทิพย์!
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "RootPart" then
+			local showT = d.Transparency
+			d:SetAttribute("VeilProp", "Transparency")
+			d:SetAttribute("VeilShow", showT)
+			d:SetAttribute("VeilHide", 1)
+			d.Transparency = 1
+			CollectionService:AddTag(d, "GhostOnly")
+		end
+	end
 	m.Parent = worldFolder
-	-- ติด tag GhostOnly -> PrayerController ซ่อนจากตาปกติและเผยให้เห็นเฉพาะตอนเพื่อนกด [G] เปิดตาทิพย์!
-	CollectionService:AddTag(m, "GhostOnly")
 
 	-- ไม่มีแถบสวดไล่บนหัวเพื่อนที่โดน (ผู้ใช้ 2026-12-16: "ไม่ต้องให้มีหลอดบนหัวเวลาเพื่อนสวด") เหลือแค่ผีสั่น + ควันแสง
 
@@ -278,9 +299,14 @@ local function clearFriend(p: Player, banishAnim: boolean?)
 	end
 	friendActive[p] = nil
 	if banishAnim and fg.model.Parent then
-		-- ไล่สำเร็จ: ลอยขึ้นและจางหายใน 0.45 วิ
-		CollectionService:RemoveTag(fg.model, "GhostOnly")
-		if fg.wisp then
+		-- ไล่สำเร็จ: ลอยขึ้นและจางหายใน 0.45 วิ (ถอด GhostOnly ออกจากทุกชิ้นก่อนกัน PrayerController เขียนทับ)
+		local sightOn = localPlayer:GetAttribute("PrayerSightOpen") == true
+		for _, d in ipairs(fg.model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				CollectionService:RemoveTag(d, "GhostOnly")
+			end
+		end
+		if fg.wisp and sightOn then
 			fg.wisp.Rate = 45
 			fg.wisp.Enabled = true
 		end
@@ -459,7 +485,7 @@ RunService:BindToRenderStep("ShoulderGhostFXUpdate", Enum.RenderPriority.Camera.
 		end
 
 		if fg.wisp then
-			fg.wisp.Enabled = progress > 0.01
+			fg.wisp.Enabled = progress > 0.01 and localPlayer:GetAttribute("PrayerSightOpen") == true
 		end
 
 	end

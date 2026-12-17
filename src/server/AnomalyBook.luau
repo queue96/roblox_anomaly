@@ -63,6 +63,12 @@ local function save(player: Player)
 	if not LanguageModule.BeastEndingEnabled then
 		snapshot["Ending_Beast"] = nil
 	end
+	-- ยังไม่เปิดฉากจบคืนวันพระ (1.3): ไม่บันทึก Ending_WanPhra* ลง DataStore จริง
+	if not LanguageModule.IsWanPhraEndingsEnabled() then
+		for k in pairs(LanguageModule.WAN_PHRA_ENDINGS) do
+			snapshot[k] = nil
+		end
+	end
 	inFlight += 1
 	task.spawn(function()
 		local ok, err

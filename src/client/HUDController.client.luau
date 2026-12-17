@@ -1758,6 +1758,10 @@ local function narrationText(key: string): string
 			return if v ~= nil then tostring(v) else nil
 		end)
 	end
+	-- มือถือ (80% ของผู้เล่น): แปลงปุ่มคีย์บอร์ด [G] เป็นไอคอน 🙏 ให้เข้าใจตรงกับปุ่มบนจอทันที
+	if UserInputService.TouchEnabled and (not UserInputService.KeyboardEnabled or (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DeviceInfo")) :: any).IsPhone()) then
+		s = string.gsub(s, "%[G%]", "🙏")
+	end
 	return s
 end
 -- ลำดับความสำคัญของข้อความในกล่องล่างจอ (ผู้ใช้ 2026-12-11: ข้อความกองกอยโดนคำพูดลูกค้าทับ)

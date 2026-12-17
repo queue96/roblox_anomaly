@@ -520,6 +520,17 @@ local function stopPrayBackMock()
 	end
 end
 
+local function isDeparting(inst: Instance): boolean
+	local cur: Instance? = inst
+	while cur and cur ~= Workspace do
+		if cur:GetAttribute("Departing") == true then
+			return true
+		end
+		cur = cur.Parent
+	end
+	return false
+end
+
 local function findActivePrayBackHost(): BasePart?
 	if not sightOpen or localPlayer:GetAttribute("Praying") ~= true then
 		return nil
@@ -530,7 +541,7 @@ local function findActivePrayBackHost(): BasePart?
 			then d
 			elseif d.Parent and d.Parent:IsA("BasePart") and d.Parent.Name == "PrayBackLight" then d.Parent
 			else nil
-		if host and inWorld(host) and not locked(d) then
+		if host and inWorld(host) and not locked(d) and not isDeparting(host) then
 			return host
 		end
 	end
@@ -903,6 +914,7 @@ do
 	local FADE_FAR = 26
 	local FADE_NEAR = 13
 	local blinkingPairs: { [Instance]: { [number]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+	local fieldPartsCache: { [Instance]: { { p: BasePart, eye: boolean } } } = setmetatable({}, { __mode = "k" }) :: any
 	local proxAcc = 0
 
 	RunService.Heartbeat:Connect(function(dt)
@@ -911,6 +923,9 @@ do
 			return
 		end
 		proxAcc = 0
+		if not sightOpen then
+			return
+		end
 		local groups = CollectionService:GetTagged("FieldEyes")
 		if #groups == 0 then
 			return
@@ -938,10 +953,21 @@ do
 					end
 					local pid = ch:GetAttribute("EyePair")
 					local isBlink = type(pid) == "number" and bMap ~= nil and bMap[pid] == true
-					for _, d in ipairs(ch:GetDescendants()) do
-						if d:IsA("BasePart") and d.Name ~= "RootPart" then
-							local blinkMod = if isBlink and d:GetAttribute("IsFieldEye") == true then 1 else 0
-							d.LocalTransparencyModifier = math.max(proxMod, blinkMod)
+					local list = fieldPartsCache[ch]
+					if not list then
+						list = {}
+						for _, d in ipairs(ch:GetDescendants()) do
+							if d:IsA("BasePart") and d.Name ~= "RootPart" then
+								table.insert(list, { p = d, eye = d:GetAttribute("IsFieldEye") == true })
+							end
+						end
+						fieldPartsCache[ch] = list
+					end
+					for _, item in ipairs(list) do
+						local blinkMod = if isBlink and item.eye then 1 else 0
+						local targetMod = math.max(proxMod, blinkMod)
+						if math.abs(item.p.LocalTransparencyModifier - targetMod) > 0.005 then
+							item.p.LocalTransparencyModifier = targetMod
 						end
 					end
 				end

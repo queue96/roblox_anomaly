@@ -16,7 +16,7 @@ local ward = Workspace:WaitForChild("MaeNakWard", 30)
 if not ward then
 	return
 end
-local cradle = ward:WaitForChild("WardCradle", 15)
+local cradle = ward:WaitForChild("WardCradle", 30)
 if not (cradle and cradle:IsA("Model")) then
 	return
 end

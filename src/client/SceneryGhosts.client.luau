@@ -2106,6 +2106,7 @@ end)
 local function canShow(): boolean
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	return remotes:GetAttribute("ShopOpen") == true
+		and remotes:GetAttribute("GameOver") ~= true
 		and ReplicatedStorage:GetAttribute("TestMode") ~= true -- โหมดทดสอบ: ไม่โผล่เอง (ปุ่ม admin ยังเรียกได้)
 		and remotes:GetAttribute("BigEvent") == nil
 		and remotes:GetAttribute("BigOmen") == nil -- ลางผีใหญ่ (จิ้งหรีดเงียบ): ไม่แย่งซีน
@@ -2126,7 +2127,7 @@ task.spawn(function()
 		local tonight = table.clone(KIND_LIST)
 		local lastKind: string? = nil
 		local nextAt = os.clock() + rand(CONFIG.FirstAfter)
-		while remotes:GetAttribute("ShopOpen") == true do
+		while remotes:GetAttribute("ShopOpen") == true and remotes:GetAttribute("GameOver") ~= true do
 			task.wait(1)
 			if #actives > 0 and (remotes:GetAttribute("BigEvent") ~= nil or remotes:GetAttribute("BigOmen") ~= nil or Lighting:GetAttribute("Dawn") == true) then
 				showToken += 1

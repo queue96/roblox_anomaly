@@ -118,8 +118,13 @@ function M.Build(parent: Instance): Folder
 	end
 
 	-- ------------------------------------------------------------ สายสิญจน์ (Beam หย่อนลงตามแรงโน้มถ่วง)
-	-- Beam โค้งตามจุดคุม 2 จุด: A0 + แกน A0 * CurveSize0 และ A1 - แกน A1 * CurveSize1 · แกน attachment ชี้ลง = หย่อนลง
+	-- Beam โค้งตามจุดคุม 2 จุด: ใส่ใน Model ที่ตั้ง Persistent เพื่อไม่ให้ StreamingEnabled ดูดจุด (0,0,0) หายจนสายสิญจน์ทั้งลานดับ
+	local threadModel = Instance.new("Model")
+	threadModel.Name = "WardThreadsModel"
+	threadModel.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	threadModel.Parent = folder
 	local holder = plain("WardThreads", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, THREAD, Enum.Material.SmoothPlastic, 1)
+	holder.Parent = threadModel
 	local function att(pos: Vector3): Attachment
 		local a = Instance.new("Attachment")
 		a.CFrame = CFrame.fromMatrix(pos, DOWN, Vector3.xAxis)
@@ -818,13 +823,20 @@ function M.Build(parent: Instance): Folder
 		for k, col in ipairs({ { Color3.fromRGB(150, 40, 60), Color3.fromRGB(64, 46, 96) }, { Color3.fromRGB(214, 168, 70), Color3.fromRGB(46, 90, 70) } }) do
 			local hz = (k - 1.5) * 1.6
 			local top = base + Vector3.new(0, 3.45, hz)
-			local blouse = plain("WardCloth", Vector3.new(0.05, 1.0, 1.2), CFrame.new(top + Vector3.new(0, -0.55, 0)), col[1], Enum.Material.Fabric)
-			blouse:SetAttribute("HangAt", top)
+			-- รวมเสื้อ + ผ้าซิ่น + เชิงทองเป็น Model เดียว ("WardDress") แกว่งรอบแกนคานราว (Z) ไปพร้อมกันไม่หลุดแยกชิ้น
+			local dress = Instance.new("Model")
+			dress.Name = "WardDress"
+			dress:SetAttribute("HangAt", top)
+			dress:SetAttribute("SwingAxis", Vector3.zAxis)
+			dress.Parent = folder
+			local blouse = plain("WardDressPart", Vector3.new(0.05, 1.0, 1.2), CFrame.new(top + Vector3.new(0, -0.55, 0)), col[1], Enum.Material.Fabric)
+			blouse.Parent = dress
 			local skirtTop = top + Vector3.new(0.05, -1.0, 0)
-			local skirt = plain("WardCloth", Vector3.new(0.05, 1.7, 1.0), CFrame.new(skirtTop + Vector3.new(0, -0.85, 0)), col[2], Enum.Material.Fabric)
-			skirt:SetAttribute("HangAt", top)
+			local skirt = plain("WardDressPart", Vector3.new(0.05, 1.7, 1.0), CFrame.new(skirtTop + Vector3.new(0, -0.85, 0)), col[2], Enum.Material.Fabric)
+			skirt.Parent = dress
 			-- ลายเชิงผ้าซิ่น (แถบทอง)
-			plain("WardSkirtHem", Vector3.new(0.06, 0.18, 1.02), CFrame.new(skirtTop + Vector3.new(0, -1.55, 0)), GOLD, Enum.Material.Fabric)
+			local hem = plain("WardSkirtHem", Vector3.new(0.06, 0.18, 1.02), CFrame.new(skirtTop + Vector3.new(0, -1.55, 0)), GOLD, Enum.Material.Fabric)
+			hem.Parent = dress
 		end
 		-- ตุ๊กตาผ้า (ไม่มีหน้า) นั่งพิงเสาราว + รถลากไม้ของเล่น + พวงมาลัย
 		local dollAt = a1 + Vector3.new(0.6, 0, 0.3)
@@ -852,6 +864,7 @@ function M.Build(parent: Instance): Folder
 		local at = onGround(-RX - 4.6, BREACH_Z0 + 1.5)
 		local cradle = Instance.new("Model")
 		cradle.Name = "WardCradle"
+		cradle.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		local H = 5.2
 		local half = 1.9
 		local top = at + Vector3.new(0, H, 0)

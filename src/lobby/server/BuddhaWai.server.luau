@@ -258,10 +258,10 @@ local function performWai(player: Player, statuePos: Vector3, soundPart: BasePar
 		root.CFrame = CFrame.lookAt(root.Position, flatTarget)
 	end
 
-	local prevSpeed = hum.WalkSpeed
 	local prevJumpPower = hum.JumpPower
 	local prevJumpHeight = hum.JumpHeight
 	local prevAutoRotate = hum.AutoRotate
+	player:SetAttribute("WaiLock", true)
 	hum.WalkSpeed = 0
 	hum.JumpPower = 0
 	hum.JumpHeight = 0
@@ -277,8 +277,13 @@ local function performWai(player: Player, statuePos: Vector3, soundPart: BasePar
 		clearWaiPose(pose)
 		stopAura()
 		task.wait(POSE_OUT * 0.65)
+		if player.Parent then
+			player:SetAttribute("WaiLock", false)
+		end
 		if hum.Parent and hum.Health > 0 then
-			hum.WalkSpeed = prevSpeed
+			local rs = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("RobuxShop")
+			local speed = if rs and rs:IsA("ModuleScript") then (require(rs) :: any).WalkSpeed(player) else game:GetService("StarterPlayer").CharacterWalkSpeed
+			hum.WalkSpeed = speed
 			hum.JumpPower = prevJumpPower
 			hum.JumpHeight = prevJumpHeight
 			hum.AutoRotate = prevAutoRotate

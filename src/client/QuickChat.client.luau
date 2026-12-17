@@ -229,13 +229,44 @@ local close: () -> ()
 local aimTarget: Model? = nil -- ตัวที่จะโดนชี้ (หาตอนเปิดวงล้อ / ตอนกด Q)
 local aimHighlight: Highlight? = nil
 
-local function pointable(m: Instance): boolean
-	return m:IsA("Model")
-		and (POINTABLE[m.Name] == true or string.find(m.Name, "Ghost", 1, true) ~= nil)
-		and Players:GetPlayerFromCharacter(m) == nil
+local aimLosParams = RaycastParams.new()
+aimLosParams.FilterType = Enum.RaycastFilterType.Exclude
+local function hasAimLOS(origin: Vector3, targetPos: Vector3, m: Model): boolean
+	local ignore: { Instance } = { m }
+	if player.Character then
+		table.insert(ignore, player.Character)
+	end
+	local delta = targetPos - origin
+	if delta.Magnitude < 0.05 then
+		return true
+	end
+	for _ = 1, 6 do
+		aimLosParams.FilterDescendantsInstances = ignore
+		local hit = Workspace:Raycast(origin, delta, aimLosParams)
+		if not hit then
+			return true
+		end
+		if hit.Instance.Transparency > 0.5 or not hit.Instance.CanCollide then
+			table.insert(ignore, hit.Instance)
+		else
+			return false
+		end
+	end
+	return true
 end
 
--- ตัวที่ใกล้กลางจอที่สุด ในกรวย AIM_CONE ไม่ไกลเกิน AIM_RANGE (มองทะลุผนังได้: ผีอยู่หลังเพิงก็ชี้ได้)
+local function pointable(m: Instance): boolean
+	if not m:IsA("Model") or Players:GetPlayerFromCharacter(m) ~= nil then
+		return false
+	end
+	-- กัน [T]/[Q] กลายเป็นเรดาร์จับผีพรายฟรีโดยไม่กด [G]: ชี้ตัวผีพรายได้เฉพาะตอนเปิดตาทิพย์อยู่เท่านั้น
+	if m.Name == "Doppelganger" then
+		return player:GetAttribute("PrayerSightOpen") == true
+	end
+	return POINTABLE[m.Name] == true or string.find(m.Name, "Ghost", 1, true) ~= nil
+end
+
+-- ตัวที่ใกล้กลางจอที่สุด ในกรวย AIM_CONE ไม่ไกลเกิน AIM_RANGE (ผีพรายต้องเห็นเส้นสายตาจริง ไม่ทะลุกำแพง)
 local function findTarget(): Model?
 	local cam = Workspace.CurrentCamera
 	if not cam then
@@ -254,7 +285,7 @@ local function findTarget(): Model?
 				local dist = d.Magnitude
 				if dist > 0.5 and dist <= AIM_RANGE then
 					local angle = math.acos(math.clamp(look:Dot(d / dist), -1, 1))
-					if angle < bestAngle then
+					if angle < bestAngle and (m.Name ~= "Doppelganger" or hasAimLOS(origin, center, m :: Model)) then
 						best, bestAngle = m :: Model, angle
 					end
 				end
@@ -402,6 +433,15 @@ task.spawn(function()
 end)
 refreshTexts()
 player:GetAttributeChangedSignal("Lang"):Connect(refreshTexts)
+local function refreshIfOpen()
+	if isOpen then
+		refreshTexts()
+	end
+end
+player:GetAttributeChangedSignal("ShoulderGhost"):Connect(refreshIfOpen)
+ReplicatedStorage:GetAttributeChangedSignal("PhiPhongActive"):Connect(refreshIfOpen)
+ReplicatedStorage:GetAttributeChangedSignal("PowerOn"):Connect(refreshIfOpen)
+ReplicatedStorage:GetAttributeChangedSignal("PowerOutPattern"):Connect(refreshIfOpen)
 
 ReplicatedStorage:GetAttributeChangedSignal("CutsceneRunning"):Connect(function()
 	if ReplicatedStorage:GetAttribute("CutsceneRunning") == true then

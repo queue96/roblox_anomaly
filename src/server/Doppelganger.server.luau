@@ -70,6 +70,8 @@ type ActiveRun = {
 	spotAccum: number,
 	lastSpotAt: number,
 	spotters: { [Player]: boolean },
+	remoteSpotUntil: { [Player]: number },
+	lastPacketAt: { [Player]: number },
 	ended: boolean,
 	reason: string?,
 }
@@ -108,8 +110,10 @@ end
 
 local function isNightActive(): boolean
 	return remotes:GetAttribute("ShopOpen") == true
+		and remotes:GetAttribute("GameOver") ~= true
 		and ReplicatedStorage:GetAttribute("CutsceneRunning") ~= true
 		and remotes:GetAttribute("BigEvent") == nil
+		and remotes:GetAttribute("BigOmen") == nil
 		and not phiPhongBlocks()
 		and ReplicatedStorage:GetAttribute("TestMode") ~= true
 end
@@ -320,12 +324,20 @@ local function stumblePlayer(p: Player, seconds: number)
 	if not (hum and root and hum.Health > 0 and not root.Anchored) then
 		return
 	end
+	local okP, Prayer = pcall(function()
+		return require(script.Parent:WaitForChild("Prayer")) :: any
+	end)
+	if okP and Prayer and Prayer.Stop then
+		Prayer.Stop(p)
+	end
+	p:SetAttribute("MoveLocked", true)
 	Curse:FireClient(p, "stumble", seconds)
 	hum.WalkSpeed = 0
 	task.delay(seconds, function()
 		if not p.Parent then
 			return
 		end
+		p:SetAttribute("MoveLocked", false)
 		local h = humOf(p)
 		local r = rootOf(p)
 		if h and r and h.Health > 0 and not r.Anchored and h.WalkSpeed == 0 then
@@ -371,25 +383,29 @@ local function tickRun(run: ActiveRun, dt: number, ignoreGuards: boolean?): bool
 		end
 	end
 
-	-- 1.5) สวด [G] อยู่ใกล้ๆ (> 2.6 และ <= 12 studs) ไล่ได้แม้ไม่ได้หันไปมอง (เงื่อนไขเดียวกับผีเด็กขี่คอ)
-	--      ส่วนการหันไปมองจากไกลกว่านั้น (<= 36) Client ส่ง "spot" มาเหมือนเดิม
-	local nearPrayer = false
+	-- 1.5) สวด [G] ไล่ผีพรายแบบรวมศูนย์ใน tickRun เดียวกัน (ไม่นับซ้ำระหว่างใกล้ <=12 กับมอง 12..36 และกันยิง packet รัว)
+	local nowT = os.clock()
+	local activeSpotters = 0
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p:GetAttribute("Praying") == true then
 			local hum = humOf(p)
 			local root = rootOf(p)
 			if hum and root and hum.Health > 0 then
 				local d = flatDist(root.Position, mPos)
-				if d > CONFIG.DangerDist and d <= CONFIG.NearPrayRange then
-					nearPrayer = true
+				local nearOk = d > CONFIG.DangerDist and d <= CONFIG.NearPrayRange
+				local lookOk = d > CONFIG.NearPrayRange and d <= CONFIG.SpotRange and (run.remoteSpotUntil[p] or 0) >= nowT
+				if nearOk or lookOk then
+					activeSpotters += 1
 					run.spotters[p] = true
 				end
 			end
 		end
 	end
-	if nearPrayer then
-		run.spotAccum = math.min(CONFIG.SpotTime, run.spotAccum + dt)
-		run.lastSpotAt = os.clock()
+	if activeSpotters > 0 then
+		-- หลายคนช่วยกันไล่เร็วขึ้นสูงสุด ×1.5 (คุมไม่ให้ 4 คนไล่หายใน 0.75 วิ)
+		local mult = math.min(1.5, 1 + 0.25 * (activeSpotters - 1))
+		run.spotAccum = math.min(CONFIG.SpotTime, run.spotAccum + dt * mult)
+		run.lastSpotAt = nowT
 		run.model:SetAttribute("SpotProgress", math.floor((run.spotAccum / CONFIG.SpotTime) * 100 + 0.5) / 100)
 	end
 
@@ -564,6 +580,12 @@ local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: b
 	if not ignoreGuards and minDistToPlayers(startPos) < CONFIG.MinSpawnFromPlayers then
 		return
 	end
+	-- หักโควตาและตั้งคูลดาวน์เฉพาะเมื่อผ่านเช็กจุดเกิดแล้วเท่านั้น (ไม่เสียโควตาฟรีถ้าเกิดไม่ได้เพราะมีคนยืนใกล้)
+	if not ignoreGuards then
+		nightCount += 1
+		local cd = if isWanPhra() then CONFIG.CooldownWanPhra else CONFIG.CooldownNormal
+		nextSpawnAt = os.clock() + CONFIG.Duration + randRange(cd)
+	end
 
 	local m = buildDisguiseModel(target, pattern)
 	local y = groundAt(startPos.X, startPos.Z, { m })
@@ -584,6 +606,8 @@ local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: b
 		spotAccum = 0,
 		lastSpotAt = 0,
 		spotters = {},
+		remoteSpotUntil = {},
+		lastPacketAt = {},
 		ended = false,
 		reason = nil,
 	}
@@ -672,11 +696,13 @@ local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: b
 		end
 	end
 
-	-- สถิติฉากจบคืนวันพระ: ไล่สำเร็จ = NS_Handled · โดนชน/ปล่อยหายเอง = NS_Failed (ยกเลิกเพราะบอส/ปิดร้าน ไม่นับ)
-	if run.reason == "spotted" then
-		bumpNightStat("NS_Handled")
-	elseif run.reason == "scare" or run.reason == nil then
-		bumpNightStat("NS_Failed")
+	-- สถิติฉากจบคืนวันพระ: ไล่สำเร็จ = NS_Handled · โดนชน/ปล่อยหายเอง = NS_Failed (ยกเลิกเพราะบอส/ปิดร้าน หรือแอดมินทดสอบ ไม่นับ)
+	if not ignoreGuards then
+		if run.reason == "spotted" then
+			bumpNightStat("NS_Handled")
+		elseif run.reason == "scare" or run.reason == nil then
+			bumpNightStat("NS_Failed")
+		end
 	end
 
 	-- จบการทำงาน: แยกกรณีโดนส่องจับได้ / โดนชนหลอก / หมดเวลา
@@ -696,7 +722,7 @@ local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: b
 		local away = Vector3.new(cur.X - sx, 0, cur.Z - sz)
 		local awayDir = if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, 1)
 		DoppelRemote:FireAllClients("vanish", m)
-		-- ถอยหลัง 3 ก้าวระหว่างที่ Client กำลังเฟดจาง
+		-- ถอยหลัง 3 ก้าวระหว่างที่ Client กำลังเฟดจาง (เช็กกำแพงไม่ให้ถอยทะลุผนังเพิงตอนแพทเทิร์น IceBoxCorner)
 		HumanNPC.SetMoving(m, true, -0.65)
 		local t0 = os.clock()
 		local last = t0
@@ -706,7 +732,13 @@ local function runPattern(pattern: string, forceTarget: Player?, ignoreGuards: b
 			local dt = now - last
 			last = now
 			local p = m:GetPivot().Position
-			local np = Vector3.new(p.X + awayDir.X * 2.5 * dt, p.Y, p.Z + awayDir.Z * 2.5 * dt)
+			if isBlockedAhead(p, awayDir, { m }) then
+				HumanNPC.SetMoving(m, false)
+				task.wait(math.max(0, 1.3 - (now - t0)))
+				break
+			end
+			local ny = groundAt(p.X + awayDir.X * 2.5 * dt, p.Z + awayDir.Z * 2.5 * dt, { m })
+			local np = Vector3.new(p.X + awayDir.X * 2.5 * dt, ny, p.Z + awayDir.Z * 2.5 * dt)
 			m:PivotTo(CFrame.lookAt(np, np - awayDir))
 		end
 		HumanNPC.SetMoving(m, false)
@@ -741,15 +773,17 @@ DoppelRemote.OnServerEvent:Connect(function(p: Player, action: any)
 	if not root then
 		return
 	end
+	local nowP = os.clock()
+	if run.lastPacketAt[p] and nowP - run.lastPacketAt[p] < 0.2 then
+		return -- กันยิง packet รัวผิดปกติ
+	end
+	run.lastPacketAt[p] = nowP
 	local dist = flatDist(root.Position, run.model:GetPivot().Position)
 	-- ในระยะ NearPrayRange นับฝั่ง Server ใน tickRun แล้ว (ไม่ต้องมอง) -> ไม่บวกซ้ำ
 	if dist <= CONFIG.NearPrayRange or dist > CONFIG.SpotRange then
 		return
 	end
-	run.spotters[p] = true
-	run.spotAccum = math.min(CONFIG.SpotTime, run.spotAccum + 0.25)
-	run.lastSpotAt = os.clock()
-	run.model:SetAttribute("SpotProgress", math.floor((run.spotAccum / CONFIG.SpotTime) * 100 + 0.5) / 100)
+	run.remoteSpotUntil[p] = nowP + 0.35
 end)
 
 -- โบนัสจังหวะไฟดับ: หลังไฟดับ 2.5–4.5 วิ มีโอกาส 60% แอบโผล่ BlackoutIntruder ทันที! (จาก 2 คนกลายเป็น 3!)
@@ -786,11 +820,26 @@ ReplicatedStorage:GetAttributeChangedSignal("PowerOn"):Connect(function()
 		if nightCount >= mc then
 			return
 		end
-		nightCount += 1
-		local cd = if isWanPhra() then CONFIG.CooldownWanPhra else CONFIG.CooldownNormal
-		nextSpawnAt = os.clock() + CONFIG.Duration + randRange(cd)
 		task.spawn(runPattern, "BlackoutIntruder", nil, false)
 	end)
+end)
+
+-- เพื่อนที่ถูกปลอมออกเกมกลางคัน (หรือห้องลดต่ำกว่า MinPlayers): ยกเลิกผีพรายทันที
+Players.PlayerRemoving:Connect(function(leaving: Player)
+	local run = active
+	if not run then
+		return
+	end
+	local remaining = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= leaving then
+			remaining += 1
+		end
+	end
+	if run.disguiseOf == leaving or remaining < CONFIG.MinPlayers then
+		run.ended = true
+		run.reason = "cancel"
+	end
 end)
 
 -- คืนใหม่ / ปิดร้าน: รีเซ็ตตัวนับและเวลา
@@ -817,7 +866,10 @@ TestEvent.Event:Connect(function(pat: any, who: any)
 	if active then
 		active.ended = true
 		active.reason = "cancel"
-		task.wait(0.2)
+		local deadline = os.clock() + 1.8
+		while active ~= nil and os.clock() < deadline do
+			task.wait(0.05)
+		end
 	end
 	local chosen = if type(pat) == "string" and table.find(PATTERNS, pat) then pat else PATTERNS[math.random(#PATTERNS)]
 	local target: Player? = if typeof(who) == "Instance" and who:IsA("Player") then who else Players:GetPlayers()[1]
@@ -847,9 +899,6 @@ task.spawn(function()
 			then { "BlackoutIntruder", "BlackoutIntruder", "ShrineWatcher", "PumpLoiter" }
 			else { "PumpLoiter", "ShrineWatcher", "IceBoxCorner", "BlackoutIntruder" }
 		local chosen = pool[math.random(#pool)]
-		nightCount += 1
-		local cd = if isWanPhra() then CONFIG.CooldownWanPhra else CONFIG.CooldownNormal
-		nextSpawnAt = os.clock() + CONFIG.Duration + randRange(cd)
 		task.spawn(runPattern, chosen, nil, false)
 	end
 end)
