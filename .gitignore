@@ -26,5 +26,7 @@ assets/models/villager/upload/*.png
 sourcemap.json
 
 # แม่นาค: ไฟล์ทำงานชั่วคราว (glb ลดโพลี / T-pose) และ texture 4k ดิบ
-assets/models/MaeNak/work/
+assets/models/MaeNak/**/work/
+# แม่นาค v2: texture ของแต่ละสีที่ลองเทียบ (maenak_v2.py --preview) ~1.5 MB ต่อสี
+assets/models/MaeNak/v2/previews/tint_*_color.png
 assets/models/MaeNak/**/texture_full.png

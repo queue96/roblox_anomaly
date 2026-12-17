@@ -943,6 +943,66 @@ function M.Build(parent: Instance): Folder
 		})
 	end
 
+	-- ============================================================ 10) โปสเตอร์ประกาศแม่นาค 2 ใบ แม็กติดเสาไฟไม้ (ผู้ใช้อัปโหลดเอง 2026-12-17, Image, queue966)
+	--   เสา 2 ต้นเดิมของประกาศเสือสมิง (SamingRaid ปิดอยู่ ใบเสือไม่ถูกสร้าง) · กด [E] อ่านเต็มจอ: tag "RaidPoster" -> client/SamingRaidPosters
+	do
+		local POSTERS = {
+			{ pole = "PlazaPole_7", image = "rbxassetid://132255051915081", face = Vector3.new(0, 0, 1) }, -- mae_nak_1 ประกาศเขตอาคมวัดท้ายทุ่ง: ขวาบนใกล้โบสถ์ หันหาลาน
+			{ pole = "PlazaPole_5", image = "rbxassetid://99869100199959", face = Vector3.new(1, 0, 0) }, -- mae_nak_2 ประกาศแจ้งเตือนภัยแม่นาค: ซ้ายล่าง หันหาจุดเกิด (14,32.5)
+		}
+		local decor = lobby and lobby:FindFirstChild("SpookyDecor")
+		for _, spec in ipairs(POSTERS) do
+			local pole = decor and decor:FindFirstChild(spec.pole)
+			if pole and pole:IsA("Model") then
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = { pole }
+				local cf0 = pole:GetBoundingBox()
+				local guess = Vector3.new(cf0.Position.X, groundY(cf0.Position.X, cf0.Position.Z) + 5.0, cf0.Position.Z)
+				-- กลางกล่องเยื้องจากลำเสาเพราะแขนโคม: หาแกนเสาจริงจากการยิงรอบทิศ 12 ทาง
+				local sum, n = Vector3.zero, 0
+				for i = 0, 11 do
+					local a = i / 12 * 2 * math.pi
+					local d = Vector3.new(math.cos(a), 0, math.sin(a))
+					local h = Workspace:Raycast(guess + d * 6, -d * 12, params)
+					if h then
+						sum += h.Position
+						n += 1
+					end
+				end
+				local f = spec.face
+				local hit = if n > 0 then Workspace:Raycast(sum / n + f * 6, -f * 12, params) else nil
+				if hit then
+					local c = hit.Position + f * 0.04
+					local cf = CFrame.lookAt(c, c + f) * CFrame.Angles(0, 0, math.rad(-3))
+					local paper = plain("MaeNakPoster", Vector3.new(2.7, 3.6, 0.03), cf, Color3.fromRGB(96, 84, 62), Enum.Material.SmoothPlastic)
+					paper:SetAttribute("PosterKind", "notice")
+					paper:SetAttribute("PosterImage", spec.image)
+					game:GetService("CollectionService"):AddTag(paper, "RaidPoster")
+					local pg = Instance.new("SurfaceGui")
+					pg.Face = Enum.NormalId.Front
+					pg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+					pg.PixelsPerStud = 90
+					pg.LightInfluence = 0.25 -- แบบใบเสือเดิม: ใต้โคมไม่ขาวจ้า สว่างเท่ากันทุกใบ
+					pg.Brightness = 1
+					pg.AutoLocalize = false
+					pg.Parent = paper
+					local img = Instance.new("ImageLabel")
+					img.Name = "Poster"
+					img.BackgroundTransparency = 1
+					img.Size = UDim2.fromScale(1, 1)
+					img.ScaleType = Enum.ScaleType.Fit
+					img.Image = spec.image
+					img.ImageColor3 = Color3.fromRGB(182, 164, 128)
+					img.Parent = pg
+					for _, sx in ipairs({ -1.15, 1.15 }) do
+						plain("PosterStaple", Vector3.new(0.14, 0.04, 0.05), cf * CFrame.new(sx, 1.68, -0.02), Color3.fromRGB(150, 150, 150), Enum.Material.Metal)
+					end
+				end
+			end
+		end
+	end
+
 	folder.Parent = parent
 	return folder
 end

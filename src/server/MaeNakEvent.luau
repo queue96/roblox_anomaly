@@ -133,6 +133,9 @@ end
 
 -- ---------------------------------------------------------------- ตัวผู้หญิง
 -- โมเดลใหม่ (2026-12-13 Hy3D -> tools/blender/maenak_prep.py + maenak_pose.py -> assets/models/MaeNak/upload/MaeNak.fbx)
+--   v2 (2026-12-17): Hy3D_textured_00026 -> maenak_prep.py + maenak_v2.py (ชุดน้ำตาลหม่นเข้ม ล้างคราบแดง ท่ายื่นมือหน้าอก)
+--     -> assets/models/MaeNak/v2/upload/MaeNak.glb = Model 92030319540459 · แม่แบบมีห่อผ้าลูก Prop_Baby (ก๊อปจาก ghost_mae_nak)
+--     วางระหว่างมือ ในโมเดลเดียวกัน (ทุกชิ้น Anchored ย้ายตาม PivotTo) · ตัว v1 เก็บที่ ServerStorage.ArchivedPlaceholders.MaeNak_v1_*
 --   Import 3D แล้ววางที่ ServerStorage.GhostTemplates.MaeNak (ไม่มีกระดูก ไม่ต้องมี RootPart)
 --   ไฟล์สูง 5.9 เท้าที่ origin หน้าหัน -Z แต่ Import 3D อาจใหญ่ 100 เท่า / จุดหมุนอยู่กลางตัว -> normalize ให้ทุกครั้งที่เกิด
 --   หน้าไม่หัน -Z = ตั้ง attribute FaceYaw (องศา) ที่แม่แบบ
