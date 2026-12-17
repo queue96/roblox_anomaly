@@ -84,6 +84,8 @@ do
 	end
 end
 
+-- แถบ "เพื่อนกำลังสวดช่วย" ล่างจอของคนโดน: ปิดแล้ว (ผู้ใช้ 2026-12-18 ตัดข้อความบอกตอนผีเด็กขี่คอออก) · true = เปิดคืน
+local SHOW_SELF_BAR = false
 local selfCard = Instance.new("Frame")
 selfCard.Name = "ExorciseCard"
 selfCard.AnchorPoint = Vector2.new(0.5, 1)
@@ -457,7 +459,7 @@ RunService:BindToRenderStep("ShoulderGhostFXUpdate", Enum.RenderPriority.Camera.
 			-- (ตัดเสียงหายใจฟืดๆ ข้างคอออกแล้ว 2026-12-16 ผู้ใช้สั่ง)
 		end
 
-		if progress > 0.01 then
+		if SHOW_SELF_BAR and progress > 0.01 then
 			selfCard.Visible = true
 			selfLabel.Text = uiText("ShoulderGhostBeingHelped")
 			selfFill.Size = UDim2.fromScale(math.clamp(progress, 0, 1), 1)

@@ -817,7 +817,9 @@ local function refresh()
 		card.btn.Text = if isFound then ui("BookDetails") else ui("BookNotFound")
 		card.btn.TextColor3 = if isFound then C.Cream else C.Faint
 		card.btn.BackgroundColor3 = if isFound then C.Bar else C.CardLocked
-		card.newBadge.Visible = not isFound and LanguageModule.NewInUpdate ~= nil and LanguageModule.NewInUpdate[key] == true
+		-- ป้าย "ใหม่!" ปิดแล้ว (ผู้ใช้ 2026-12-18 สั่งตัดออก) · เปิดคืน = ใช้เงื่อนไขเดิม:
+		--   not isFound and LanguageModule.NewInUpdate ~= nil and LanguageModule.NewInUpdate[key] == true
+		card.newBadge.Visible = false
 		card.newBadge.Text = ui("BookNewBadge")
 	end
 	local activeEndings = LanguageModule.ActiveEndingOrder()

@@ -2,7 +2,7 @@
 -- ShoulderGhost.server.luau
 -- ผีขี่คอ / ผีอำเพื่อน (Co-op เฉพาะห้อง 2–6 คน):
 --   - แอบกระโดดขี่คอผู้เล่น 1 คนในห้อง ทำให้เดินช้าลง (คูณ RobuxShop.SHOULDER_SLOW = 0.58; โทษมีแค่นี้ ไม่ล้ม ไม่จอมืด ไม่ตัวแข็ง)
---   - คนที่โดน: ก้มมองเห็นเท้าผีห้อยอยู่ข้างอก + เสียงหายใจข้างหู (client/ShoulderGhostFX) · สวดไล่เองไม่ได้
+--   - คนที่โดน: ก้มมองเห็นขาผีเด็กห้อยพาดบ่า (client/ShoulderGhostFX) · สวดไล่เองไม่ได้ · ไม่มีข้อความบอกบนจอ (CONFIG.ShowNotices)
 --   - เพื่อน: มองปกติไม่เห็น ต้องกด [G] เปิดตาทิพย์ถึงจะเห็นผีเด็กเกาะคอเพื่อนอยู่
 --   - วิธีแก้: เพื่อนเข้ามาใกล้ (<= 12 studs) แล้วกด [G] พนมมือสวดไล่สะสมครบ 3 วิ ผีจะหลุดหนีไป + ปลดสมุด Scenery_ShoulderGhost
 --     (หรือรอ 30 วิ ผีจะหายไปเอง)
@@ -41,11 +41,18 @@ local CONFIG = {
 	ShackCenter = Vector3.new(6, 0, 15),
 	OutsideRadius = 16,
 	SelfPrayNoticeGap = 6,
+	ShowNotices = false, -- ข้อความบอกบนจอ (เกาะแล้ว / สวดเองไม่ได้ / ไล่สำเร็จ / ช่วยเพื่อน / หลุดไปเอง) ผู้ใช้ 2026-12-18 สั่งตัดออก
 }
 
 local activeVictim: Player? = nil
 local nightCount = 0
 local nextSpawnAt = 0
+
+local function notice(p: Player, key: string, seconds: number)
+	if CONFIG.ShowNotices then
+		Notice:FireClient(p, key, seconds)
+	end
+end
 
 local function randRange(r: { number }): number
 	return r[1] + math.random() * (r[2] - r[1])
@@ -174,7 +181,7 @@ local function runHaunt(victim: Player, ignoreGuards: boolean?)
 	victim:SetAttribute("ShoulderGhost", true)
 	victim:SetAttribute("ShoulderGhostProgress", 0)
 	applyWalkSpeed(victim)
-	Notice:FireClient(victim, "ShoulderGhostAttached", 6)
+	notice(victim, "ShoulderGhostAttached", 6)
 	FXRemote:FireAllClients("attach", victim.UserId)
 	print("👻 [ShoulderGhost] ผีขี่คอเกาะ " .. victim.Name .. " (" .. CONFIG.Duration .. " วิ)")
 
@@ -202,7 +209,7 @@ local function runHaunt(victim: Player, ignoreGuards: boolean?)
 		-- คนโดนกด [G] เอง: ยังเปิดตาทิพย์ส่องลูกค้าได้ตามปกติ แต่สวดไล่ผีบนคอตัวเองไม่ได้
 		if victim:GetAttribute("Praying") == true and (now - lastSelfWarn) >= CONFIG.SelfPrayNoticeGap then
 			lastSelfWarn = now
-			Notice:FireClient(victim, "ShoulderGhostSelfPray", 4)
+			notice(victim, "ShoulderGhostSelfPray", 4)
 		end
 
 		-- เช็กเพื่อนคนอื่นที่กำลังกด [G] สวดอยู่ใกล้ๆ (<= 12 studs)
@@ -237,11 +244,11 @@ local function runHaunt(victim: Player, ignoreGuards: boolean?)
 
 		if progress >= 1 then
 			releaseVictim(victim, "exorcised", ignoreGuards)
-			Notice:FireClient(victim, "ShoulderGhostBanished", 5)
+			notice(victim, "ShoulderGhostBanished", 5)
 			AnomalyBook.SurvivedBy(victim, "Scenery_ShoulderGhost")
 			for helper in pairs(helpedBy) do
 				if helper.Parent then
-					Notice:FireClient(helper, "ShoulderGhostHelped", 5)
+					notice(helper, "ShoulderGhostHelped", 5)
 					AnomalyBook.SurvivedBy(helper, "Scenery_ShoulderGhost")
 				end
 			end
@@ -251,7 +258,7 @@ local function runHaunt(victim: Player, ignoreGuards: boolean?)
 
 		if now >= expiresAt then
 			releaseVictim(victim, "timeout", ignoreGuards)
-			Notice:FireClient(victim, "ShoulderGhostLeft", 4)
+			notice(victim, "ShoulderGhostLeft", 4)
 			print("👻 [ShoulderGhost] ครบ " .. CONFIG.Duration .. " วิ ผีขี่คอหลุดจาก " .. victim.Name .. " ไปเอง")
 			return
 		end
