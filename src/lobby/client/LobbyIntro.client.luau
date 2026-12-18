@@ -62,15 +62,31 @@ local gateFrontXZ = Vector3.new(gateCf.Position.X, 0, gateCf.Position.Z + 5)
 -- จุดเดินเข้าไปถึง: พ้นประตูเข้าลานวัด
 local insideXZ = Vector3.new(gateCf.Position.X, 0, gateCf.Position.Z - 12)
 local function groundY(xz: Vector3): number
+	-- ยิงเฉพาะพื้นวัด (กันชนหัว/หมวกผู้เล่นคนอื่นที่ยืนรอคัทซีนจุดเดียวกันในห้อง Public หรือกิ่งไม้เหนือหัว)
 	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { char }
+	params.FilterType = Enum.RaycastFilterType.Include
+	local groundObj = lobby:FindFirstChild("TempleGround")
+	params.FilterDescendantsInstances = { groundObj or lobby }
+	params.RespectCanCollide = true
 	local hit = workspace:Raycast(Vector3.new(xz.X, 60, xz.Z), Vector3.new(0, -120, 0), params)
-	return if hit then hit.Position.Y else 0.3
+	return if hit then hit.Position.Y else 0.1
 end
-local hipToRoot = humanoid.HipHeight + root.Size.Y / 2
-local standPos = Vector3.new(standXZ.X, groundY(standXZ) + hipToRoot, standXZ.Z)
-local facing = CFrame.lookAt(standPos, standPos + Vector3.new(0, 0, 1))
+local groundAtStand = groundY(standXZ)
+local function currentFacing(): CFrame
+	local hip = math.max(humanoid.HipHeight + root.Size.Y / 2, 2.8)
+	local pos = Vector3.new(standXZ.X, groundAtStand + hip, standXZ.Z)
+	return CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+end
+local function snapToStand()
+	if not (char.Parent and root.Parent) then
+		return
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	char:PivotTo(currentFacing())
+end
+local hipToRoot = math.max(humanoid.HipHeight + root.Size.Y / 2, 2.8)
+local standPos = Vector3.new(standXZ.X, groundAtStand + hipToRoot, standXZ.Z)
 local head = standPos + Vector3.new(0, 1.6, 0)
 
 -- ภาพถ่าย: ตัวละครกลางค่อนซ้าย ป้ายชื่อวัดอยู่ขวา เสาประตูทองอยู่ซ้ายหลัง กล้องต่ำมองเงยนิดๆ
@@ -89,7 +105,7 @@ end)
 if controls then
 	controls:Disable()
 end
-char:PivotTo(facing)
+snapToStand()
 -- ไม่ Anchor ตัว: ท่า idle (Animate) ยังเล่นอยู่ ยืนหายใจรอ ไม่แข็งทื่อ / ปิดการควบคุมไว้แล้วจึงไม่เดินไปไหน
 humanoid.AutoRotate = false
 camera.CameraType = Enum.CameraType.Scriptable
@@ -294,7 +310,8 @@ do
 	while not preloadDone and os.clock() - tp < 12 do
 		task.wait(0.1)
 	end
-	-- ให้กล้อง/หมอก/ตำแหน่งตัวละครเรนเดอร์ไปสักครู่ก่อนเปิดม่าน
+	-- ให้กล้อง/หมอก/ตำแหน่งตัวละครเรนเดอร์ไปสักครู่ก่อนเปิดม่าน (จัดจุดยืนซ้ำกันโดนสเกล R15 หรือ spawn ดีดออก)
+	snapToStand()
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = FLY_START
 	task.wait(0.3)
@@ -309,6 +326,7 @@ while not player:GetAttribute("LoadingScreenDone") and os.clock() - t0 < 90 do
 	camera.CFrame = FLY_START
 	task.wait(0.05)
 end
+snapToStand()
 
 -- ---------------------------------------------------------------- เลือกภาษา (เข้าครั้งแรก)
 -- ยังไม่เคยยืนยันภาษา (PlayerSettings.LangChosen = false): ขึ้นหน้าเลือกภาษาบนม่านหมอกก่อนเล่นฉากเปิด
@@ -450,6 +468,7 @@ do
 	end
 end
 
+snapToStand()
 local FLY_TIME = 6.5
 -- ม่านหมอกตามทางที่กล้องผ่าน (เฉพาะจอเรา) กล้องทะลุผ่านเป็นชั้นๆ เห็นหมอกไหลผ่านหน้า
 local mist = Instance.new("Folder")
